@@ -84,6 +84,7 @@ A collaborative tool that supports:
 - UI layouts
 - GDDs
 - Kanbans & to-do lists
+- Obsidian-style relation display & management, with support for DS4U database reference handling (if custom fields are NPC-related), & Love/Hate database support
 - Timelines
 - Map planning files
 - Translations
@@ -93,18 +94,15 @@ A collaborative tool that supports:
 
 ### Current Freewrite issues
 
-- Add port configuration for both HocusPocus servers (webui & host)
+- Add optional UPnP support when hosting
 - Add option to open the host server in secure mode (wss)
 - Add "del" shortcut to delete a shape in the location editor.
-- New projects should by default include two actors: Player and NPC.
-- New conversations should by default include a start node, a dialogue node and an end node.
 - Clicking on the warnings at the bottom of the page should list the warnings.
 - Display quests and actors on the side (like conversations & documents), each in their own category.
 - Allow users to collapse categories from the sidebar, hiding their content when not in use.
 - Allow users to nest conversations in "folders" or categories, like the DS4U supports natively. Likewise, do the same for actors, variables, quests, etc. The sidebar will display them as folders. An option will allow users to bypass this display mode.
 - Allow users to edit comments, spoken lines, conditions etc directly in the nodes by double clicking a node.
 - Inconsistencies: some of the menus (new project, new conversation, new location, new document, variables, collaborate, DS4U export) don't match the styling of the other menus (eg: no background blur), this is to be fixed.
-- Fix comments and other nodes that lost edit fields when adding DS4U feature parity (nodes that don't exist in DS4U will simply not be exported, and will just save in the default format). Merge or delete rendundant nodes (eg: Action node, Choice node) with Dialogue node.
 - Merge redundant document types (lore, other, quest, notes) with GDD document template.
 - DS4U IDs aren't displayed correctly, add a field or at least an ID display on the side for the nodes & conversations.
 - DS4U groups aren't supported yet, this needs to be addressed.

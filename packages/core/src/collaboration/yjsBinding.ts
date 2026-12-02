@@ -106,7 +106,7 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
 
       convsMap.set(conv.id, convMap);
     }
-  });
+  }, "local_client");
 
   return doc;
 }
@@ -239,7 +239,7 @@ export function syncNodeToYDoc(
         nodesMap.set(node.id, node);
       }
     }
-  });
+  }, "local_client");
 }
 
 /**
@@ -259,7 +259,7 @@ export function removeNodeFromYDoc(
         nodesMap.delete(nodeId);
       }
     }
-  });
+  }, "local_client");
 }
 
 /**
@@ -279,7 +279,7 @@ export function syncConnectionToYDoc(
         connsMap.set(connection.id, connection);
       }
     }
-  });
+  }, "local_client");
 }
 
 /**
@@ -299,7 +299,7 @@ export function removeConnectionFromYDoc(
         connsMap.delete(connectionId);
       }
     }
-  });
+  }, "local_client");
 }
 
 /**
@@ -312,7 +312,7 @@ export function syncDocumentToYDoc(
   doc.transact(() => {
     const docsMap = doc.getMap<NarrativeDocument>("documents");
     docsMap.set(narrativeDoc.id, narrativeDoc);
-  });
+  }, "local_client");
 }
 
 /**
@@ -322,7 +322,7 @@ export function removeDocumentFromYDoc(doc: Y.Doc, documentId: string): void {
   doc.transact(() => {
     const docsMap = doc.getMap<NarrativeDocument>("documents");
     docsMap.delete(documentId);
-  });
+  }, "local_client");
 }
 
 /**
@@ -332,7 +332,7 @@ export function syncLocationToYDoc(doc: Y.Doc, location: Location): void {
   doc.transact(() => {
     const locsMap = doc.getMap<Location>("locations");
     locsMap.set(location.id, location);
-  });
+  }, "local_client");
 }
 
 /**
@@ -342,5 +342,40 @@ export function removeLocationFromYDoc(doc: Y.Doc, locationId: string): void {
   doc.transact(() => {
     const locsMap = doc.getMap<Location>("locations");
     locsMap.delete(locationId);
-  });
+  }, "local_client");
+}
+
+/**
+ * Syncs project metadata, actors, variables, and items into a shared Y.Doc.
+ */
+export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
+  doc.transact(() => {
+    const projectMap = doc.getMap("project");
+    projectMap.set("id", project.project.id);
+    projectMap.set("name", project.project.name);
+    projectMap.set("description", project.project.description);
+    projectMap.set("author", project.project.author);
+    projectMap.set("createdAt", project.project.createdAt);
+    projectMap.set("updatedAt", project.project.updatedAt);
+
+    const actorsMap = doc.getMap<Actor>("actors");
+    actorsMap.clear();
+    for (const actor of project.actors) {
+      actorsMap.set(actor.id, actor);
+    }
+
+    const varsMap = doc.getMap<Variable>("variables");
+    varsMap.clear();
+    for (const variable of project.variables) {
+      varsMap.set(variable.id, variable);
+    }
+
+    const itemsMap = doc.getMap<Item>("items");
+    itemsMap.clear();
+    if (project.items) {
+      for (const it of project.items) {
+        itemsMap.set(it.id, it);
+      }
+    }
+  }, "local_client");
 }

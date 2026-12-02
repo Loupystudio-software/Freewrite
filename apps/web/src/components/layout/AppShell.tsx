@@ -16,6 +16,9 @@ import { CollaborationModal } from "../dialogs/CollaborationModal";
 import { ImportExportModal } from "../dialogs/ImportExportModal";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
+import { useDocumentStore } from "../../stores/documentStore";
+import { useLocationStore } from "../../stores/locationStore";
+import { collaborationManager } from "../../features/collaboration/collaborationManager";
 
 export function AppShell() {
   const [showNewProject, setShowNewProject] = useState(false);
@@ -33,6 +36,35 @@ export function AppShell() {
   const { project, saveToHandle, isDirty } = useProjectStore();
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
+
+  // Auto-open room content when joining a collaboration session
+  useEffect(() => {
+    return collaborationManager.registerAutoSelectHandler((remoteProject) => {
+      const convState = useConversationStore.getState();
+      const docState = useDocumentStore.getState();
+      const locState = useLocationStore.getState();
+
+      const hasValidConv = remoteProject.conversations.some(
+        (c) => c.id === convState.activeConversationId
+      );
+      const hasValidDoc = (remoteProject.documents || []).some(
+        (d) => d.id === docState.activeDocumentId
+      );
+      const hasValidLoc = (remoteProject.locations || []).some(
+        (l) => l.id === locState.activeLocationId
+      );
+
+      if (hasValidConv || hasValidDoc || hasValidLoc) return;
+
+      if (remoteProject.conversations.length > 0) {
+        convState.openConversation(remoteProject.conversations[0].id);
+      } else if ((remoteProject.documents || []).length > 0) {
+        docState.openDocument(remoteProject.documents[0].id);
+      } else if ((remoteProject.locations || []).length > 0) {
+        locState.openLocation(remoteProject.locations[0].id);
+      }
+    });
+  }, []);
 
   // Keyboard shortcut: Ctrl+S
   useEffect(() => {

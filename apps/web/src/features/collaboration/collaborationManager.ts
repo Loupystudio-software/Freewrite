@@ -11,6 +11,7 @@ import {
   removeDocumentFromYDoc,
   syncLocationToYDoc,
   removeLocationFromYDoc,
+  syncProjectGlobalsToYDoc,
   type Project,
   type AnyDialogueNode,
   type Connection,
@@ -44,6 +45,39 @@ class CollaborationManager {
   private doc: Y.Doc | null = null;
   private provider: HocuspocusProvider | null = null;
   private isApplyingRemoteUpdate = false;
+  private hasSynced = false;
+  private autoSelectHandler: ((project: Project) => void) | null = null;
+
+  constructor() {
+    useProjectStore.subscribe((state, prevState) => {
+      if (
+        !this.doc ||
+        !this.hasSynced ||
+        this.isApplyingRemoteUpdate ||
+        !state.project ||
+        !prevState.project
+      ) {
+        return;
+      }
+      if (
+        state.project.project !== prevState.project.project ||
+        state.project.actors !== prevState.project.actors ||
+        state.project.variables !== prevState.project.variables ||
+        state.project.items !== prevState.project.items
+      ) {
+        syncProjectGlobalsToYDoc(this.doc, state.project);
+      }
+    });
+  }
+
+  public registerAutoSelectHandler(handler: (project: Project) => void): () => void {
+    this.autoSelectHandler = handler;
+    return () => {
+      if (this.autoSelectHandler === handler) {
+        this.autoSelectHandler = null;
+      }
+    };
+  }
 
   private localUser = {
     name:
@@ -94,6 +128,7 @@ class CollaborationManager {
     }
 
     this.roomId = roomName;
+    this.hasSynced = false;
     this.updateStatus("connecting");
 
     const doc = new Y.Doc();
@@ -107,15 +142,27 @@ class CollaborationManager {
         this.updateStatus(status);
       },
       onSynced: () => {
+        this.hasSynced = true;
         const project = useProjectStore.getState().project;
+        const projectMap = doc.getMap("project");
         const convsMap = doc.getMap("conversations");
+        const docsMap = doc.getMap("documents");
+        const locsMap = doc.getMap("locations");
+        const actorsMap = doc.getMap("actors");
 
-        // If remote doc is fresh/empty but we have a local project open, initialize remote doc
-        if (convsMap.size === 0 && project) {
+        const hasRemoteData =
+          projectMap.has("id") ||
+          convsMap.size > 0 ||
+          docsMap.size > 0 ||
+          locsMap.size > 0 ||
+          actorsMap.size > 0;
+
+        if (hasRemoteData) {
+          // Remote room already has data -> replicate into local store
+          this.applyRemoteDocToStore(true);
+        } else if (project) {
+          // Fresh empty room -> seed with local project
           initYDocFromProject(project, doc);
-        } else if (convsMap.size > 0) {
-          // Sync from remote doc into local store
-          this.applyRemoteDocToStore();
         }
       },
     });
@@ -132,9 +179,10 @@ class CollaborationManager {
 
     // Listen to Y.Doc changes
     doc.on("update", (_update: Uint8Array, origin: unknown) => {
-      // If this client initiated the transaction locally, ignore to avoid re-triggering store
-      if (origin === "local_client") return;
-      this.applyRemoteDocToStore();
+      // Ignore local transactions or pre-sync partial frames
+      if (origin === "local_client" || !this.hasSynced) return;
+      const hadNoProject = !useProjectStore.getState().project;
+      this.applyRemoteDocToStore(hadNoProject);
     });
   }
 
@@ -148,6 +196,7 @@ class CollaborationManager {
       this.doc = null;
     }
     this.roomId = null;
+    this.hasSynced = false;
     this.collaborators = [];
     this.updateStatus("disconnected");
     this.notifyCollaborators();
@@ -216,19 +265,28 @@ class CollaborationManager {
 
   // --- Internal Updates ---
 
-  private applyRemoteDocToStore(): void {
+  private applyRemoteDocToStore(autoSelectIfNeeded = false): void {
     if (!this.doc) return;
     try {
       this.isApplyingRemoteUpdate = true;
+      const projectMap = this.doc.getMap("project");
       const remoteProject = extractProjectFromYDoc(this.doc);
-      if (remoteProject.conversations.length > 0 || remoteProject.project.name) {
-        // Direct set into Zustand store
+      const hasData =
+        projectMap.has("id") ||
+        remoteProject.conversations.length > 0 ||
+        remoteProject.documents.length > 0 ||
+        remoteProject.locations.length > 0;
+
+      if (hasData) {
         useProjectStore.setState({
           project: remoteProject,
           isDirty: false,
           saveStatus: "saved",
         });
         useProjectStore.getState().revalidate();
+        if (autoSelectIfNeeded && this.autoSelectHandler) {
+          this.autoSelectHandler(remoteProject);
+        }
       }
     } finally {
       this.isApplyingRemoteUpdate = false;
