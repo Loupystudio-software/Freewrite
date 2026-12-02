@@ -8,6 +8,10 @@
     "start": "electron .",
     "pack:win": "electron-builder --win"
   },
+  "dependencies": {
+    "@hocuspocus/server": "^2.15.0",
+    "yjs": "^13.6.27"
+  },
   "devDependencies": {
     "electron": "^31.7.7",
     "electron-builder": "^24.13.3"
@@ -21,12 +25,14 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "assets/**/*",
       {
         "from": "../web/dist",
         "to": "web"
       }
     ],
     "win": {
+      "icon": "assets/freewrite.ico",
       "target": [
         {
           "target": "portable",
@@ -43,6 +49,8 @@
     },
     "nsis": {
       "artifactName": "Freewrite-Setup-${version}.exe",
+      "installerIcon": "assets/freewrite.ico",
+      "uninstallerIcon": "assets/freewrite.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

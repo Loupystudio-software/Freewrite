@@ -5,7 +5,37 @@ import {
   type Collaborator,
 } from "../../features/collaboration/collaborationManager";
 import { useProjectStore } from "../../stores/projectStore";
-import { Users, Wifi, WifiOff, X, Globe, User, Radio } from "lucide-react";
+import {
+  Users,
+  Wifi,
+  WifiOff,
+  X,
+  Radio,
+  Server,
+  Copy,
+  Check,
+  Play,
+  Square,
+} from "lucide-react";
+
+interface DesktopServerStatus {
+  running: boolean;
+  port: number;
+  urls: string[];
+  error?: string;
+}
+
+declare global {
+  interface Window {
+    freewriteDesktop?: {
+      isDesktop: boolean;
+      platform: string;
+      startServer?: (port: number) => Promise<DesktopServerStatus>;
+      stopServer?: () => Promise<DesktopServerStatus>;
+      getServerStatus?: () => Promise<DesktopServerStatus>;
+    };
+  }
+}
 
 interface Props {
   onClose: () => void;
@@ -13,6 +43,7 @@ interface Props {
 
 export function CollaborationModal({ onClose }: Props) {
   const project = useProjectStore((s) => s.project);
+  const isDesktop = Boolean(window.freewriteDesktop?.isDesktop);
 
   const [status, setStatus] = useState<ConnectionState>(collaborationManager.status);
   const [collaborators, setCollaborators] = useState<Collaborator[]>(
@@ -20,23 +51,104 @@ export function CollaborationModal({ onClose }: Props) {
   );
   const [userName, setUserName] = useState(collaborationManager.getLocalUser().name);
   const [roomName, setRoomName] = useState(
-    collaborationManager.roomId || project?.project.name?.replace(/\s+/g, "-").toLowerCase() || "my-project"
+    collaborationManager.roomId ||
+      project?.project.name?.replace(/\s+/g, "-").toLowerCase() ||
+      "my-project"
   );
-  const [serverUrl, setServerUrl] = useState("ws://localhost:1234");
+  const [port, setPort] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("fw_collab_port"));
+    return saved >= 1 && saved <= 65535 ? saved : 1234;
+  });
+  const [serverUrl, setServerUrl] = useState(() => {
+    const savedPort = Number(localStorage.getItem("fw_collab_port"));
+    const p = savedPort >= 1 && savedPort <= 65535 ? savedPort : 1234;
+    return `ws://localhost:${p}`;
+  });
+  const [hostStatus, setHostStatus] = useState<DesktopServerStatus>({
+    running: false,
+    port,
+    urls: [],
+  });
+  const [hostError, setHostError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubStatus = collaborationManager.onStatusChange(setStatus);
     const unsubCollab = collaborationManager.onCollaboratorsChange(setCollaborators);
+
+    if (isDesktop && window.freewriteDesktop?.getServerStatus) {
+      window.freewriteDesktop.getServerStatus().then((st) => {
+        setHostStatus(st);
+        if (st.running) {
+          setPort(st.port);
+          setServerUrl(`ws://localhost:${st.port}`);
+        }
+      });
+    }
+
     return () => {
       unsubStatus();
       unsubCollab();
     };
-  }, []);
+  }, [isDesktop]);
 
   const handleNameChange = (val: string) => {
     setUserName(val);
     collaborationManager.setLocalUserName(val);
+  };
+
+  const handlePortChange = (raw: string) => {
+    const parsed = Number(raw);
+    if (Number.isNaN(parsed)) return;
+    const clamped = Math.max(1, Math.min(65535, parsed));
+    setPort(clamped);
+    localStorage.setItem("fw_collab_port", String(clamped));
+    setServerUrl((prev) => {
+      try {
+        const u = new URL(prev);
+        u.port = String(clamped);
+        return u.toString().replace(/\/$/, "");
+      } catch {
+        return `ws://localhost:${clamped}`;
+      }
+    });
+  };
+
+  const handleStartHost = async (andConnect = false) => {
+    if (!window.freewriteDesktop?.startServer) return;
+    setIsBusy(true);
+    setHostError(null);
+    try {
+      const res = await window.freewriteDesktop.startServer(port);
+      setHostStatus(res);
+      if (res.error) {
+        setHostError(res.error);
+        return;
+      }
+      const localWs = `ws://localhost:${res.port}`;
+      setServerUrl(localWs);
+      if (andConnect && status !== "connected") {
+        await collaborationManager.connect(roomName.trim() || "my-project", localWs);
+      }
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleStopHost = async () => {
+    if (!window.freewriteDesktop?.stopServer) return;
+    setIsBusy(true);
+    setHostError(null);
+    try {
+      if (status === "connected" || status === "connecting") {
+        collaborationManager.disconnect();
+      }
+      const res = await window.freewriteDesktop.stopServer();
+      setHostStatus(res);
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   const handleToggleConnect = async () => {
@@ -45,20 +157,29 @@ export function CollaborationModal({ onClose }: Props) {
       if (status === "connected" || status === "connecting") {
         collaborationManager.disconnect();
       } else {
-        await collaborationManager.connect(roomName.trim(), serverUrl.trim());
+        await collaborationManager.connect(
+          roomName.trim() || "my-project",
+          serverUrl.trim()
+        );
       }
     } finally {
       setIsBusy(false);
     }
   };
 
+  const handleCopy = (text: string) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedUrl(text);
+    setTimeout(() => setCopiedUrl(null), 1500);
+  };
+
   const localUser = collaborationManager.getLocalUser();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 select-none">
-      <div className="bg-fw-panel border border-fw-border rounded w-full max-w-lg shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none">
+      <div className="bg-fw-panel border border-fw-border rounded w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border shrink-0">
           <div className="flex items-center gap-2">
             <Users size={16} className="text-fw-accent" />
             <h2 className="text-sm font-semibold tracking-wide uppercase">
@@ -103,7 +224,10 @@ export function CollaborationModal({ onClose }: Props) {
                 </div>
                 {status === "connected" && (
                   <div className="text-[10px] text-fw-muted mt-0.5">
-                    Room: <span className="font-mono text-fw-text">{collaborationManager.roomId}</span>
+                    Room:{" "}
+                    <span className="font-mono text-fw-text">
+                      {collaborationManager.roomId}
+                    </span>
                   </div>
                 )}
               </div>
@@ -120,6 +244,102 @@ export function CollaborationModal({ onClose }: Props) {
             >
               {status === "connected" ? "Disconnect" : "Connect"}
             </button>
+          </div>
+
+          {/* Host Local Server Section */}
+          <div className="bg-fw-bg p-3 rounded border border-fw-border/80 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider flex items-center gap-1.5">
+                <Server size={12} className="text-emerald-400" />
+                Host Collaboration Server
+              </span>
+              {hostStatus.running && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/50">
+                  Listening on :{hostStatus.port}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-end gap-2">
+              <div className="w-28">
+                <label className="text-fw-muted block mb-1">Server Port</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  disabled={hostStatus.running}
+                  value={port}
+                  onChange={(e) => handlePortChange(e.target.value)}
+                  className="w-full bg-fw-panel border border-fw-border rounded px-2 py-1 text-fw-text font-mono focus:outline-none focus:border-fw-accent disabled:opacity-60"
+                />
+              </div>
+
+              {isDesktop ? (
+                hostStatus.running ? (
+                  <button
+                    onClick={handleStopHost}
+                    disabled={isBusy}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-red-900/40 hover:bg-red-800/60 text-red-200 border border-red-700/50 transition-colors"
+                  >
+                    <Square size={11} /> Stop Server
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => handleStartHost(true)}
+                      disabled={isBusy}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium transition-colors"
+                    >
+                      <Play size={11} /> Host & Connect
+                    </button>
+                    <button
+                      onClick={() => handleStartHost(false)}
+                      disabled={isBusy}
+                      className="px-2.5 py-1.5 rounded bg-fw-panel border border-fw-border hover:border-fw-text text-fw-text transition-colors"
+                    >
+                      Host Only
+                    </button>
+                  </div>
+                )
+              ) : (
+                <div className="flex-1 text-[11px] text-fw-muted leading-snug">
+                  Run <code className="text-amber-300">PORT={port} pnpm server</code>{" "}
+                  or use the Freewrite Desktop <code>.exe</code> to host directly from
+                  this menu.
+                </div>
+              )}
+            </div>
+
+            {hostError && (
+              <div className="text-[11px] text-red-400 bg-red-950/30 border border-red-800/50 rounded px-2 py-1">
+                Failed to start server: {hostError}
+              </div>
+            )}
+
+            {hostStatus.running && hostStatus.urls.length > 0 && (
+              <div className="space-y-1 pt-1">
+                <div className="text-[10px] text-fw-muted">
+                  Share one of these WebSocket URLs with teammates (forward port{" "}
+                  <span className="font-mono text-fw-text">{hostStatus.port}</span>{" "}
+                  for internet play):
+                </div>
+                {hostStatus.urls.map((u) => (
+                  <div
+                    key={u}
+                    className="flex items-center justify-between bg-fw-panel border border-fw-border/60 rounded px-2 py-1 font-mono text-[11px]"
+                  >
+                    <span className="text-emerald-300 truncate">{u}</span>
+                    <button
+                      onClick={() => handleCopy(u)}
+                      className="text-fw-muted hover:text-white ml-2 shrink-0"
+                      title="Copy URL"
+                    >
+                      {copiedUrl === u ? <Check size={12} /> : <Copy size={12} />}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* User Profile */}
@@ -162,12 +382,14 @@ export function CollaborationModal({ onClose }: Props) {
                   />
                 </div>
                 <div>
-                  <label className="text-fw-muted block mb-1">Hocuspocus WebSocket Server</label>
+                  <label className="text-fw-muted block mb-1">
+                    Hocuspocus WebSocket Server
+                  </label>
                   <input
                     type="text"
                     value={serverUrl}
                     onChange={(e) => setServerUrl(e.target.value)}
-                    placeholder="ws://localhost:1234"
+                    placeholder={`ws://localhost:${port}`}
                     className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1 text-fw-text focus:outline-none focus:border-fw-accent font-mono text-[11px]"
                   />
                 </div>
@@ -187,7 +409,8 @@ export function CollaborationModal({ onClose }: Props) {
               </div>
             ) : collaborators.length === 0 ? (
               <div className="text-center py-4 text-fw-muted/60 text-[11px]">
-                You are currently the only editor in this room. Open another browser tab or share the room name to collaborate!
+                You are currently the only editor in this room. Share the room name
+                and server URL to collaborate!
               </div>
             ) : (
               <div className="divide-y divide-fw-border/60 border border-fw-border rounded overflow-hidden">
@@ -224,7 +447,7 @@ export function CollaborationModal({ onClose }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end px-4 py-2.5 border-t border-fw-border bg-fw-panel">
+        <div className="flex justify-end px-4 py-2.5 border-t border-fw-border bg-fw-panel shrink-0">
           <button
             onClick={onClose}
             className="px-3.5 py-1.5 bg-fw-accent text-white rounded text-xs hover:bg-fw-accent-hover transition-colors"

@@ -12,8 +12,10 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+const PORT = process.env.PORT ? Number(process.env.PORT) : 1234;
+
 export const server = Server.configure({
-  port: 1234,
+  port: PORT,
   async onLoadDocument(data: { documentName: string; document: Y.Doc }) {
     const filePath = path.join(DATA_DIR, `${data.documentName}.ydoc`);
     if (fs.existsSync(filePath)) {
@@ -38,5 +40,5 @@ export const server = Server.configure({
 });
 
 server.listen().then(() => {
-  console.log(`[Freewrite Server] Hocuspocus collaboration server listening on ws://localhost:1234`);
+  console.log(`[Freewrite Server] Hocuspocus collaboration server listening on ws://localhost:${PORT}`);
 });

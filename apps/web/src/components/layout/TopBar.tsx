@@ -93,9 +93,11 @@ export function TopBar({
 
   return (
     <div className="h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0">
-      <div className="w-7 h-7 bg-fw-accent rounded-sm flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-sm">
-        FW
-      </div>
+      <img
+        src="./freewrite.png"
+        alt="Freewrite"
+        className="w-7 h-7 rounded-sm object-contain shrink-0 shadow-sm"
+      />
 
       {editingName ? (
         <input
