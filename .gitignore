@@ -4,3 +4,4 @@ dist/
 *.local
 .env
 apps/server/data/
+apps/desktop/release/

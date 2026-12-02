@@ -554,6 +554,72 @@ export function NodeInspector({ node }: NodeInspectorProps) {
         </div>
       )}
 
+      {/* Action Node */}
+      {node.type === "action" && (
+        <div className="space-y-3">
+          <div>
+            <label className="text-fw-muted block mb-1">Action Type</label>
+            <input
+              type="text"
+              value={node.actionType || ""}
+              onChange={(e) => updateNode(node.id, { actionType: e.target.value })}
+              placeholder="e.g. set_variable, trigger_event"
+              className="w-full bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
+            />
+          </div>
+          <div>
+            <label className="text-fw-muted block mb-1">Parameters (JSON)</label>
+            <textarea
+              rows={4}
+              value={JSON.stringify(node.parameters || {}, null, 2)}
+              onChange={(e) => {
+                try {
+                  const parsed = JSON.parse(e.target.value);
+                  if (parsed && typeof parsed === "object") {
+                    updateNode(node.id, { parameters: parsed });
+                  }
+                } catch {
+                  // Allow typing intermediate invalid JSON without crashing
+                }
+              }}
+              className="w-full font-mono bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-xs text-fw-text focus:outline-none focus:border-fw-accent resize-y"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* End Node */}
+      {node.type === "end" && (
+        <div className="space-y-3">
+          <div>
+            <label className="text-fw-muted block mb-1">Label</label>
+            <input
+              type="text"
+              value={node.label || ""}
+              onChange={(e) => updateNode(node.id, { label: e.target.value })}
+              placeholder="e.g. End Conversation"
+              className="w-full bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Comment Node */}
+      {node.type === "comment" && (
+        <div className="space-y-3">
+          <div>
+            <label className="text-fw-muted block mb-1">Comment / Note Text</label>
+            <textarea
+              rows={6}
+              value={node.text || ""}
+              onChange={(e) => updateNode(node.id, { text: e.target.value })}
+              placeholder="Write design notes or writer comments here..."
+              className="w-full bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent resize-y leading-relaxed"
+            />
+          </div>
+        </div>
+      )}
+
       {/* Custom User Fields Section for Dialogue & Player Response Nodes */}
       {isDialogueLike && (
         <div className="pt-3 border-t border-fw-border">

@@ -127,16 +127,77 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
 
   createConversation: (title) => {
     const id = uuidv4();
+    const project = useProjectStore.getState().project;
+    const playerActor = project?.actors.find((a) => a.isPlayer) ?? null;
+    const npcActor = project?.actors.find((a) => !a.isPlayer) ?? null;
+
+    const startId = uuidv4();
+    const dialogueId = uuidv4();
+    const endId = uuidv4();
+
     const newConv: Conversation = {
       id,
       title: title.trim() || "New Conversation",
       description: "",
-      actorId: null,
-      conversantId: null,
+      actorId: playerActor?.id ?? null,
+      conversantId: npcActor?.id ?? null,
       priority: "Normal",
-      startNodeId: null,
-      nodes: [],
-      connections: [],
+      startNodeId: startId,
+      nodes: [
+        {
+          id: startId,
+          externalId: 0,
+          type: "start",
+          label: "Start",
+          position: { x: 100, y: 180 },
+          metadata: {},
+        },
+        {
+          id: dialogueId,
+          externalId: 1,
+          type: "dialogue",
+          position: { x: 380, y: 180 },
+          speakerId: npcActor?.id ?? null,
+          conversantId: playerActor?.id ?? null,
+          menuText: "",
+          dialogueText: "Hello! Edit this dialogue...",
+          conditions: [],
+          actions: [],
+          conditionsString: "",
+          script: "",
+          sequence: "",
+          falseConditionAction: "Block",
+          priority: "Normal",
+          fields: [],
+          metadata: {},
+        },
+        {
+          id: endId,
+          externalId: 2,
+          type: "end",
+          label: "End",
+          position: { x: 700, y: 180 },
+          metadata: {},
+        },
+      ],
+      connections: [
+        {
+          id: uuidv4(),
+          sourceNodeId: startId,
+          targetNodeId: dialogueId,
+          conditions: [],
+          priority: 0,
+          metadata: {},
+        },
+        {
+          id: uuidv4(),
+          sourceNodeId: dialogueId,
+          targetNodeId: endId,
+          conditions: [],
+          priority: 0,
+          metadata: {},
+        },
+      ],
       fields: [],
       metadata: {},
     };
