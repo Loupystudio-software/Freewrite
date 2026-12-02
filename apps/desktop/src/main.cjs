@@ -112,8 +112,9 @@ ipcMain.handle("collab:server-status", () => {
 });
 
 function createWindow() {
-  const iconPng = path.join(__dirname, "assets", "freewrite.png");
-  const iconIco = path.join(__dirname, "assets", "freewrite.ico");
+  const appRoot = app.getAppPath();
+  const iconPng = path.join(appRoot, "assets", "freewrite.png");
+  const iconIco = path.join(appRoot, "assets", "freewrite.ico");
   const windowIcon = fs.existsSync(iconPng)
     ? iconPng
     : fs.existsSync(iconIco)
@@ -130,14 +131,14 @@ function createWindow() {
     backgroundColor: "#181818",
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, "preload.cjs"),
+      preload: path.join(appRoot, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
 
-  const packagedIndex = path.join(__dirname, "web", "index.html");
-  const devDistIndex = path.join(__dirname, "..", "web", "dist", "index.html");
+  const packagedIndex = path.join(appRoot, "web", "index.html");
+  const devDistIndex = path.join(appRoot, "..", "web", "dist", "index.html");
   const targetHtml = fs.existsSync(packagedIndex) ? packagedIndex : devDistIndex;
 
   if (fs.existsSync(targetHtml)) {

@@ -5,3 +5,4 @@ dist/
 .env
 apps/server/data/
 apps/desktop/release/
+apps/desktop/dist/
