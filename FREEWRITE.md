@@ -27,6 +27,7 @@ In the future, we are planning to add direct support for Naninovel and Dialogue 
 - Export directly to Unity
 - Add more visual options, such as more connection types (angular, wire, motherboard)
 - Add better visualization with wire coloring & width depending on priority or status
+- Add version check with prompt to update if server & client are mismatched (can be skipped)
 
 ### Planned features
 
@@ -92,11 +93,23 @@ A collaborative tool that supports:
 
 ### Current Freewrite issues
 
+- Add port configuration for both HocusPocus servers (webui & host)
+- Add option to open the host server in secure mode (wss)
 - Add "del" shortcut to delete a shape in the location editor.
-- Move "save" and "save as" to the project menu tab (left menu, after "New Project" and "Open Project")
 - New projects should by default include two actors: Player and NPC.
+- New conversations should by default include a start node, a dialogue node and an end node.
 - Clicking on the warnings at the bottom of the page should list the warnings.
+- Display quests and actors on the side (like conversations & documents), each in their own category.
+- Allow users to collapse categories from the sidebar, hiding their content when not in use.
+- Allow users to nest conversations in "folders" or categories, like the DS4U supports natively. Likewise, do the same for actors, variables, quests, etc. The sidebar will display them as folders. An option will allow users to bypass this display mode.
+- Allow users to edit comments, spoken lines, conditions etc directly in the nodes by double clicking a node.
 - Inconsistencies: some of the menus (new project, new conversation, new location, new document, variables, collaborate, DS4U export) don't match the styling of the other menus (eg: no background blur), this is to be fixed.
+- Fix comments and other nodes that lost edit fields when adding DS4U feature parity (nodes that don't exist in DS4U will simply not be exported, and will just save in the default format). Merge or delete rendundant nodes (eg: Action node, Choice node) with Dialogue node.
+- Merge redundant document types (lore, other, quest, notes) with GDD document template.
+- DS4U IDs aren't displayed correctly, add a field or at least an ID display on the side for the nodes & conversations.
+- DS4U groups aren't supported yet, this needs to be addressed.
+- Nodes should by default snap to the grid (this will be toggle-able).
+- Right now, screenplay converts to dialogues, but this process is not non-destructive (those aren't linked after the fact, and changes in one don't affect the other), this is to be changed.
 
 ## Freecap
 

@@ -22,7 +22,7 @@ To try the tool, simply click [here](https://loupystudio-software.github.io/Free
 
 - Alternatively, if you wanna use it locally (or host a collab server), simply download the [latest version](https://github.com/Loupystudio-software/Freewrite/archive/refs/heads/main.zip), and start the app through start.bat or start.sh.
 - To collaborate, open port 1234 on the server's router (user who will host the files) and join through the address provided in the shell.
-- As of now, collaboration is not fully supported in the online version, so make sure to download the tool. You may need UPM to run the tool locally.
+- As of now, collaboration is not fully supported in the online version, so make sure to download the tool. You may need NPM to run the tool locally.
 - If the page fails to load, try reloading it (F5) once.
 - A room will keep the changes it has, and overwrite any project you have open when joining it, so save beforehand!
 - If you have any other issue, join our Discord to discuss it, or open an issue on the github repo.
