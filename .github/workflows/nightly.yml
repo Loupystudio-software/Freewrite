@@ -1,8 +1,10 @@
 name: Nightly build
 
-# Builds Freewrite for Windows, Linux, macOS and the web, and publishes the
-# files as a GitHub pre-release tagged vMajor.Minor.WeeknN (e.g. v0.1.49n2:
-# the second nightly of ISO week 49). See scripts/version.cjs.
+# Builds Freewrite for Windows, Linux, macOS and the web, and publishes them
+# as a GitHub pre-release tagged vMajor.Minor.WeeknN (e.g. v0.1.49n2: the
+# second nightly of ISO week 49). See scripts/version.cjs. Release files:
+#   freewrite.setup.exe, freewrite.portable.exe, freewrite.zip  Windows
+#   freewrite.tar.gz  Linux, macOS and web, one folder each
 #
 # Runs every morning at 09:00 Paris time. GitHub cron is in UTC and Paris moves
 # between UTC+1 (winter) and UTC+2 (summer), so there are two schedules and the
@@ -96,11 +98,13 @@ jobs:
       - run: pnpm --filter @freewrite/core build
       - run: pnpm --filter @freewrite/web build
 
+      # Each non-Windows build is passed on as a tar (artifacts drop file
+      # modes and symlinks); the release job joins them into freewrite.tar.gz.
       - name: Archive
         run: |
           mkdir -p out stage
-          cp -r apps/web/dist stage/freewrite
-          (cd stage && zip -qr ../out/freewrite.web.zip freewrite && tar -czf ../out/freewrite.web.tar.gz freewrite)
+          cp -r apps/web/dist stage/web
+          tar -cf out/part-web.tar -C stage web
 
       - uses: actions/upload-artifact@v4
         with:
@@ -155,15 +159,14 @@ jobs:
           Copy-Item apps/desktop/release/freewrite.portable.exe out/
           Copy-Item apps/desktop/release/freewrite.setup.exe out/
           Copy-Item -Recurse apps/desktop/release/win-unpacked stage/freewrite
-          Compress-Archive -Path stage/freewrite -DestinationPath out/freewrite.windows.zip
-          tar.exe -czf out/freewrite.windows.tar.gz -C stage freewrite
+          Compress-Archive -Path stage/freewrite -DestinationPath out/freewrite.zip
 
       - name: Archive (Linux)
         if: matrix.platform == 'linux'
         run: |
           mkdir -p out stage
-          cp -a apps/desktop/release/linux-unpacked stage/freewrite
-          (cd stage && zip -qry ../out/freewrite.linux.zip freewrite && tar -czf ../out/freewrite.linux.tar.gz freewrite)
+          cp -a apps/desktop/release/linux-unpacked stage/linux
+          tar -cf out/part-linux.tar -C stage linux
 
       - name: Archive (macOS)
         if: matrix.platform == 'macos'
@@ -173,8 +176,9 @@ jobs:
           # Not notarized: an ad-hoc signature lets it run on Apple silicon after
           # the user allows it (right-click > Open, or xattr -cr Freewrite.app).
           codesign --force --deep --sign - "$app"
-          cp -R "$app" stage/Freewrite.app
-          (cd stage && ditto -c -k --keepParent Freewrite.app ../out/freewrite.macos.zip && tar -czf ../out/freewrite.macos.tar.gz Freewrite.app)
+          mkdir -p stage/macos
+          cp -R "$app" stage/macos/Freewrite.app
+          tar -cf out/part-macos.tar -C stage macos
 
       - uses: actions/upload-artifact@v4
         with:
@@ -196,6 +200,14 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Join Linux, macOS and web into freewrite.tar.gz
+        run: |
+          mkdir -p joined/freewrite
+          for part in dist/part-*.tar; do tar -xf "$part" -C joined/freewrite; done
+          rm dist/part-*.tar
+          tar -czf dist/freewrite.tar.gz -C joined freewrite
+          tar -tzf dist/freewrite.tar.gz | cut -d/ -f2 | sort -u
+
       - name: Publish pre-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -209,10 +221,10 @@ jobs:
             echo
             echo "| Platform | Files |"
             echo "|---|---|"
-            echo "| Windows | \`freewrite.setup.exe\` (installer), \`freewrite.portable.exe\` (no install), \`freewrite.windows.zip\` / \`.tar.gz\` |"
-            echo "| Linux (x64) | \`freewrite.linux.zip\` / \`.tar.gz\`, run \`freewrite/freewrite\` |"
-            echo "| macOS (Intel and Apple silicon) | \`freewrite.macos.zip\` / \`.tar.gz\`. Not notarized: right-click the app and choose Open the first time. |"
-            echo "| Web | \`freewrite.web.zip\` / \`.tar.gz\`, a static site to host anywhere |"
+            echo "| Windows | \`freewrite.setup.exe\` (installer), \`freewrite.portable.exe\` (no install), or \`freewrite.zip\` (unzip and run \`Freewrite.exe\`) |"
+            echo "| Linux (x64) | \`freewrite.tar.gz\`, folder \`linux\`: run \`freewrite\` |"
+            echo "| macOS (Intel and Apple silicon) | \`freewrite.tar.gz\`, folder \`macos\`. Not notarized: right-click the app and choose Open the first time. |"
+            echo "| Web | \`freewrite.tar.gz\`, folder \`web\`: a static site to host anywhere |"
             echo
             echo "Collaborators should use the same version: Freewrite warns when you join a server that runs another one."
             if [ -n "$PREVIOUS" ]; then
