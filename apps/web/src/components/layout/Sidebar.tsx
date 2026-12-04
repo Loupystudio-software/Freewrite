@@ -126,7 +126,7 @@ export function Sidebar({
   };
 
   return (
-    <div className="w-56 bg-fw-panel border-r border-fw-border flex flex-col shrink-0 select-none">
+    <div className="fw-chrome w-56 bg-fw-panel border-r border-fw-border flex flex-col shrink-0 select-none">
       {/* Project Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-fw-border">
         <span className="text-xs font-semibold text-fw-muted uppercase tracking-wider">

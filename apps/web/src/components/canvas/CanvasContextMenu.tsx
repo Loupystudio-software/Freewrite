@@ -42,7 +42,7 @@ export function CanvasContextMenu({
 
   return (
     <div
-      className="fw-pop-in fixed z-50 bg-[#1f1f1f] border border-fw-border rounded shadow-xl py-1 w-48 text-xs select-none"
+      className="fw-pop-in fixed z-50 bg-fw-panel border border-fw-border rounded shadow-xl py-1 w-48 text-xs select-none"
       style={{ left: x, top: y }}
       onClick={(e) => e.stopPropagation()}
     >

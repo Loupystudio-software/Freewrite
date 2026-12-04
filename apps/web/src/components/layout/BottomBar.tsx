@@ -93,7 +93,7 @@ export function BottomBar() {
   }, [listOpen]);
 
   return (
-    <div className="h-7 bg-fw-panel border-t border-fw-border flex items-center px-3 gap-4 shrink-0">
+    <div className="fw-chrome h-7 bg-fw-panel border-t border-fw-border flex items-center px-3 gap-4 shrink-0">
       <div className="relative flex items-center gap-2" ref={listRef}>
         {vl ? (
           issues.length > 0 ? (

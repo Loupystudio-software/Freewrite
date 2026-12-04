@@ -37,7 +37,7 @@ export function CanvasArea({
             linear-gradient(to bottom, #262626 1px, transparent 1px)
           `,
           backgroundSize: "24px 24px",
-          backgroundColor: "#181818",
+          backgroundColor: "rgb(var(--fw-surface))",
         }}
       >
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -72,7 +72,7 @@ export function CanvasArea({
             linear-gradient(to bottom, #262626 1px, transparent 1px)
           `,
           backgroundSize: "24px 24px",
-          backgroundColor: "#181818",
+          backgroundColor: "rgb(var(--fw-surface))",
         }}
       >
         <div className="absolute inset-0 flex items-center justify-center">

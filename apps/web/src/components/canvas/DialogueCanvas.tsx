@@ -79,7 +79,7 @@ function coreConnectionsToRF(connections: Connection[], fx?: CanvasFx): Edge[] {
     source: conn.sourceNodeId,
     target: conn.targetNodeId,
     type: "smoothstep",
-    style: { stroke: "#4f8ef7", strokeWidth: 1.8 },
+    style: { stroke: "rgb(var(--fw-accent))", strokeWidth: 1.8 },
     animated: false,
     className: fx?.newEdges.has(conn.id) ? "fw-edge-new" : undefined,
   }));
@@ -408,20 +408,26 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         snapGrid={[CANVAS_GRID_SIZE, CANVAS_GRID_SIZE]}
         fitView
         proOptions={{ hideAttribution: true }}
-        className="bg-[#1a1a1a]"
-        connectionLineStyle={{ stroke: "#6fa3f9", strokeWidth: 2 }}
+        className="bg-fw-canvas"
+        connectionLineStyle={{ stroke: "rgb(var(--fw-accent-hover))", strokeWidth: 2 }}
       >
         <ViewportPortal>
           {ghosts.map((g) => (
             <DeleteGhost key={g.key} ghost={g} />
           ))}
         </ViewportPortal>
-        <Background variant={BackgroundVariant.Dots} gap={CANVAS_GRID_SIZE} size={1.2} color="#333333" />
-        <Controls className="!bg-[#1f1f1f] !border-fw-border !fill-fw-text !shadow-md" />
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={CANVAS_GRID_SIZE}
+          size={1.2}
+          color="rgb(var(--fw-canvas-dot))"
+          bgColor="var(--fw-canvas-bg)"
+        />
+        <Controls className="!bg-fw-panel !border-fw-border !fill-fw-text !shadow-md" />
         <MiniMap
           nodeColor={(n) => NODE_COLORS[n.type ?? ""] ?? "#666666"}
-          className="!bg-[#1f1f1f] !border-fw-border"
-          maskColor="rgba(0, 0, 0, 0.6)"
+          className="!bg-fw-panel !border-fw-border"
+          maskColor="var(--fw-minimap-mask)"
         />
       </ReactFlow>
 

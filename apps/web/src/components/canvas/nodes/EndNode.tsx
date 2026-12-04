@@ -8,14 +8,14 @@ export function EndNodeComponent({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`min-w-[180px] rounded border bg-[#2a1a1a] p-2 text-xs text-fw-text transition-all ${
+      className={`min-w-[180px] rounded border bg-[var(--fw-node-end)] p-2 text-xs text-fw-text transition-all ${
         selected ? "border-red-400 ring-2 ring-red-400/40" : "border-red-600/80 shadow-sm"
       }`}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-2.5 !h-2.5 !bg-red-400 !border-2 !border-[#1a1a1a]"
+        className="!w-2.5 !h-2.5 !bg-red-400 !border-2 !border-fw-canvas"
       />
 
       <div className="flex items-center gap-1.5 font-semibold text-red-400">

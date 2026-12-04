@@ -11,6 +11,7 @@ import {
 } from "../../features/collaboration/collaborationManager";
 import { playUiSound, previewSoundTheme } from "../../features/audio/uiSounds";
 import { SOUND_THEME_LIST } from "../../features/audio/soundThemes";
+import { UI_THEMES } from "../../features/theme/themes";
 import { useModalSound } from "../../features/audio/useModalSound";
 
 export type SettingsTab = "local" | "collaboration" | "server";
@@ -102,6 +103,46 @@ function LocalTab() {
   const s = useSettingsStore();
   return (
     <div className="space-y-4">
+      <Section title="Appearance">
+        <div className="p-2.5 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Visual theme">
+          {UI_THEMES.map((theme) => {
+            const active = s.uiTheme === theme.id;
+            const [bg, panel, text, accent] = theme.swatch;
+            return (
+              <button
+                key={theme.id}
+                role="radio"
+                aria-checked={active}
+                onClick={() => s.setUiTheme(theme.id)}
+                className={`flex items-stretch gap-2 text-left p-1.5 rounded border transition-colors ${
+                  active ? "border-fw-accent bg-fw-accent/10" : "border-fw-border hover:border-fw-muted"
+                }`}
+              >
+                {/* Miniature of the app in this theme: top bar, sidebar, canvas, accent button. */}
+                <div
+                  className="w-16 h-11 shrink-0 rounded-sm overflow-hidden border border-black/20 flex flex-col"
+                  style={{ backgroundColor: bg }}
+                  aria-hidden
+                >
+                  <div className="h-2 shrink-0" style={{ backgroundColor: panel }} />
+                  <div className="flex flex-1">
+                    <div className="w-3.5" style={{ backgroundColor: panel }} />
+                    <div className="flex-1 flex flex-col items-center justify-center gap-1">
+                      <div className="w-6 h-0.5 rounded" style={{ backgroundColor: text, opacity: 0.7 }} />
+                      <div className="w-4 h-1.5 rounded-sm" style={{ backgroundColor: accent }} />
+                    </div>
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-fw-text">{theme.label}</div>
+                  <div className="text-[10px] text-fw-muted leading-snug mt-0.5">{theme.description}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
       <Section title="Dialogue editor">
         <Row label="Snap nodes to grid" htmlFor="set-snap">
           <Toggle id="set-snap" checked={s.snapToGrid} onChange={s.setSnapToGrid} />

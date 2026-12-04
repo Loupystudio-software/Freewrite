@@ -6,6 +6,7 @@ const SOUND_ENABLED_KEY = "fw_sound_enabled";
 const SOUND_VOLUME_KEY = "fw_sound_volume";
 const CLICK_SOUNDS_KEY = "fw_click_sounds";
 const MOTION_KEY = "fw_motion";
+const UI_THEME_KEY = "fw_ui_theme";
 const SOUND_THEME_KEY = "fw_sound_theme";
 const REMOTE_VOLUME_KEY = "fw_remote_sound_volume";
 const TYPING_SOUNDS_KEY = "fw_typing_sounds";
@@ -91,6 +92,9 @@ interface SettingsStoreState {
   setRemoteSoundVolume: (value: number) => void;
   typingSounds: boolean;
   setTypingSounds: (value: boolean) => void;
+  /** Id of a theme in UI_THEMES. Unknown ids fall back to "default". */
+  uiTheme: string;
+  setUiTheme: (value: string) => void;
   motion: MotionPreference;
   setMotion: (value: MotionPreference) => void;
 
@@ -155,6 +159,12 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setTypingSounds: (value) => {
     write(TYPING_SOUNDS_KEY, String(value));
     set({ typingSounds: value });
+  },
+
+  uiTheme: read(UI_THEME_KEY) ?? "default",
+  setUiTheme: (value) => {
+    write(UI_THEME_KEY, value);
+    set({ uiTheme: value });
   },
 
   motion: readMotion(),

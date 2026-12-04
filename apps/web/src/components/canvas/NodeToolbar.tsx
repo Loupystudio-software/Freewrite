@@ -70,7 +70,7 @@ export function NodeToolbar({ onAddNode }: NodeToolbarProps) {
   ];
 
   return (
-    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 bg-[#1f1f1f]/90 backdrop-blur border border-fw-border rounded p-1 shadow-lg">
+    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 bg-fw-panel/90 backdrop-blur border border-fw-border rounded p-1 shadow-lg">
       <span className="text-[11px] font-semibold text-fw-muted uppercase px-2 tracking-wider">
         Add
       </span>

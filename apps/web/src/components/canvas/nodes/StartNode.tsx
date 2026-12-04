@@ -8,7 +8,7 @@ export function StartNodeComponent({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`min-w-[180px] rounded border bg-[#1a2a1a] p-2 text-xs text-fw-text transition-all ${
+      className={`min-w-[180px] rounded border bg-[var(--fw-node-start)] p-2 text-xs text-fw-text transition-all ${
         selected ? "border-green-400 ring-2 ring-green-400/40" : "border-green-600/80 shadow-sm"
       }`}
     >
@@ -25,7 +25,7 @@ export function StartNodeComponent({ data, selected }: NodeProps) {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-2.5 !h-2.5 !bg-green-400 !border-2 !border-[#1a1a1a]"
+        className="!w-2.5 !h-2.5 !bg-green-400 !border-2 !border-fw-canvas"
       />
     </div>
   );
