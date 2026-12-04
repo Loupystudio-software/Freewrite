@@ -1,17 +1,27 @@
-import React from "react";
+import React, { useState } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { DialogueNode as CoreDialogueNode } from "@freewrite/core";
 import { MessageSquare, Code, Sparkles } from "lucide-react";
 import { useProjectStore } from "../../../stores/projectStore";
+import { useConversationStore } from "../../../stores/conversationStore";
+import { useSettingsStore } from "../../../stores/settingsStore";
 
 export function DialogueNodeComponent({ data, selected }: NodeProps) {
   const node = (data as { coreNode: CoreDialogueNode }).coreNode;
   const project = useProjectStore((s) => s.project);
   const speaker = project?.actors.find((a) => a.id === node?.speakerId);
   const actorColor = speaker?.color || "#3b82f6";
+  const updateNode = useConversationStore((s) => s.updateNode);
+  const editField = useSettingsStore((s) => s.inlineDialogueField);
+  const [editing, setEditing] = useState(false);
+  const editLabel = editField === "menuText" ? "choice line" : "spoken line";
 
   return (
     <div
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        setEditing(true);
+      }}
       className={`min-w-[220px] max-w-[280px] rounded border bg-[#1e2233] p-2.5 text-xs text-fw-text transition-all ${
         selected ? "border-blue-400 ring-2 ring-blue-400/40" : "border-blue-500/70 shadow-sm"
       }`}
@@ -45,9 +55,31 @@ export function DialogueNodeComponent({ data, selected }: NodeProps) {
         </div>
       </div>
 
-      <div className="text-[11px] text-fw-text/90 line-clamp-3 leading-relaxed whitespace-pre-wrap break-words min-h-[1.5rem]">
-        {node?.dialogueText || <span className="italic text-fw-muted">Empty dialogue</span>}
-      </div>
+      {editing ? (
+        <div>
+          <div className="text-[9px] text-blue-300/60 mb-0.5">Editing {editLabel}</div>
+          <textarea
+            autoFocus
+            rows={editField === "menuText" ? 2 : 4}
+            value={node?.[editField] || ""}
+            onChange={(e) => updateNode(node.id, { [editField]: e.target.value })}
+            onBlur={() => setEditing(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setEditing(false);
+              e.stopPropagation();
+            }}
+            className="nodrag nowheel w-full bg-[#161a28] border border-blue-500/50 rounded p-1.5 text-[11px] text-fw-text focus:outline-none resize-y leading-relaxed"
+            placeholder={editField === "menuText" ? "Choice preview in player menu..." : "Write dialogue..."}
+          />
+        </div>
+      ) : (
+        <div
+          className="text-[11px] text-fw-text/90 line-clamp-3 leading-relaxed whitespace-pre-wrap break-words min-h-[1.5rem]"
+          title={`Double-click to edit the ${editLabel}`}
+        >
+          {node?.dialogueText || <span className="italic text-fw-muted">Empty dialogue</span>}
+        </div>
+      )}
 
       {/* Indicators row */}
       {(node?.conditionsString || node?.script || node?.sequence) && (

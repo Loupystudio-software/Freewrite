@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
-import { useSettingsStore } from "../../stores/settingsStore";
+import { useSettingsStore, type InlineDialogueField } from "../../stores/settingsStore";
 import {
   collaborationManager,
   type ConnectionState,
@@ -32,7 +32,8 @@ export function TopBar({
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const updateProjectMeta = useProjectStore((s) => s.updateProjectMeta);
 
-  const { snapToGrid, setSnapToGrid } = useSettingsStore();
+  const { snapToGrid, setSnapToGrid, inlineDialogueField, setInlineDialogueField } =
+    useSettingsStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
 
@@ -298,6 +299,17 @@ export function TopBar({
                 onChange={(e) => setSnapToGrid(e.target.checked)}
                 className="accent-fw-accent"
               />
+            </label>
+            <label className="flex items-center justify-between gap-2 px-1 py-1 text-xs text-fw-text rounded hover:bg-fw-bg">
+              <span>Double-click edits</span>
+              <select
+                value={inlineDialogueField}
+                onChange={(e) => setInlineDialogueField(e.target.value as InlineDialogueField)}
+                className="bg-fw-bg border border-fw-border rounded px-1 py-0.5 text-xs text-fw-text focus:outline-none"
+              >
+                <option value="dialogueText">Spoken line</option>
+                <option value="menuText">Choice line (menu text)</option>
+              </select>
             </label>
           </div>
         )}
