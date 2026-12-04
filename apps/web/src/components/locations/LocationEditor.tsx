@@ -41,6 +41,7 @@ import {
   useRemoteRipples,
 } from "../../features/presence/presence";
 import { RemoteCursors } from "../presence/RemoteCursors";
+import { OffscreenPings } from "../presence/OffscreenPings";
 
 interface LocationEditorProps {
   location: Location;
@@ -644,8 +645,11 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           onMouseUp={handleCanvasMouseUp}
           onPointerMove={(e) => reportCursor(workspace, clientToWorld(e.clientX, e.clientY))}
           onPointerLeave={() => reportCursor(workspace, null)}
-          onPointerDown={(e) => reportAction(workspace, clientToWorld(e.clientX, e.clientY))}
-          onDoubleClick={() => {
+          onPointerDown={(e) =>
+            reportAction(workspace, clientToWorld(e.clientX, e.clientY), e.button === 2 ? "context" : "click")
+          }
+          onDoubleClick={(e) => {
+            reportAction(workspace, clientToWorld(e.clientX, e.clientY), "dblclick");
             if (activeTool === "zone_polygon" || activeTool === "path") {
               finishPolyOrPath();
             }
@@ -665,6 +669,10 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
             cursor: activeTool === "select" ? "default" : "crosshair",
           }}
         >
+          <OffscreenPings
+            workspace={workspace}
+            toScreen={(p) => ({ x: p.x * zoom + pan.x, y: p.y * zoom + pan.y })}
+          />
           {/* World Transform Container */}
           <div
             style={{

@@ -51,6 +51,9 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 /** Last local pointer per workspace, for distance-based sound. */
 const localPointer = new Map<string, { x: number; y: number }>();
 
+/** The local pointer's last position in a workspace, in its coordinates. */
+export const lastLocalPointer = (workspace: string) => localPointer.get(workspace);
+
 function flushCursor(): void {
   timer = null;
   lastSent = performance.now();
@@ -78,18 +81,76 @@ export function reportCursor(workspace: string, point: { x: number; y: number } 
 
 let actionSeq = 0;
 
-/** Shares a click so collaborators in the same workspace see a ripple. */
-export function reportAction(workspace: string, point: { x: number; y: number }): void {
+/**
+ * Shares a click (or double click, right click, burst of fast clicks) so
+ * collaborators in the same workspace see an effect where it happened.
+ */
+export function reportAction(
+  workspace: string,
+  point: { x: number; y: number },
+  kind: PresenceAction["kind"] = "click"
+): void {
   if (collaborationManager.status !== "connected") return;
   const action: PresenceAction = {
     seq: ++actionSeq,
-    kind: "click",
+    kind,
     workspace,
     x: Math.round(point.x),
     y: Math.round(point.y),
   };
   collaborationManager.updatePresence({ action });
 }
+
+/**
+ * Shares something the user is doing in the file they have open (typing,
+ * scrolling) that has no point of its own: collaborators see it on the user's
+ * cursor, or as a rumble on that file in their sidebar.
+ */
+export function reportActivity(kind: "type" | "scroll"): void {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  reportAction(workspace, localPointer.get(workspace) ?? { x: 0, y: 0 }, kind);
+}
+
+/** Applies to remote actions: the collaborator and their new action. */
+export type RemoteActionListener = (c: Collaborator, action: PresenceAction) => void;
+const actionListeners = new Set<RemoteActionListener>();
+let actionBusStarted = false;
+
+/**
+ * Calls the listener once for every new action of a collaborator. An action a
+ * collaborator did before we first saw them is not replayed.
+ */
+export function onRemoteAction(listener: RemoteActionListener): () => void {
+  if (!actionBusStarted) {
+    actionBusStarted = true;
+    const seen = new Map<number, number>();
+    collaborationManager.onCollaboratorsChange((all) => {
+      for (const c of all) {
+        const a = c.action;
+        const last = seen.get(c.clientId);
+        if (!a) {
+          if (last === undefined) seen.set(c.clientId, -1);
+          continue;
+        }
+        if (last === a.seq) continue;
+        seen.set(c.clientId, a.seq);
+        if (last === undefined) continue; // first sight: baseline only
+        actionListeners.forEach((l) => l(c, a));
+      }
+    });
+  }
+  actionListeners.add(listener);
+  return () => actionListeners.delete(listener);
+}
+
+/** Actions with a real point, which get a ripple where they happened. */
+export const POINT_ACTIONS: ReadonlySet<PresenceAction["kind"]> = new Set([
+  "click",
+  "dblclick",
+  "context",
+  "spam",
+]);
 
 /**
  * Volume factor for a remote event at `point`, from its on-screen distance to
@@ -158,6 +219,7 @@ export interface RemoteRipple {
   x: number;
   y: number;
   color: string;
+  kind: PresenceAction["kind"];
 }
 
 /**
@@ -167,27 +229,115 @@ export interface RemoteRipple {
 export function useRemoteRipples(workspace: string | null, zoom = 1): RemoteRipple[] {
   const [ripples, setRipples] = useState<RemoteRipple[]>([]);
   useEffect(() => {
-    const seen = new Map<number, number>();
-    for (const c of collaborationManager.collaborators) {
-      if (c.action) seen.set(c.clientId, c.action.seq);
-    }
-    return collaborationManager.onCollaboratorsChange((all) => {
+    return onRemoteAction((c, a) => {
+      if (!workspace || a.workspace !== workspace || !POINT_ACTIONS.has(a.kind)) return;
       const settings = useSettingsStore.getState();
-      for (const c of all) {
-        const a = c.action;
-        if (!a || seen.get(c.clientId) === a.seq) continue;
-        seen.set(c.clientId, a.seq);
-        if (!workspace || a.workspace !== workspace) continue;
-        if (settings.actionSounds) {
-          playUiSound("click", { remote: true, gain: distanceGain(workspace, a, zoom) });
-        }
-        if (!settings.actionEffects) continue;
-        const ripple = { key: `${c.clientId}:${a.seq}`, x: a.x, y: a.y, color: c.color };
-        setRipples((r) => [...r, ripple]);
-        setTimeout(() => setRipples((r) => r.filter((x) => x.key !== ripple.key)), 700);
+      if (settings.actionSounds) {
+        playUiSound("click", { remote: true, gain: distanceGain(workspace, a, zoom) });
       }
+      if (!settings.actionEffects) return;
+      const ripple = { key: `${c.clientId}:${a.seq}`, x: a.x, y: a.y, color: c.color, kind: a.kind };
+      setRipples((r) => [...r, ripple]);
+      setTimeout(() => setRipples((r) => r.filter((x) => x.key !== ripple.key)), 900);
     });
     // zoom is read at event time through the closure; re-subscribing on zoom is fine.
   }, [workspace, zoom]);
   return ripples;
+}
+
+/** Short-lived effects on a collaborator's cursor, by client id. */
+export interface CursorFx {
+  typing: boolean;
+  shaking: boolean;
+  scrolling: boolean;
+}
+
+/** What each collaborator is doing right now (typing, spam-clicking, scrolling). */
+export function useCursorFx(): Map<number, CursorFx> {
+  const [fx, setFx] = useState<Map<number, CursorFx>>(() => new Map());
+  useEffect(() => {
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const flag = (id: number, key: keyof CursorFx, ms: number) => {
+      setFx((prev) => {
+        const next = new Map(prev);
+        next.set(id, { ...(next.get(id) ?? { typing: false, shaking: false, scrolling: false }), [key]: true });
+        return next;
+      });
+      const tk = `${id}:${key}`;
+      const old = timers.get(tk);
+      if (old) clearTimeout(old);
+      timers.set(
+        tk,
+        setTimeout(() => {
+          timers.delete(tk);
+          setFx((prev) => {
+            const cur = prev.get(id);
+            if (!cur) return prev;
+            const next = new Map(prev);
+            next.set(id, { ...cur, [key]: false });
+            return next;
+          });
+        }, ms)
+      );
+    };
+    const off = onRemoteAction((c, a) => {
+      if (a.kind === "type") flag(c.clientId, "typing", 1800);
+      else if (a.kind === "spam") flag(c.clientId, "shaking", 500);
+      else if (a.kind === "scroll") flag(c.clientId, "scrolling", 700);
+    });
+    return () => {
+      off();
+      timers.forEach(clearTimeout);
+    };
+  }, []);
+  return fx;
+}
+
+/** A sidebar item shaking because a collaborator is working in it. */
+export interface Rumble {
+  key: number;
+  color: string;
+  name: string;
+}
+
+const MAX_RUMBLES = 3;
+const RUMBLE_MS = 650;
+/** One file rumbles at most this often, so steady typing reads as a gentle pulse. */
+const RUMBLE_GAP_MS = 1600;
+
+/**
+ * Files (by id) that a collaborator is working in while you are elsewhere,
+ * for a small rumble in the sidebar. At most three at once.
+ */
+export function useSidebarRumbles(): Record<string, Rumble> {
+  const [rumbles, setRumbles] = useState<Record<string, Rumble>>({});
+  useEffect(() => {
+    const lastAt = new Map<string, number>();
+    let seq = 0;
+    return onRemoteAction((c, a) => {
+      if (!useSettingsStore.getState().sidebarRumble) return;
+      if (a.workspace === currentWorkspace()) return;
+      const fileId = a.workspace.slice(a.workspace.indexOf(":") + 1);
+      if (!fileId) return;
+      const now = performance.now();
+      if (now - (lastAt.get(fileId) ?? -Infinity) < RUMBLE_GAP_MS) return;
+      const key = ++seq;
+      setRumbles((prev) => {
+        if (!(fileId in prev) && Object.keys(prev).length >= MAX_RUMBLES) return prev;
+        lastAt.set(fileId, now);
+        return { ...prev, [fileId]: { key, color: c.color, name: c.name } };
+      });
+      setTimeout(
+        () =>
+          setRumbles((prev) => {
+            if (prev[fileId]?.key !== key) return prev;
+            const next = { ...prev };
+            delete next[fileId];
+            return next;
+          }),
+        RUMBLE_MS
+      );
+    });
+  }, []);
+  return rumbles;
 }

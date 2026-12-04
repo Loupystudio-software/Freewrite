@@ -17,6 +17,14 @@ const CURSOR_COLOR_MODE_KEY = "fw_cursor_color_mode";
 const ACTION_EFFECTS_KEY = "fw_action_effects";
 const ACTION_SOUNDS_KEY = "fw_action_sounds";
 const DISTANCE_SOUND_KEY = "fw_distance_sound";
+const CURSOR_SKIN_KEY = "fw_cursor_skin";
+const SKIN_OWN_POINTER_KEY = "fw_skin_own_pointer";
+const CURSOR_ANIMATIONS_KEY = "fw_cursor_animations";
+const STREAK_EFFECT_KEY = "fw_streak_effect";
+const CLICK_EFFECTS_KEY = "fw_click_effects";
+const SHOW_SKINS_KEY = "fw_show_skins";
+const OFFSCREEN_MARKERS_KEY = "fw_offscreen_markers";
+const SIDEBAR_RUMBLE_KEY = "fw_sidebar_rumble";
 const SERVER_URL_KEY = "fw_collab_server_url";
 /** Shared with the Collaborate dialog, which reads and writes the same key. */
 export const HOST_PORT_KEY = "fw_collab_port";
@@ -126,6 +134,31 @@ interface SettingsStoreState {
   /** Collaborators' sounds get quieter the further they are from your pointer. */
   distanceSound: boolean;
   setDistanceSound: (value: boolean) => void;
+
+  /** Id of your cursor style (features/cursors/cursorSkins.ts), seen by collaborators. */
+  cursorSkin: string;
+  setCursorSkin: (value: string) => void;
+  /** Also use your cursor style for your own mouse pointer. */
+  skinOwnPointer: boolean;
+  setSkinOwnPointer: (value: boolean) => void;
+  /** Idle animations of cursor styles (twinkle, bob, sway...). */
+  cursorAnimations: boolean;
+  setCursorAnimations: (value: boolean) => void;
+  /** A shine after writing steadily for a while, on your fields and your cursor for others. */
+  streakEffect: boolean;
+  setStreakEffect: (value: boolean) => void;
+  /** Small rings where you click, and a shake when you click very fast. */
+  clickEffects: boolean;
+  setClickEffects: (value: boolean) => void;
+  /** Show collaborators' cursor styles; off draws everyone with the plain arrow. */
+  showSkins: boolean;
+  setShowSkins: (value: boolean) => void;
+  /** Markers at the edge of the view for collaborators' clicks you can't see. */
+  offscreenMarkers: boolean;
+  setOffscreenMarkers: (value: boolean) => void;
+  /** Sidebar items shake a little when a collaborator works in that file. */
+  sidebarRumble: boolean;
+  setSidebarRumble: (value: boolean) => void;
 
   // Server / host
   defaultServerUrl: string;
@@ -238,6 +271,47 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setDistanceSound: (value) => {
     write(DISTANCE_SOUND_KEY, String(value));
     set({ distanceSound: value });
+  },
+
+  cursorSkin: read(CURSOR_SKIN_KEY) || "modern",
+  setCursorSkin: (value) => {
+    write(CURSOR_SKIN_KEY, value);
+    set({ cursorSkin: value });
+  },
+  skinOwnPointer: readBool(SKIN_OWN_POINTER_KEY, false),
+  setSkinOwnPointer: (value) => {
+    write(SKIN_OWN_POINTER_KEY, String(value));
+    set({ skinOwnPointer: value });
+  },
+  cursorAnimations: readBool(CURSOR_ANIMATIONS_KEY, true),
+  setCursorAnimations: (value) => {
+    write(CURSOR_ANIMATIONS_KEY, String(value));
+    set({ cursorAnimations: value });
+  },
+  streakEffect: readBool(STREAK_EFFECT_KEY, true),
+  setStreakEffect: (value) => {
+    write(STREAK_EFFECT_KEY, String(value));
+    set({ streakEffect: value });
+  },
+  clickEffects: readBool(CLICK_EFFECTS_KEY, true),
+  setClickEffects: (value) => {
+    write(CLICK_EFFECTS_KEY, String(value));
+    set({ clickEffects: value });
+  },
+  showSkins: readBool(SHOW_SKINS_KEY, true),
+  setShowSkins: (value) => {
+    write(SHOW_SKINS_KEY, String(value));
+    set({ showSkins: value });
+  },
+  offscreenMarkers: readBool(OFFSCREEN_MARKERS_KEY, true),
+  setOffscreenMarkers: (value) => {
+    write(OFFSCREEN_MARKERS_KEY, String(value));
+    set({ offscreenMarkers: value });
+  },
+  sidebarRumble: readBool(SIDEBAR_RUMBLE_KEY, true),
+  setSidebarRumble: (value) => {
+    write(SIDEBAR_RUMBLE_KEY, String(value));
+    set({ sidebarRumble: value });
   },
 
   defaultServerUrl: read(SERVER_URL_KEY) ?? "",

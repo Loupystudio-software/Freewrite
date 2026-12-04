@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Settings, X, Monitor, Users, Server, Volume2, VolumeX, Play } from "lucide-react";
+import { CURSOR_SKINS } from "../../features/cursors/cursorSkins";
+import { refreshOwnPointer } from "../../features/presence/activity";
 import { useMyRole } from "../../features/collaboration/roles";
 import {
   useSettingsStore,
@@ -287,6 +289,7 @@ function CollaborationTab() {
   const pickColor = (c: string) => {
     setColor(c);
     collaborationManager.setLocalUserColor(c);
+    refreshOwnPointer();
   };
 
   return (
@@ -305,7 +308,7 @@ function CollaborationTab() {
             className={`${inputClass} w-40`}
           />
         </Row>
-        <Row label="Color" hint="Used for your avatar, and later your cursor and selections.">
+        <Row label="Color" hint="Used for your avatar, your cursor and your selections.">
           <div className="flex items-center gap-1">
             {COLOR_PALETTE.map((c) => (
               <button
@@ -372,12 +375,72 @@ function CollaborationTab() {
 
       <CursorSettings />
 
-      <Section title="Skins">
-        <div className="px-3 py-2.5 text-[11px] text-fw-muted leading-relaxed">
-          Cursor skins and activity effects for your own pointer are planned in issue #29.
-        </div>
-      </Section>
+      <SkinSettings color={color} />
     </div>
+  );
+}
+
+/** Your cursor style (seen by collaborators) and your own activity effects. */
+function SkinSettings({ color }: { color: string }) {
+  const s = useSettingsStore();
+  return (
+    <Section title="Your cursor">
+      <div className="px-3 py-2.5 space-y-2">
+        <div className="text-[11px] text-fw-muted">
+          Style collaborators see for your pointer, in your color.
+        </div>
+        <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Cursor style">
+          {CURSOR_SKINS.map((skin) => {
+            const active = s.cursorSkin === skin.id;
+            return (
+              <button
+                key={skin.id}
+                role="radio"
+                aria-checked={active}
+                onClick={() => s.setCursorSkin(skin.id)}
+                className={`flex flex-col items-center gap-1 rounded border px-1 py-1.5 text-[10px] transition-colors ${
+                  active
+                    ? "border-fw-accent bg-fw-accent/10 text-fw-text"
+                    : "border-fw-border text-fw-muted hover:text-fw-text hover:border-fw-text/40"
+                }`}
+                title={skin.label}
+              >
+                <span
+                  className={`fw-skin fw-skin-preview ${s.cursorAnimations && skin.animation ? skin.animation : ""}`}
+                  style={{ ["--fw-cursor-color" as string]: color }}
+                  dangerouslySetInnerHTML={{ __html: skin.svg(color, `pick-${skin.id}`) }}
+                />
+                {skin.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <Row
+        label="Use it for my pointer too"
+        hint="Your own mouse pointer takes this style. Text fields keep their usual caret."
+        htmlFor="set-own-pointer"
+      >
+        <Toggle id="set-own-pointer" checked={s.skinOwnPointer} onChange={s.setSkinOwnPointer} />
+      </Row>
+      <Row label="Cursor animations" hint="Idle twinkle, bob or sway, for every cursor you see." htmlFor="set-cursor-anim">
+        <Toggle id="set-cursor-anim" checked={s.cursorAnimations} onChange={s.setCursorAnimations} />
+      </Row>
+      <Row
+        label="Writing streak shine"
+        hint="After about 20 seconds of steady writing, your field and your cursor shine until you pause."
+        htmlFor="set-streak"
+      >
+        <Toggle id="set-streak" checked={s.streakEffect} onChange={s.setStreakEffect} />
+      </Row>
+      <Row
+        label="Click effects"
+        hint="A small ring where you click. It shakes when you click very fast."
+        htmlFor="set-click-fx"
+      >
+        <Toggle id="set-click-fx" checked={s.clickEffects} onChange={s.setClickEffects} />
+      </Row>
+    </Section>
   );
 }
 
@@ -407,8 +470,34 @@ function CursorSettings() {
           <option value="single">One color</option>
         </select>
       </Row>
-      <Row label="Click ripples" hint="A small ripple where a collaborator clicks." htmlFor="set-ripples">
+      <Row label="Their cursor styles" hint="Off draws everyone with the plain arrow." htmlFor="set-show-skins">
+        <Toggle
+          id="set-show-skins"
+          checked={s.showSkins}
+          disabled={!s.showCursors}
+          onChange={s.setShowSkins}
+        />
+      </Row>
+      <Row
+        label="Activity effects"
+        hint="Ripples where they click, and typing, dragging and fast-click effects on their cursor."
+        htmlFor="set-ripples"
+      >
         <Toggle id="set-ripples" checked={s.actionEffects} onChange={s.setActionEffects} />
+      </Row>
+      <Row
+        label="Off-screen markers"
+        hint="A marker at the edge of your view when someone clicks where you can't see."
+        htmlFor="set-offscreen"
+      >
+        <Toggle id="set-offscreen" checked={s.offscreenMarkers} onChange={s.setOffscreenMarkers} />
+      </Row>
+      <Row
+        label="Sidebar rumble"
+        hint="A file in the sidebar shakes a little while someone works in it (three at most)."
+        htmlFor="set-rumble"
+      >
+        <Toggle id="set-rumble" checked={s.sidebarRumble} onChange={s.setSidebarRumble} />
       </Row>
       <Row label="Click sounds" hint="A soft tick for collaborators' clicks, at their volume." htmlFor="set-remote-clicks">
         <Toggle

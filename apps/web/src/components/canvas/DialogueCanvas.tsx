@@ -41,6 +41,7 @@ import {
   useRemoteSelections,
 } from "../../features/presence/presence";
 import { RemoteCursors } from "../presence/RemoteCursors";
+import { OffscreenPings } from "../presence/OffscreenPings";
 import { isMotionReduced } from "../../features/motion/motion";
 
 interface DialogueCanvasProps {
@@ -140,6 +141,14 @@ function CanvasPresence({ workspace }: { workspace: string }) {
   const others = useCollaboratorsIn(workspace);
   const ripples = useRemoteRipples(workspace, zoom);
   return <RemoteCursors collaborators={others} workspace={workspace} ripples={ripples} zoom={zoom} />;
+}
+
+/** Edge markers for collaborators' clicks outside the visible part of the canvas. */
+function CanvasOffscreenPings({ workspace }: { workspace: string }) {
+  const { x, y, zoom } = useViewport();
+  return (
+    <OffscreenPings workspace={workspace} toScreen={(p) => ({ x: p.x * zoom + x, y: p.y * zoom + y })} />
+  );
 }
 
 /** The outline a deleted node leaves behind, shrinking away with a few sparks. */
@@ -463,7 +472,14 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       onPointerMove={trackPointer}
       onPointerLeave={() => reportCursor(workspace, null)}
       onPointerDown={(e) =>
-        reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }))
+        reportAction(
+          workspace,
+          screenToFlowPosition({ x: e.clientX, y: e.clientY }),
+          e.button === 2 ? "context" : "click"
+        )
+      }
+      onDoubleClickCapture={(e) =>
+        reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }), "dblclick")
       }
     >
       {editable ? (
@@ -516,6 +532,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           maskColor="var(--fw-minimap-mask)"
         />
       </ReactFlow>
+
+      <CanvasOffscreenPings workspace={workspace} />
 
       {contextMenu && (
         <CanvasContextMenu
