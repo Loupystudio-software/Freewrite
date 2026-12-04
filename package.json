@@ -2,6 +2,7 @@
   "name": "freewrite",
   "private": true,
   "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "start": "concurrently -k -n \"server,web\" -c \"magenta,cyan\" \"pnpm server\" \"pnpm dev\"",
     "dev": "pnpm --filter @freewrite/web dev",

@@ -1,6 +1,7 @@
 {
   "name": "@freewrite/desktop",
   "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "description": "Freewrite Desktop Application (Electron)",
   "main": "dist/main.cjs",
@@ -35,6 +36,12 @@
         "to": "web"
       },
       "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../../LICENSE",
+        "to": "LICENSE.txt"
+      }
     ],
     "win": {
       "icon": "assets/freewrite.ico",

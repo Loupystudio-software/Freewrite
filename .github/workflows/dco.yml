@@ -1,0 +1,39 @@
+name: DCO
+
+# Checks that every commit of a pull request carries a Signed-off-by line
+# that matches its author (Developer Certificate of Origin, see CONTRIBUTING.md).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  dco:
+    name: DCO sign-off
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Check Signed-off-by lines
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          # GitHub accounts that need no sign-off: the maintainer and the
+          # assistant it works with. Bots are always exempt.
+          DCO_EXEMPT: Loupyboy,claude
+        run: |
+          page=1
+          : > commits.json
+          while :; do
+            batch=$(gh api "repos/$REPO/pulls/$PR/commits?per_page=100&page=$page")
+            [ "$(echo "$batch" | jq length)" -eq 0 ] && break
+            echo "$batch" | jq -c '.[]' >> commits.json
+            page=$((page + 1))
+          done
+          node scripts/check-dco.cjs commits.json
