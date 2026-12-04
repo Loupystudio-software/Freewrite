@@ -228,6 +228,8 @@ jobs:
             echo "| Web | \`freewrite.tar.gz\`, folder \`web\`: a static site to host anywhere |"
             echo
             echo "Collaborators should use the same version: Freewrite warns when you join a server that runs another one."
+            echo
+            echo "Code signing policy: https://github.com/Loupystudio-software/Freewrite/blob/main/CODE_SIGNING_POLICY.md. Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)."
             if [ -n "$PREVIOUS" ]; then
               echo
               echo "### Changes since $PREVIOUS"

@@ -29,6 +29,10 @@ To try the tool, simply click [here](https://loupystudio-software.github.io/Free
 
 - Nightly builds for Windows, Linux, macOS and the web are on the [Releases](https://github.com/Loupystudio-software/Freewrite/releases) page, a new one every morning at 9:00 (Paris time).
 
+## Code signing policy
+
+Windows builds are signed for free through the open source program of SignPath (starting once our application is approved): free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Read our [code signing policy](CODE_SIGNING_POLICY.md) for what gets signed, who approves it, and our privacy policy.
+
 ## Versions
 
 Freewrite versions read `Major.Minor.Week`, plus `nN` for nightly builds: `0.1.49n2` is the second nightly build of week 49 for version 0.1. Major and minor are set in `version.json`; the week is the ISO week of the build. Everyone in a collaboration room should run the same version: the app warns when you join a server that runs another one.
