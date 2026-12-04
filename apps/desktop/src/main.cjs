@@ -4,6 +4,9 @@ const fs = require("fs");
 const os = require("os");
 const { Server } = require("@hocuspocus/server");
 const Y = require("yjs");
+// Roles, room password, file locks and host-only session settings. Bundled from
+// the standalone server's source by esbuild (see the "build" script).
+const { createRoomPolicy } = require("../../server/src/roomPolicy.ts");
 
 let collabServer = null;
 let collabPort = 1234;
@@ -39,6 +42,7 @@ async function startCollabServer(requestedPort) {
 
   const server = Server.configure({
     port,
+    ...createRoomPolicy(Y),
     async onLoadDocument(data) {
       const safeName = data.documentName.replace(/[^a-zA-Z0-9_-]/g, "_");
       const filePath = path.join(dataDir, `${safeName}.ydoc`);

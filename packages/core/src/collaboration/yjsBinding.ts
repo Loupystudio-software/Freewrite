@@ -111,6 +111,76 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
   return doc;
 }
 
+const CONVERSATION_META_KEYS = [
+  "id",
+  "externalId",
+  "title",
+  "description",
+  "actorId",
+  "conversantId",
+  "locationId",
+  "startNodeId",
+  "priority",
+  "fields",
+  "metadata",
+] as const;
+
+function conversationMeta(conv: Conversation): Record<string, unknown> {
+  return {
+    id: conv.id,
+    externalId: conv.externalId ?? null,
+    title: conv.title,
+    description: conv.description,
+    actorId: conv.actorId ?? null,
+    conversantId: conv.conversantId ?? null,
+    locationId: conv.locationId ?? null,
+    startNodeId: conv.startNodeId ?? null,
+    priority: conv.priority || "Normal",
+    fields: conv.fields || [],
+    metadata: conv.metadata || {},
+  };
+}
+
+/**
+ * Adds a conversation to a shared Y.Doc, or updates the metadata (title,
+ * actors, start node...) of one that already exists. Unlike
+ * initYDocFromProject, this touches only that conversation and only the keys
+ * that changed, so it doesn't overwrite other people's concurrent edits.
+ * Nodes and connections of an existing conversation are left alone; they sync
+ * one by one through syncNodeToYDoc / syncConnectionToYDoc.
+ */
+export function syncConversationToYDoc(doc: Y.Doc, conv: Conversation): void {
+  doc.transact(() => {
+    const convsMap = doc.getMap("conversations");
+    const existing = convsMap.get(conv.id);
+    const meta = conversationMeta(conv);
+    if (existing instanceof Y.Map) {
+      for (const key of CONVERSATION_META_KEYS) {
+        if (JSON.stringify(existing.get(key)) !== JSON.stringify(meta[key])) {
+          existing.set(key, meta[key]);
+        }
+      }
+      return;
+    }
+    const convMap = new Y.Map();
+    for (const key of CONVERSATION_META_KEYS) convMap.set(key, meta[key]);
+    const nodesMap = new Y.Map<AnyDialogueNode>();
+    for (const node of conv.nodes) nodesMap.set(node.id, node);
+    convMap.set("nodes", nodesMap);
+    const connsMap = new Y.Map<Connection>();
+    for (const c of conv.connections) connsMap.set(c.id, c);
+    convMap.set("connections", connsMap);
+    convsMap.set(conv.id, convMap);
+  }, "local_client");
+}
+
+/** Removes a conversation from a shared Y.Doc. */
+export function removeConversationFromYDoc(doc: Y.Doc, conversationId: string): void {
+  doc.transact(() => {
+    doc.getMap("conversations").delete(conversationId);
+  }, "local_client");
+}
+
 /**
  * Extracts a complete Project data model from a shared Y.Doc.
  */

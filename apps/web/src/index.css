@@ -518,3 +518,11 @@ button:not(:disabled):active,
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* Fields in a view the user can't edit (read-only role or a locked file). */
+fieldset:disabled :is(input, textarea, select, button) {
+  cursor: not-allowed;
+}
+fieldset:disabled :is(input, textarea, select) {
+  opacity: 0.7;
+}

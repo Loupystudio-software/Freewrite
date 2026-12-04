@@ -100,6 +100,12 @@ function createDefaultNode(
   }
 }
 
+/** Sends one conversation's current metadata to collaborators. */
+function syncConversationById(id: string): void {
+  const conv = useProjectStore.getState().project?.conversations.find((c) => c.id === id);
+  if (conv) collaborationManager.syncConversation(conv);
+}
+
 export const useConversationStore = create<ConversationStoreState>((set, get) => ({
   activeConversationId: null,
   selectedNodeId: null,
@@ -223,10 +229,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     useProjectStore.getState().addConversation(newConv);
     set({ activeConversationId: id, selectedNodeId: null });
 
-    const updatedProject = useProjectStore.getState().project;
-    if (updatedProject) {
-      collaborationManager.syncFullProject(updatedProject);
-    }
+    collaborationManager.syncConversation(newConv);
     collaborationManager.updatePresence({
       activeConversationId: id,
       selectedNodeId: null,
@@ -237,10 +240,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
 
   renameConversation: (id, title) => {
     useProjectStore.getState().updateConversation(id, { title });
-    const updatedProject = useProjectStore.getState().project;
-    if (updatedProject) {
-      collaborationManager.syncFullProject(updatedProject);
-    }
+    syncConversationById(id);
   },
 
   deleteConversation: (id) => {
@@ -253,10 +253,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
         selectedNodeId: null,
       });
     }
-    const updatedProject = useProjectStore.getState().project;
-    if (updatedProject) {
-      collaborationManager.syncFullProject(updatedProject);
-    }
+    collaborationManager.removeConversation(id);
   },
 
   addNode: (type, position) => {
@@ -430,9 +427,6 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     useProjectStore.getState().updateConversation(activeConversationId, {
       startNodeId: nodeId,
     });
-    const updatedProject = useProjectStore.getState().project;
-    if (updatedProject) {
-      collaborationManager.syncFullProject(updatedProject);
-    }
+    syncConversationById(activeConversationId);
   },
 }));

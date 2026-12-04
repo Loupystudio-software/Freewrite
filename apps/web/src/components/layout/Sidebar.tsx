@@ -8,6 +8,8 @@ import {
   MessageSquare,
   FileText,
   MapPin,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
@@ -16,6 +18,57 @@ import { useLocationStore } from "../../stores/locationStore";
 import { openProjectFile } from "../../features/storage/fileSystemAccess";
 import { playFoldSound, playUiSound } from "../../features/audio/uiSounds";
 import { toast, confirmAction } from "../../stores/feedbackStore";
+import { collaborationManager } from "../../features/collaboration/collaborationManager";
+import { roleCan, useLockedFiles, useMyRole } from "../../features/collaboration/roles";
+
+/** Lock badge, lock toggle and delete button of one file row, by role. */
+function FileActions({
+  fileId,
+  kind,
+  onDelete,
+}: {
+  fileId: string;
+  kind: string;
+  onDelete: (e: React.MouseEvent) => void;
+}) {
+  const role = useMyRole();
+  const locked = useLockedFiles().has(fileId);
+  const canLock = roleCan(role, "lock") && collaborationManager.status !== "disconnected";
+  const hover = "opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity";
+  return (
+    <div className="flex items-center shrink-0">
+      {canLock ? (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            collaborationManager.setFileLocked(fileId, !locked);
+            playUiSound(locked ? "foldOpen" : "foldClose");
+          }}
+          className={`p-0.5 hover:text-fw-text ${locked ? "text-amber-400" : `text-fw-muted ${hover}`}`}
+          title={locked ? `Unlock ${kind}` : `Lock ${kind} (writers can't change it)`}
+          aria-pressed={locked}
+        >
+          {locked ? <Lock size={12} /> : <Unlock size={12} />}
+        </button>
+      ) : (
+        locked && (
+          <span className="p-0.5 text-amber-400" title={`This ${kind} is locked`}>
+            <Lock size={12} />
+          </span>
+        )
+      )}
+      {roleCan(role, "delete") && (
+        <button
+          onClick={onDelete}
+          className={`p-0.5 hover:text-fw-error text-fw-muted ${hover}`}
+          title={`Delete ${kind}`}
+        >
+          <Trash2 size={12} />
+        </button>
+      )}
+    </div>
+  );
+}
 
 interface SidebarSectionProps {
   title: string;
@@ -70,7 +123,7 @@ function SidebarSection({
 
 interface Props {
   onNewProject: () => void;
-  onNewConversation: () => void;
+  onNewConversation?: () => void;
   onNewDocument?: () => void;
   onNewLocation?: () => void;
 }
@@ -87,6 +140,10 @@ export function Sidebar({
   const { activeDocumentId, viewMode, openDocument, deleteDocument } =
     useDocumentStore();
   const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
+  // Readers can't create files.
+  if (!roleCan(useMyRole(), "edit")) {
+    onNewConversation = onNewDocument = onNewLocation = undefined;
+  }
 
   // Fold state is per session only; every section starts expanded.
   const [openSections, setOpenSections] = useState({
@@ -162,24 +219,28 @@ export function Sidebar({
             open={openSections.conversations}
             onToggle={() => toggleSection("conversations")}
             action={
-              <button
-                onClick={onNewConversation}
-                className="p-1 text-fw-muted hover:text-fw-accent transition-colors"
-                title="New Conversation"
-              >
-                <Plus size={14} />
-              </button>
+              onNewConversation && (
+                <button
+                  onClick={onNewConversation}
+                  className="p-1 text-fw-muted hover:text-fw-accent transition-colors"
+                  title="New Conversation"
+                >
+                  <Plus size={14} />
+                </button>
+              )
             }
           >
             {project.conversations.length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No conversations yet.
-                <button
-                  onClick={onNewConversation}
-                  className="mt-1 block w-full py-0.5 text-fw-accent hover:underline"
-                >
-                  + Create Conversation
-                </button>
+                {onNewConversation && (
+                  <button
+                    onClick={onNewConversation}
+                    className="mt-1 block w-full py-0.5 text-fw-accent hover:underline"
+                  >
+                    + Create Conversation
+                  </button>
+                )}
               </div>
             ) : (
               <ul className="space-y-0.5">
@@ -200,13 +261,11 @@ export function Sidebar({
                         <MessageSquare size={13} className="shrink-0 opacity-70" />
                         <span className="truncate">{conv.title}</span>
                       </div>
-                      <button
-                        onClick={(e) => handleDeleteConv(e, conv.id, conv.title)}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-fw-error text-fw-muted transition-opacity shrink-0"
-                        title="Delete conversation"
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      <FileActions
+                        fileId={conv.id}
+                        kind="conversation"
+                        onDelete={(e) => handleDeleteConv(e, conv.id, conv.title)}
+                      />
                     </li>
                   );
                 })}
@@ -265,8 +324,10 @@ export function Sidebar({
                         <FileText size={13} className="shrink-0 opacity-70" />
                         <span className="truncate">{doc.title}</span>
                       </div>
-                      <button
-                        onClick={(e) => {
+                      <FileActions
+                        fileId={doc.id}
+                        kind="document"
+                        onDelete={(e) => {
                           e.stopPropagation();
                           void confirmAction({
                             title: "Delete document?",
@@ -279,11 +340,7 @@ export function Sidebar({
                             playUiSound("delete");
                           });
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-fw-error text-fw-muted transition-opacity shrink-0"
-                        title="Delete document"
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      />
                     </li>
                   );
                 })}
@@ -349,8 +406,10 @@ export function Sidebar({
                         />
                         <span className="truncate">{loc.name}</span>
                       </div>
-                      <button
-                        onClick={(e) => {
+                      <FileActions
+                        fileId={loc.id}
+                        kind="location"
+                        onDelete={(e) => {
                           e.stopPropagation();
                           void confirmAction({
                             title: "Delete location?",
@@ -363,11 +422,7 @@ export function Sidebar({
                             playUiSound("delete");
                           });
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-fw-error text-fw-muted transition-opacity shrink-0"
-                        title="Delete location"
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      />
                     </li>
                   );
                 })}

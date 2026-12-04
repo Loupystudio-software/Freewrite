@@ -19,6 +19,15 @@ import {
   Square,
 } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
+import {
+  ROLES,
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+  useMyRole,
+  useRoomInfo,
+  type Role,
+} from "../../features/collaboration/roles";
+import { RoomAccess } from "./RoomAccess";
 
 interface DesktopServerStatus {
   running: boolean;
@@ -71,6 +80,16 @@ export function CollaborationModal({ onClose }: Props) {
   });
   const [hostError, setHostError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [roomPassword, setRoomPassword] = useState("");
+  const room = useRoomInfo();
+  const myRole = useMyRole();
+  const isHost = status === "connected" && myRole === "host";
+  /** A collaborator's role as the server would give it. */
+  const roleOf = (c: Collaborator): Role | null => {
+    if (!room || !c.userId) return null;
+    if (c.userId === room.hostUserId) return "host";
+    return room.roles[c.userId] ?? room.defaultRole;
+  };
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -159,7 +178,8 @@ export function CollaborationModal({ onClose }: Props) {
       } else {
         await collaborationManager.connect(
           roomName.trim() || "my-project",
-          serverUrl.trim()
+          serverUrl.trim(),
+          roomPassword || null
         );
       }
     } finally {
@@ -228,6 +248,14 @@ export function CollaborationModal({ onClose }: Props) {
                     <span className="font-mono text-fw-text">
                       {collaborationManager.roomId}
                     </span>
+                    {room && (
+                      <>
+                        {" "}· You are{" "}
+                        <span className="text-fw-text font-medium" title={ROLE_DESCRIPTIONS[myRole]}>
+                          {myRole === "host" ? "the host" : ROLE_LABELS[myRole].toLowerCase()}
+                        </span>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -393,9 +421,28 @@ export function CollaborationModal({ onClose }: Props) {
                     className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1 text-fw-text focus:outline-none focus:border-fw-accent font-mono text-[11px]"
                   />
                 </div>
+                <div>
+                  <label className="text-fw-muted block mb-1">
+                    Room Password <span className="text-fw-muted/70">(if the host set one)</span>
+                  </label>
+                  <input
+                    type="password"
+                    value={roomPassword}
+                    onChange={(e) => setRoomPassword(e.target.value)}
+                    placeholder="Leave empty for an open room"
+                    autoComplete="off"
+                    className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
+                  />
+                </div>
+                <p className="text-[10px] text-fw-muted/80 leading-snug">
+                  The first person to open a room becomes its host, and decides
+                  what everyone else can do.
+                </p>
               </div>
             </div>
           )}
+
+          {isHost && room && <RoomAccess room={room} />}
 
           {/* Online Peers List */}
           <div className="space-y-1">
@@ -436,9 +483,36 @@ export function CollaborationModal({ onClose }: Props) {
                       </div>
                     </div>
 
-                    <span className="text-[10px] bg-green-500/20 text-green-400 border border-green-500/30 rounded px-1.5 py-0.5">
-                      Active
-                    </span>
+                    {(() => {
+                      const role = roleOf(c);
+                      if (isHost && role && role !== "host" && c.userId) {
+                        return (
+                          <select
+                            value={role}
+                            onChange={(e) =>
+                              collaborationManager.setUserRole(c.userId!, e.target.value as Role)
+                            }
+                            className="bg-fw-panel border border-fw-border rounded px-1.5 py-0.5 text-[11px] text-fw-text focus:outline-none focus:border-fw-accent"
+                            title="Change what this person can do"
+                            aria-label={`Role of ${c.name}`}
+                          >
+                            {ROLES.filter((r) => r !== "host").map((r) => (
+                              <option key={r} value={r} title={ROLE_DESCRIPTIONS[r]}>
+                                {ROLE_LABELS[r]}
+                              </option>
+                            ))}
+                          </select>
+                        );
+                      }
+                      return (
+                        <span
+                          className="text-[10px] bg-green-500/20 text-green-400 border border-green-500/30 rounded px-1.5 py-0.5"
+                          title={role ? ROLE_DESCRIPTIONS[role] : undefined}
+                        >
+                          {role ? ROLE_LABELS[role] : "Active"}
+                        </span>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>

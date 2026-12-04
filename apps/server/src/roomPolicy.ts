@@ -1,0 +1,303 @@
+// Collaborator roles and permissions for a Freewrite room (issue #18).
+//
+// Shared by the standalone server (apps/server) and the desktop app's built-in
+// server (apps/desktop bundles this file with esbuild). Yjs is passed in rather
+// than imported, so each host uses its own single copy of it.
+//
+// Roles, lowest to highest. Keep in sync with apps/web/src/features/collaboration/roles.ts.
+//   reader:  view only.
+//   writer:  edit unlocked content and create files; cannot delete files or touch locks.
+//   manager: writer + delete files, lock/unlock files, edit locked files.
+//   host:    everything, plus roles, the default role, the room password and session settings.
+//
+// What the server enforces:
+// - readers get a read-only connection (Hocuspocus drops their document updates);
+// - every other update is replayed on a copy of the room and rejected if it
+//   deletes a file (writer), touches a locked file (writer), changes locks
+//   (below manager) or changes session settings (below host).
+// The room state (host, password, roles) lives in memory: it lasts as long as the
+// server process, which the issue allows ("role persistence isn't required").
+
+import type * as YType from "yjs";
+import type { Extension } from "@hocuspocus/server";
+
+export type Role = "reader" | "writer" | "manager" | "host";
+const ROLES: Role[] = ["reader", "writer", "manager", "host"];
+const RANK: Record<Role, number> = { reader: 0, writer: 1, manager: 2, host: 3 };
+
+/** Top-level shared maps whose keys are files. */
+const FILE_ROOTS = ["conversations", "documents", "locations"] as const;
+
+interface RoomState {
+  hostUserId: string;
+  hostKey: string;
+  password: string | null;
+  defaultRole: Role;
+  roles: Map<string, Role>;
+  names: Map<string, string>;
+}
+
+interface ConnectionContext {
+  userId: string;
+  name: string;
+  role: Role;
+}
+
+/** What a client sends as its Hocuspocus token (JSON). */
+interface ClientToken {
+  userId?: string;
+  name?: string;
+  hostKey?: string;
+  password?: string;
+}
+
+type YModule = typeof YType;
+
+// --- Minimal lib0 decoding, to avoid depending on lib0 directly ---------------
+
+class Reader {
+  pos = 0;
+  constructor(private buf: Uint8Array) {}
+  varUint(): number {
+    let num = 0;
+    let mult = 1;
+    for (;;) {
+      const byte = this.buf[this.pos++];
+      if (byte === undefined) throw new Error("unexpected end of message");
+      num += (byte & 0x7f) * mult;
+      if (byte < 0x80) return num;
+      mult *= 128;
+    }
+  }
+  bytes(): Uint8Array {
+    const len = this.varUint();
+    const out = this.buf.subarray(this.pos, this.pos + len);
+    this.pos += len;
+    return out;
+  }
+  string(): string {
+    return new TextDecoder().decode(this.bytes());
+  }
+}
+
+const MESSAGE_SYNC = 0;
+const SYNC_STEP_2 = 1;
+const SYNC_UPDATE = 2;
+
+/** The Yjs update inside a Hocuspocus message, or null for other message types. */
+function extractUpdate(message: Uint8Array): Uint8Array | null {
+  const r = new Reader(message);
+  r.string(); // document name
+  if (r.varUint() !== MESSAGE_SYNC) return null;
+  const syncType = r.varUint();
+  if (syncType !== SYNC_STEP_2 && syncType !== SYNC_UPDATE) return null;
+  return r.bytes();
+}
+
+interface UpdateEffects {
+  /** "root:key" of every file the update adds, changes or deletes. */
+  touchedFiles: Set<string>;
+  deletedFiles: Set<string>;
+  touchesLocks: boolean;
+  touchesSession: boolean;
+}
+
+/** Replays an update on a copy of the room to see what it would change. */
+function analyzeUpdate(Y: YModule, current: YType.Doc, update: Uint8Array): UpdateEffects {
+  const effects: UpdateEffects = {
+    touchedFiles: new Set(),
+    deletedFiles: new Set(),
+    touchesLocks: false,
+    touchesSession: false,
+  };
+  const copy = new Y.Doc();
+  Y.applyUpdate(copy, Y.encodeStateAsUpdate(current));
+  for (const root of FILE_ROOTS) {
+    const map = copy.getMap(root);
+    map.observeDeep((events) => {
+      for (const event of events) {
+        if (event.target === map) {
+          event.changes.keys.forEach((change, key) => {
+            effects.touchedFiles.add(`${root}:${key}`);
+            if (change.action === "delete") effects.deletedFiles.add(`${root}:${key}`);
+          });
+        } else if (typeof event.path[0] === "string") {
+          effects.touchedFiles.add(`${root}:${event.path[0]}`);
+        }
+      }
+    });
+  }
+  copy.getMap("locks").observeDeep(() => (effects.touchesLocks = true));
+  copy.getMap("session").observeDeep(() => (effects.touchesSession = true));
+  Y.applyUpdate(copy, update);
+  copy.destroy();
+  return effects;
+}
+
+/** Why an update from this role is not allowed, or null if it is. */
+function violation(effects: UpdateEffects, role: Role, locked: Set<string>): string | null {
+  if (effects.touchesSession && RANK[role] < RANK.host) {
+    return "Only the host can change session settings.";
+  }
+  if (effects.touchesLocks && RANK[role] < RANK.manager) {
+    return "Only managers and the host can lock or unlock files.";
+  }
+  if (RANK[role] < RANK.manager) {
+    if (effects.deletedFiles.size > 0) return "Your role can't delete files.";
+    for (const file of effects.touchedFiles) {
+      if (locked.has(file.slice(file.indexOf(":") + 1))) return "That file is locked.";
+    }
+  }
+  return null;
+}
+
+function parseToken(raw: string | undefined): ClientToken {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+
+/**
+ * Hocuspocus hooks that add roles, a room password, file locks and
+ * owner-only session settings. Spread them into Server.configure().
+ */
+export function createRoomPolicy(Y: YModule): Partial<Extension> {
+  const rooms = new Map<string, RoomState>();
+
+  const roomInfo = (room: RoomState, ctx: ConnectionContext) =>
+    JSON.stringify({
+      t: "room",
+      you: { userId: ctx.userId, role: ctx.role },
+      hostUserId: room.hostUserId,
+      defaultRole: room.defaultRole,
+      hasPassword: room.password !== null,
+      roles: Object.fromEntries(room.roles),
+    });
+
+  /** Re-sends room info to everyone, after a role or setting change. */
+  const broadcastRoom = (document: { getConnections(): any[] }, room: RoomState) => {
+    for (const conn of document.getConnections()) {
+      const ctx = conn.context as ConnectionContext | undefined;
+      if (ctx?.userId) conn.sendStateless(roomInfo(room, ctx));
+    }
+  };
+
+  const lockedFiles = (doc: YType.Doc) => new Set(Array.from(doc.getMap("locks").keys()));
+
+  return {
+    async onAuthenticate(data) {
+      const token = parseToken(data.token);
+      const userId = str(token.userId, 64) || `anon-${data.socketId}`;
+      const name = str(token.name, 64) || "Guest";
+      const hostKey = str(token.hostKey, 128);
+
+      let room = rooms.get(data.documentName);
+      if (!room) {
+        // The first person to open a room becomes its host.
+        room = {
+          hostUserId: userId,
+          hostKey,
+          password: null,
+          defaultRole: "writer",
+          roles: new Map(),
+          names: new Map(),
+        };
+        rooms.set(data.documentName, room);
+      }
+
+      // Host identity needs the secret key the host's app generated, not just the id.
+      const isHost = userId === room.hostUserId && !!hostKey && hostKey === room.hostKey;
+      if (!isHost && room.password !== null && token.password !== room.password) {
+        throw new Error("Wrong room password");
+      }
+
+      const role: Role = isHost ? "host" : room.roles.get(userId) ?? room.defaultRole;
+      room.names.set(userId, name);
+      data.connection.readOnly = role === "reader";
+      const context: ConnectionContext = { userId, name, role };
+      return context;
+    },
+
+    async connected(data) {
+      const room = rooms.get(data.documentName);
+      const ctx = data.context as ConnectionContext;
+      if (room && ctx?.userId) data.connectionInstance.sendStateless(roomInfo(room, ctx));
+    },
+
+    async beforeHandleMessage(data) {
+      const ctx = data.context as ConnectionContext | undefined;
+      if (!ctx || ctx.role === "host" || ctx.role === "reader") return;
+      let update: Uint8Array | null;
+      try {
+        update = extractUpdate(data.update);
+      } catch {
+        return;
+      }
+      if (!update) return;
+
+      const effects = analyzeUpdate(Y, data.document, update);
+      const reason = violation(effects, ctx.role, lockedFiles(data.document));
+      if (!reason) return;
+
+      // Drop just this message: Hocuspocus skips updates from read-only
+      // connections, and applies the message right after this hook resolves,
+      // before any other message can be handled. Then restore the flag.
+      const conn = data.connection;
+      const wasReadOnly = conn.readOnly;
+      conn.readOnly = true;
+      setTimeout(() => {
+        conn.readOnly = wasReadOnly;
+      }, 0);
+      conn.sendStateless(JSON.stringify({ t: "rejected", reason }));
+    },
+
+    async onStateless({ connection, document, documentName, payload }) {
+      const ctx = connection.context as ConnectionContext | undefined;
+      const room = rooms.get(documentName);
+      if (!ctx || !room) return;
+      let msg: { t?: string; userId?: string; role?: string; password?: string | null };
+      try {
+        msg = JSON.parse(payload);
+      } catch {
+        return;
+      }
+
+      if (msg.t === "hello") {
+        connection.sendStateless(roomInfo(room, ctx));
+        return;
+      }
+      if (ctx.role !== "host") {
+        connection.sendStateless(
+          JSON.stringify({ t: "rejected", reason: "Only the host can change roles and room settings." })
+        );
+        return;
+      }
+
+      if (msg.t === "setRole" && typeof msg.userId === "string" && ROLES.includes(msg.role as Role)) {
+        if (msg.userId === room.hostUserId) return; // the host stays host
+        const role = msg.role as Role;
+        room.roles.set(msg.userId, role === "host" ? "manager" : role);
+        for (const conn of document.getConnections()) {
+          const c = conn.context as ConnectionContext | undefined;
+          if (c?.userId === msg.userId) {
+            c.role = room.roles.get(msg.userId)!;
+            conn.readOnly = c.role === "reader";
+          }
+        }
+      } else if (msg.t === "setDefaultRole" && ROLES.includes(msg.role as Role) && msg.role !== "host") {
+        room.defaultRole = msg.role as Role;
+      } else if (msg.t === "setPassword") {
+        room.password = typeof msg.password === "string" && msg.password !== "" ? msg.password.slice(0, 128) : null;
+      } else {
+        return;
+      }
+      broadcastRoom(document, room);
+    },
+  };
+}

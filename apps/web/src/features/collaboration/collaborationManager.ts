@@ -12,13 +12,18 @@ import {
   syncLocationToYDoc,
   removeLocationFromYDoc,
   syncProjectGlobalsToYDoc,
+  syncConversationToYDoc,
+  removeConversationFromYDoc,
   type Project,
   type AnyDialogueNode,
   type Connection,
   type NarrativeDocument,
   type Location,
+  type Conversation,
 } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
+import { toast } from "../../stores/feedbackStore";
+import { roleCan, roleCanEditFile, type Permission, type Role } from "./roles";
 
 /** A pointer position in the coordinates of one workspace (e.g. "conv:<id>"). */
 export interface PresenceCursor {
@@ -39,6 +44,8 @@ export interface PresenceAction {
 
 export interface Collaborator {
   clientId: number;
+  /** Stable id of the person (kept across reconnects), used for roles. */
+  userId?: string;
   name: string;
   color: string;
   activeConversationId?: string | null;
@@ -54,6 +61,30 @@ export const CURSOR_RATES = [5, 10, 20, 30] as const;
 export const DEFAULT_CURSOR_RATE = 10;
 
 export type ConnectionState = "disconnected" | "connecting" | "connected";
+
+/** What the server tells each client about the room (see apps/server/src/roomPolicy.ts). */
+export interface RoomInfo {
+  you: { userId: string; role: Role };
+  hostUserId: string;
+  defaultRole: Role;
+  hasPassword: boolean;
+  /** Roles the host set explicitly, by userId. */
+  roles: Record<string, Role>;
+}
+
+/** A value kept in localStorage, created on first use. */
+function storedId(key: string): string {
+  try {
+    let id = localStorage.getItem(key);
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
 
 export const COLOR_PALETTE = [
   "#4f8ef7", // blue
@@ -92,7 +123,7 @@ class CollaborationManager {
         state.project.variables !== prevState.project.variables ||
         state.project.items !== prevState.project.items
       ) {
-        syncProjectGlobalsToYDoc(this.doc, state.project);
+        if (this.guard("edit", null)) syncProjectGlobalsToYDoc(this.doc, state.project);
       }
     });
   }
@@ -106,7 +137,14 @@ class CollaborationManager {
     };
   }
 
+  /** Who this person is to the server; the host key proves they are the host. */
+  private readonly userId = storedId("fw_user_id");
+  private readonly hostKey = storedId("fw_host_key");
+  private password: string | null = null;
+  private serverUrl = "ws://localhost:1234";
+
   private localUser = {
+    id: this.userId,
     name:
       localStorage.getItem("fw_collab_name") ||
       `Writer-${Math.floor(Math.random() * 900 + 100)}`,
@@ -119,7 +157,84 @@ class CollaborationManager {
   public collaborators: Collaborator[] = [];
   public roomId: string | null = null;
 
+  /** Room info from the server; null while disconnected or before it arrives. */
+  public room: RoomInfo | null = null;
+
   private statusListeners = new Set<(status: ConnectionState) => void>();
+  private roomListeners = new Set<() => void>();
+  private lockListeners = new Set<() => void>();
+
+  public onRoomChange(listener: () => void): () => void {
+    this.roomListeners.add(listener);
+    return () => this.roomListeners.delete(listener);
+  }
+
+  public onLocksChange(listener: () => void): () => void {
+    this.lockListeners.add(listener);
+    return () => this.lockListeners.delete(listener);
+  }
+
+  private notifyRoom(): void {
+    this.roomListeners.forEach((l) => l());
+  }
+
+  private notifyLocks(): void {
+    this.lockListeners.forEach((l) => l());
+  }
+
+  public getUserId(): string {
+    return this.userId;
+  }
+
+  /**
+   * The local user's role. Offline you own your project ("host"). Connected,
+   * it is what the server said, or "writer" until the server has said.
+   */
+  public getRole(): Role {
+    if (!this.provider) return "host";
+    return this.room?.you.role ?? "writer";
+  }
+
+  public can(permission: Permission): boolean {
+    return roleCan(this.getRole(), permission);
+  }
+
+  public getLockedFiles(): ReadonlySet<string> {
+    if (!this.doc) return new Set();
+    return new Set(Array.from(this.doc.getMap("locks").keys()));
+  }
+
+  public isLocked(fileId: string): boolean {
+    return !!this.doc?.getMap("locks").has(fileId);
+  }
+
+  public canEditFile(fileId: string | null): boolean {
+    return roleCanEditFile(this.getRole(), !!fileId && this.isLocked(fileId));
+  }
+
+  /** Locks or unlocks a file for everyone below manager. Managers and the host only. */
+  public setFileLocked(fileId: string, locked: boolean): void {
+    if (!this.doc || !this.can("lock")) return;
+    const locks = this.doc.getMap("locks");
+    this.doc.transact(() => {
+      if (locked) locks.set(fileId, { by: this.localUser.name, at: Date.now() });
+      else locks.delete(fileId);
+    }, "local_client");
+  }
+
+  // --- Host controls (sent to the server, which checks the role) ---
+
+  public setUserRole(userId: string, role: Role): void {
+    this.provider?.sendStateless(JSON.stringify({ t: "setRole", userId, role }));
+  }
+
+  public setDefaultRole(role: Role): void {
+    this.provider?.sendStateless(JSON.stringify({ t: "setDefaultRole", role }));
+  }
+
+  public setRoomPassword(password: string | null): void {
+    this.provider?.sendStateless(JSON.stringify({ t: "setPassword", password }));
+  }
   private collaboratorListeners = new Set<(collaborators: Collaborator[]) => void>();
 
   public onStatusChange(listener: (status: ConnectionState) => void): () => void {
@@ -166,19 +281,27 @@ class CollaborationManager {
   }
 
   public setCursorRate(rate: number): void {
-    if (!this.doc) return;
+    if (!this.doc || !this.can("session")) return;
     this.doc.getMap("session").set("cursorRate", rate);
   }
 
+  /**
+   * Joins a room. The first person to open a room becomes its host. Pass the
+   * room password if the host set one.
+   */
   public async connect(
     roomName: string,
-    serverUrl = "ws://localhost:1234"
+    serverUrl = "ws://localhost:1234",
+    password: string | null = null
   ): Promise<void> {
     if (this.provider) {
       this.disconnect();
     }
 
     this.roomId = roomName;
+    this.serverUrl = serverUrl;
+    this.password = password;
+    this.room = null;
     this.hasSynced = false;
     this.colorChecked = false;
     this.updateStatus("connecting");
@@ -190,9 +313,23 @@ class CollaborationManager {
       url: serverUrl,
       name: roomName,
       document: doc,
+      token: JSON.stringify({
+        userId: this.userId,
+        name: this.localUser.name,
+        hostKey: this.hostKey,
+        password: password ?? undefined,
+      }),
       onStatus: ({ status }) => {
         this.updateStatus(status);
       },
+      onAuthenticationFailed: () => {
+        toast(
+          password ? "Wrong room password." : "This room needs a password.",
+          "error"
+        );
+        this.disconnect();
+      },
+      onStateless: ({ payload }) => this.handleServerMessage(payload),
       onSynced: () => {
         this.hasSynced = true;
         const project = useProjectStore.getState().project;
@@ -216,6 +353,9 @@ class CollaborationManager {
           // Fresh empty room -> seed with local project
           initYDocFromProject(project, doc);
         }
+        this.notifyLocks();
+        // Room info normally arrives on connect; ask again in case it was missed.
+        if (!this.room) provider.sendStateless(JSON.stringify({ t: "hello" }));
       },
     });
 
@@ -228,6 +368,9 @@ class CollaborationManager {
     provider.awareness?.on("change", () => {
       this.updateCollaborators();
     });
+
+    doc.getMap("locks").observe(() => this.notifyLocks());
+    doc.getMap("session").observe(() => this.notifyRoom());
 
     // Listen to Y.Doc changes
     doc.on("update", (_update: Uint8Array, origin: unknown) => {
@@ -248,10 +391,81 @@ class CollaborationManager {
       this.doc = null;
     }
     this.roomId = null;
+    this.room = null;
     this.hasSynced = false;
     this.collaborators = [];
     this.updateStatus("disconnected");
     this.notifyCollaborators();
+    this.notifyRoom();
+    this.notifyLocks();
+  }
+
+  private handleServerMessage(payload: string): void {
+    let msg: { t?: string; reason?: string } & Partial<RoomInfo>;
+    try {
+      msg = JSON.parse(payload);
+    } catch {
+      return;
+    }
+    if (msg.t === "room" && msg.you) {
+      const previous = this.room?.you.role;
+      this.room = {
+        you: msg.you,
+        hostUserId: msg.hostUserId ?? "",
+        defaultRole: msg.defaultRole ?? "writer",
+        hasPassword: !!msg.hasPassword,
+        roles: msg.roles ?? {},
+      };
+      if (previous && previous !== msg.you.role) {
+        toast(`Your role is now ${msg.you.role === "reader" ? "read-only" : msg.you.role}.`, "info");
+      }
+      this.notifyRoom();
+    } else if (msg.t === "rejected") {
+      toast(msg.reason || "The server refused that change.", "error");
+      this.resync();
+    }
+  }
+
+  private resyncing = false;
+
+  /**
+   * After the server refused a change, the local doc holds it but the room does
+   * not. Rejoining with a fresh doc brings the local project back in line.
+   */
+  private resync(): void {
+    if (this.resyncing || !this.roomId) return;
+    this.resyncing = true;
+    const { roomId, serverUrl, password } = this;
+    setTimeout(() => {
+      this.resyncing = false;
+      if (this.roomId === roomId) void this.connect(roomId, serverUrl, password);
+    }, 50);
+  }
+
+  private revertScheduled = false;
+
+  /**
+   * Checks a local change against the local role. A change that isn't allowed
+   * is not sent, and the local project is put back to the room's version.
+   */
+  private guard(permission: Permission, fileId: string | null): boolean {
+    const ok =
+      permission === "edit" ? this.canEditFile(fileId) : this.can(permission);
+    if (ok) return true;
+    if (!this.revertScheduled) {
+      this.revertScheduled = true;
+      queueMicrotask(() => {
+        this.revertScheduled = false;
+        this.applyRemoteDocToStore();
+        toast(
+          fileId && this.isLocked(fileId) && this.can("edit")
+            ? "That file is locked."
+            : "Your role doesn't allow that change.",
+          "error"
+        );
+      });
+    }
+    return false;
   }
 
   public updatePresence(info: {
@@ -274,48 +488,62 @@ class CollaborationManager {
   // --- Document Outgoing Mutation Hooks ---
 
   public syncNode(conversationId: string, node: AnyDialogueNode): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
     syncNodeToYDoc(this.doc, conversationId, node);
   }
 
   public removeNode(conversationId: string, nodeId: string): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
     removeNodeFromYDoc(this.doc, conversationId, nodeId);
   }
 
   public syncConnection(conversationId: string, connection: Connection): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
     syncConnectionToYDoc(this.doc, conversationId, connection);
   }
 
   public removeConnection(conversationId: string, connectionId: string): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
     removeConnectionFromYDoc(this.doc, conversationId, connectionId);
   }
 
-  public syncFullProject(project: Project): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
-    initYDocFromProject(project, this.doc);
+  /** Creates a conversation, or updates its title, start node and other metadata. */
+  public syncConversation(conv: Conversation): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conv.id)) return;
+    syncConversationToYDoc(this.doc, conv);
+  }
+
+  public removeConversation(conversationId: string): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("delete", conversationId)) return;
+    removeConversationFromYDoc(this.doc, conversationId);
+    this.unlockRemoved(conversationId);
   }
 
   public syncDocument(narrativeDoc: NarrativeDocument): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", narrativeDoc.id)) return;
     syncDocumentToYDoc(this.doc, narrativeDoc);
   }
 
   public removeDocument(documentId: string): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("delete", documentId)) return;
     removeDocumentFromYDoc(this.doc, documentId);
+    this.unlockRemoved(documentId);
   }
 
   public syncLocation(location: Location): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", location.id)) return;
     syncLocationToYDoc(this.doc, location);
   }
 
   public removeLocation(locationId: string): void {
-    if (!this.doc || this.isApplyingRemoteUpdate) return;
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("delete", locationId)) return;
     removeLocationFromYDoc(this.doc, locationId);
+    this.unlockRemoved(locationId);
+  }
+
+  /** A deleted file's lock would otherwise linger. */
+  private unlockRemoved(fileId: string): void {
+    if (this.isLocked(fileId)) this.setFileLocked(fileId, false);
   }
 
   // --- Internal Updates ---
@@ -387,10 +615,11 @@ class CollaborationManager {
       // Don't include local user in remote collaborators list
       if (clientID === localClientId) return;
 
-      const user = state.user as { name?: string; color?: string } | undefined;
+      const user = state.user as { id?: string; name?: string; color?: string } | undefined;
       if (user) {
         collabs.push({
           clientId: clientID,
+          userId: typeof user.id === "string" ? user.id : undefined,
           name: user.name || `User-${clientID}`,
           color: user.color || "#4f8ef7",
           activeConversationId: state.activeConversationId,

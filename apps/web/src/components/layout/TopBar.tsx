@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass } from "lucide-react";
+import { ROLE_LABELS, useMyRole } from "../../features/collaboration/roles";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { SettingsModal } from "../dialogs/SettingsModal";
@@ -45,6 +46,7 @@ export function TopBar({
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
 
+  const myRole = useMyRole();
   const [collabStatus, setCollabStatus] = useState<ConnectionState>(
     collaborationManager.status
   );
@@ -268,6 +270,14 @@ export function TopBar({
               ? `Live (${collaborators.length + 1})`
               : "Collaborate"}
           </span>
+          {collabStatus === "connected" && myRole !== "writer" && (
+            <span
+              className="px-1 rounded bg-black/25 text-[10px] font-semibold uppercase tracking-wide"
+              title={`Your role: ${ROLE_LABELS[myRole]}`}
+            >
+              {ROLE_LABELS[myRole]}
+            </span>
+          )}
         </button>
       </div>
 
