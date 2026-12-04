@@ -18,6 +18,7 @@ import {
   AlertCircle,
   GitBranch,
   ChevronsUpDown,
+  Lock,
 } from "lucide-react";
 import type {
   DocumentSection,
@@ -35,6 +36,7 @@ import { EntityReferenceModal } from "./EntityReferenceModal";
 import { convertSectionToConversation } from "./convertToFlow";
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
+import { useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
 
 interface DocumentEditorProps {
   document: NarrativeDocument;
@@ -92,7 +94,24 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
   const { openLocation } = useLocationStore();
   const { addConversation } = useProjectStore();
 
-  const [mode, setMode] = useState<EditorMode>("split");
+  const [chosenMode, setMode] = useState<EditorMode>("split");
+  // Without edit rights (read-only role, or a locked file) the document opens
+  // in present mode, and folding sections only changes the local view.
+  const editable = useCanEditFile(document.id);
+  const locked = useLockedFiles().has(document.id);
+  const mode: EditorMode = editable ? chosenMode : "present";
+  const [localFold, setLocalFold] = useState<Record<string, boolean>>({});
+  const isCollapsed = (s: DocumentSection) =>
+    editable ? !!s.collapsed : localFold[s.id] ?? !!s.collapsed;
+  const toggleCollapse = (docId: string, sectionId: string) => {
+    if (editable) return toggleSectionCollapse(docId, sectionId);
+    const sec = document.sections.find((x) => x.id === sectionId);
+    if (sec) setLocalFold((f) => ({ ...f, [sectionId]: !isCollapsed(sec) }));
+  };
+  const collapseAll = (docId: string, collapsed: boolean) => {
+    if (editable) return collapseAllSections(docId, collapsed);
+    setLocalFold(Object.fromEntries(document.sections.map((x) => [x.id, collapsed])));
+  };
   const [showOutline, setShowOutline] = useState(true);
   const [refTargetSectionId, setRefTargetSectionId] = useState<string | null>(null);
   const [convertedBanner, setConvertedBanner] = useState<string | null>(null);
@@ -101,7 +120,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
 
   const allCollapsed =
-    document.sections.length > 0 && document.sections.every((s) => s.collapsed);
+    document.sections.length > 0 && document.sections.every((s) => isCollapsed(s));
 
   const handleScrollToSection = (sectionId: string) => {
     setActiveSectionId(sectionId);
@@ -134,6 +153,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
   };
 
   const handleToggleTodoLine = (section: DocumentSection, lineIndex: number) => {
+    if (!editable) return;
     const lines = section.content.split("\n");
     const target = lines[lineIndex];
     if (!target) return;
@@ -167,10 +187,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
       project
     );
     addConversation(conv);
-    const updatedProject = useProjectStore.getState().project;
-    if (updatedProject) {
-      collaborationManager.syncFullProject(updatedProject);
-    }
+    collaborationManager.syncConversation(conv);
     setConvertedBanner(`Converted "${section.title}" to Flow "${conv.title}" (${conv.nodes.length} nodes).`);
     openConversation(conv.id);
     setViewMode("canvas");
@@ -194,6 +211,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
           </button>
 
           <input
+            readOnly={!editable}
             value={document.title}
             onChange={(e) =>
               updateDocument(document.id, { title: e.target.value })
@@ -208,7 +226,17 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {!editable && (
+            <span
+              className="flex items-center gap-1 px-2 py-0.5 text-[11px] text-fw-muted"
+              title={locked ? "Only managers and the host can edit a locked document" : "Your role is read-only"}
+            >
+              {locked ? <Lock size={12} className="text-amber-400" /> : <Eye size={12} />}
+              {locked ? "Locked" : "Read-only"}
+            </span>
+          )}
           {/* View Mode Toggle */}
+          {editable && (
           <div className="flex items-center bg-fw-bg border border-fw-border rounded p-0.5 text-xs">
             <button
               onClick={() => setMode("edit")}
@@ -247,9 +275,10 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
               <span className="hidden sm:inline">Present</span>
             </button>
           </div>
+          )}
 
           <button
-            onClick={() => collapseAllSections(document.id, !allCollapsed)}
+            onClick={() => collapseAll(document.id, !allCollapsed)}
             className="flex items-center gap-1 px-2 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded transition-colors"
             title={allCollapsed ? "Expand All Sections" : "Collapse All Sections"}
           >
@@ -259,14 +288,14 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
             </span>
           </button>
 
-          <button
+          {editable && <button
             onClick={() => addSection(document.id, { type: "text" })}
             className="flex items-center gap-1 px-2.5 py-1 text-xs bg-fw-accent hover:bg-fw-accent-hover text-white rounded transition-colors"
             title="Add New Section"
           >
             <Plus size={13} />
             <span>Section</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -310,7 +339,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                           : "text-fw-muted hover:text-fw-text hover:bg-fw-bg/50"
                       }`}
                     >
-                      {sec.collapsed ? (
+                      {isCollapsed(sec) ? (
                         <ChevronRight size={11} className="shrink-0 opacity-60" />
                       ) : (
                         <ChevronDown size={11} className="shrink-0 opacity-60" />
@@ -416,13 +445,13 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                     {/* Collapsible Section Header (Articy:Draft style: click title/bar to collapse) */}
                     <div
                       onClick={() =>
-                        toggleSectionCollapse(document.id, section.id)
+                        toggleCollapse(document.id, section.id)
                       }
                       className="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer hover:bg-fw-bg/40 rounded-t-md select-none"
                       title="Click to collapse or expand section"
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
-                        {section.collapsed ? (
+                        {isCollapsed(section) ? (
                           <ChevronRight size={15} className="text-fw-muted shrink-0" />
                         ) : (
                           <ChevronDown size={15} className="text-fw-muted shrink-0" />
@@ -542,7 +571,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                     </div>
 
                     {/* Section Body (Hidden when collapsed) */}
-                    {!section.collapsed && (
+                    {!isCollapsed(section) && (
                       <div className="border-t border-fw-border/60">
                         {/* Formatting & Entity Linking Bar in Edit/Split */}
                         {mode !== "present" && (

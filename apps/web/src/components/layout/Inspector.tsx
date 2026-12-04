@@ -8,6 +8,7 @@ import { ConversationInspector } from "../inspector/ConversationInspector";
 import { DocumentInspector } from "../inspector/DocumentInspector";
 import { LocationInspector } from "../inspector/LocationInspector";
 import { PresenceAvatars } from "../presence/PresenceAvatars";
+import { useCanEditFile } from "../../features/collaboration/roles";
 
 export function Inspector() {
   const { project, updateProjectMeta } = useProjectStore();
@@ -22,6 +23,15 @@ export function Inspector() {
   const selectedLocElement = activeLoc?.elements?.find(
     (el) => el.id === selectedElementId
   );
+
+  // The file whose fields this panel edits; null for project-wide settings.
+  const fileId =
+    viewMode === "location" && activeLoc
+      ? activeLoc.id
+      : viewMode === "document" && activeDoc
+      ? activeDoc.id
+      : activeConv?.id ?? null;
+  const editable = useCanEditFile(fileId);
 
   if (!project) {
     return (
@@ -71,8 +81,10 @@ export function Inspector() {
         </span>
       </div>
 
-      {/* Keyed wrapper so each new subject slides in. */}
-      <div
+      {/* Keyed wrapper so each new subject slides in. A disabled fieldset
+          turns every field inside read-only when the user can't edit. */}
+      <fieldset
+        disabled={!editable}
         key={
           viewMode === "location" && activeLoc
             ? `loc:${selectedLocElement?.id ?? activeLoc.id}`
@@ -84,7 +96,7 @@ export function Inspector() {
             ? `conv:${activeConv.id}`
             : "project"
         }
-        className="fw-panel-swap flex-1 flex flex-col min-h-0"
+        className="fw-panel-swap flex-1 flex flex-col min-h-0 min-w-0 border-0 p-0 m-0"
       >
       {viewMode === "location" && activeLoc ? (
         <LocationInspector
@@ -159,7 +171,7 @@ export function Inspector() {
           </div>
         </div>
       )}
-      </div>
+      </fieldset>
     </div>
   );
 }

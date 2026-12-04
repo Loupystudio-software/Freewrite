@@ -22,6 +22,12 @@ import type { AnyDialogueNode, Connection, Conversation } from "@freewrite/core"
 import { useConversationStore } from "../../stores/conversationStore";
 import { nodeTypes } from "./nodes";
 import { NodeToolbar } from "./NodeToolbar";
+import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
+import {
+  ReadOnlyContext,
+  useCanEditFile,
+  useLockedFiles,
+} from "../../features/collaboration/roles";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
 import { playUiSound } from "../../features/audio/uiSounds";
@@ -163,6 +169,8 @@ function DeleteGhost({ ghost }: { ghost: Ghost }) {
 }
 
 function CanvasInner({ conversation }: DialogueCanvasProps) {
+  const editable = useCanEditFile(conversation.id);
+  const locked = useLockedFiles().has(conversation.id);
   const {
     selectedNodeId,
     setSelectedNodeId,
@@ -458,7 +466,11 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }))
       }
     >
-      <NodeToolbar onAddNode={handleAddNodeFromToolbar} />
+      {editable ? (
+        <NodeToolbar onAddNode={handleAddNodeFromToolbar} />
+      ) : (
+        <ReadOnlyBadge locked={locked} />
+      )}
 
       <ReactFlow
         nodes={nodes}
@@ -470,10 +482,13 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
         onConnect={onConnect}
+        nodesDraggable={editable}
+        nodesConnectable={editable}
+        edgesReconnectable={editable}
         onNodeClick={onNodeClick}
         onPaneClick={onPaneClick}
         onPaneContextMenu={onPaneContextMenu}
-        deleteKeyCode={["Backspace", "Delete"]}
+        deleteKeyCode={editable ? ["Backspace", "Delete"] : null}
         snapToGrid={snapToGrid}
         snapGrid={[CANVAS_GRID_SIZE, CANVAS_GRID_SIZE]}
         fitView
@@ -506,7 +521,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         <CanvasContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
-          onAddNode={handleAddNodeFromContext}
+          onAddNode={editable ? handleAddNodeFromContext : undefined}
           onFitView={() => fitView({ duration: isMotionReduced() ? 0 : 300 })}
           onClose={() => setContextMenu(null)}
         />
@@ -516,9 +531,12 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 }
 
 export function DialogueCanvas({ conversation }: DialogueCanvasProps) {
+  const editable = useCanEditFile(conversation.id);
   return (
     <ReactFlowProvider>
-      <CanvasInner conversation={conversation} />
+      <ReadOnlyContext.Provider value={!editable}>
+        <CanvasInner conversation={conversation} />
+      </ReadOnlyContext.Provider>
     </ReactFlowProvider>
   );
 }

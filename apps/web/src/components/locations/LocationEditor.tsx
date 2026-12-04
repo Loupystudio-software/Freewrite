@@ -24,6 +24,7 @@ import {
   X,
   ChevronRight,
 } from "lucide-react";
+import { useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
 import type {
   Location,
   LocationElement,
@@ -96,6 +97,13 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  // Without edit rights (read-only role or a locked location) the map can be
+  // viewed, panned and zoomed, but not changed.
+  const editable = useCanEditFile(location.id);
+  const fileLocked = useLockedFiles().has(location.id);
+  useEffect(() => {
+    if (!editable && activeTool !== "select") setActiveTool("select");
+  }, [editable, activeTool, setActiveTool]);
 
   // Delete key removes the selected shape, same as the layer list's delete button.
   useEffect(() => {
@@ -110,14 +118,14 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
       ) {
         return;
       }
-      if (!selectedElementId || dragStateRef.current) return;
+      if (!editable || !selectedElementId || dragStateRef.current) return;
       if (!location.elements.some((el) => el.id === selectedElementId)) return;
       e.preventDefault();
       removeElement(location.id, selectedElementId);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedElementId, location.id, location.elements, removeElement]);
+  }, [editable, selectedElementId, location.id, location.elements, removeElement]);
 
   const snap = (val: number) =>
     snapToGrid ? Math.round(val / GRID_SIZE) * GRID_SIZE : Math.round(val);
@@ -261,6 +269,8 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
         x: drag.origX + (e.clientX - drag.startClientX),
         y: drag.origY + (e.clientY - drag.startClientY),
       });
+    } else if (!editable) {
+      return;
     } else if (drag.mode === "move" && drag.elementId) {
       if (drag.origPoints && drag.origPoints.length > 0) {
         const sdx = snap(dx);
@@ -308,7 +318,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     if (activeTool !== "select") return;
     e.stopPropagation();
     setSelectedElementId(el.id);
-    if (el.locked) return;
+    if (el.locked || !editable) return;
 
     dragStateRef.current = {
       mode: "move",
@@ -392,6 +402,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           )}
 
           <input
+            readOnly={!editable}
             value={location.name}
             onChange={(e) =>
               updateLocation(location.id, { name: e.target.value })
@@ -490,7 +501,15 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
       <div className="flex-1 flex overflow-hidden">
         {/* Left Articy Tool Palette */}
         <div className="w-11 bg-fw-panel border-r border-fw-border flex flex-col items-center py-2 gap-1.5 shrink-0">
-          {tools.map((t) => (
+          {!editable && (
+            <span
+              className="w-8 h-8 flex items-center justify-center text-fw-muted"
+              title={fileLocked ? "Locked: only managers and the host can edit" : "Read-only: you can view but not edit"}
+            >
+              {fileLocked ? <Lock size={15} className="text-amber-400" /> : <Eye size={15} />}
+            </span>
+          )}
+          {editable && tools.map((t) => (
             <button
               key={t.id}
               onClick={() => {
@@ -508,9 +527,10 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
             </button>
           ))}
 
-          <div className="w-6 border-t border-fw-border my-1" />
+          {editable && <div className="w-6 border-t border-fw-border my-1" />}
 
           <button
+            hidden={!editable}
             onClick={() => fileInputRef.current?.click()}
             className="w-8 h-8 rounded flex items-center justify-center text-fw-muted hover:text-fw-text hover:bg-fw-bg transition-colors"
             title="Import Background Map / Concept Art"
@@ -532,7 +552,10 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
             <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-fw-muted border-b border-fw-border/60">
               Layers / Z-Order ({sortedElements.length})
             </div>
-            <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
+            <fieldset
+              disabled={!editable}
+              className="flex-1 overflow-y-auto p-1.5 space-y-0.5 min-w-0 border-0 m-0"
+            >
               {sortedElements.length === 0 ? (
                 <div className="text-[11px] text-fw-muted/60 text-center py-4 px-2">
                   Use the left toolset to draw Zones, Paths, Spots, Links, or import a Map Image.
@@ -609,7 +632,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                   );
                 })
               )}
-            </div>
+            </fieldset>
           </div>
         )}
 

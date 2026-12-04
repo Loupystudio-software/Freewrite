@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Settings, X, Monitor, Users, Server, Volume2, VolumeX, Play } from "lucide-react";
+import { useMyRole } from "../../features/collaboration/roles";
 import {
   useSettingsStore,
   type InlineDialogueField,
@@ -440,20 +441,26 @@ function CursorRateRow() {
     setStatus(st);
     setRate(collaborationManager.getCursorRate());
   }), []);
+  const role = useMyRole();
+  // A remote change (the host picking another rate) updates the menu too.
+  useEffect(() => collaborationManager.onRoomChange(() => setRate(collaborationManager.getCursorRate())), []);
   const connected = status === "connected";
+  const canChange = connected && role === "host";
   return (
     <Row
       label="Cursor update rate"
       hint={
-        connected
+        !connected
+          ? "Join a room to change it. It is saved in the room and applies to everyone."
+          : canChange
           ? "Applies to everyone in this room. Lower is lighter on the network; cursors glide in between."
-          : "Join a room to change it. It is saved in the room and applies to everyone."
+          : "Only the room's host can change this. It applies to everyone in the room."
       }
       htmlFor="set-cursor-rate"
     >
       <select
         id="set-cursor-rate"
-        disabled={!connected}
+        disabled={!canChange}
         value={rate}
         onChange={(e) => {
           const r = Number(e.target.value);

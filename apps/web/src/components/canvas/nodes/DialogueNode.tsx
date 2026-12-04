@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
+import { ReadOnlyContext } from "../../../features/collaboration/roles";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { DialogueNode as CoreDialogueNode } from "@freewrite/core";
 import { MessageSquare, Code, Sparkles } from "lucide-react";
@@ -14,13 +15,14 @@ export function DialogueNodeComponent({ data, selected }: NodeProps) {
   const updateNode = useConversationStore((s) => s.updateNode);
   const editField = useSettingsStore((s) => s.inlineDialogueField);
   const [editing, setEditing] = useState(false);
+  const readOnly = useContext(ReadOnlyContext);
   const editLabel = editField === "menuText" ? "choice line" : "spoken line";
 
   return (
     <div
       onDoubleClick={(e) => {
         e.stopPropagation();
-        setEditing(true);
+        if (!readOnly) setEditing(true);
       }}
       className={`min-w-[220px] max-w-[280px] rounded border bg-[var(--fw-node-dialogue)] p-2.5 text-xs text-fw-text transition-all ${
         selected ? "border-blue-400 ring-2 ring-blue-400/40" : "border-blue-500/70 shadow-sm"

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
+import { ReadOnlyContext } from "../../../features/collaboration/roles";
 import { type NodeProps } from "@xyflow/react";
 import type { CommentNode as CoreCommentNode } from "@freewrite/core";
 import { StickyNote } from "lucide-react";
@@ -8,12 +9,13 @@ export function CommentNodeComponent({ data, selected }: NodeProps) {
   const node = (data as { coreNode: CoreCommentNode }).coreNode;
   const updateNode = useConversationStore((s) => s.updateNode);
   const [editing, setEditing] = useState(false);
+  const readOnly = useContext(ReadOnlyContext);
 
   return (
     <div
       onDoubleClick={(e) => {
         e.stopPropagation();
-        setEditing(true);
+        if (!readOnly) setEditing(true);
       }}
       className={`min-w-[180px] max-w-[260px] rounded border bg-[var(--fw-node-comment)] p-2.5 text-xs text-fw-text transition-all ${
         selected ? "border-yellow-400 ring-2 ring-yellow-400/40" : "border-yellow-600/50 shadow-sm"

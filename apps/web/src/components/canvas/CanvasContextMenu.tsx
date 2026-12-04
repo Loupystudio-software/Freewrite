@@ -14,7 +14,8 @@ import {
 interface CanvasContextMenuProps {
   x: number;
   y: number;
-  onAddNode: (type: AnyDialogueNode["type"]) => void;
+  /** Left out in a read-only view: only the view items are shown. */
+  onAddNode?: (type: AnyDialogueNode["type"]) => void;
   onFitView: () => void;
   onClose: () => void;
 }
@@ -46,6 +47,8 @@ export function CanvasContextMenu({
       style={{ left: x, top: y }}
       onClick={(e) => e.stopPropagation()}
     >
+      {onAddNode && (
+      <>
       <div className="px-2.5 py-1 text-[10px] uppercase font-semibold text-fw-muted tracking-wider">
         Create Node
       </div>
@@ -64,6 +67,8 @@ export function CanvasContextMenu({
       ))}
 
       <div className="my-1 border-t border-fw-border" />
+      </>
+      )}
 
       <button
         onClick={() => {
