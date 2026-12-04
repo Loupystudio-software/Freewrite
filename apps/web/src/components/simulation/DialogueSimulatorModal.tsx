@@ -182,7 +182,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
 
   return (
     <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none">
-      <div className="fw-modal-panel bg-[#181818] border border-fw-border rounded-lg w-full max-w-5xl h-[88vh] flex flex-col shadow-2xl overflow-hidden text-xs text-fw-text">
+      <div className="fw-modal-panel bg-fw-surface border border-fw-border rounded-lg w-full max-w-5xl h-[88vh] flex flex-col shadow-2xl overflow-hidden text-xs text-fw-text">
         {/* Simulator Top Header */}
         <div className="h-12 bg-fw-panel border-b border-fw-border px-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
@@ -226,7 +226,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
         {/* Simulator Body */}
         <div className="flex-1 flex overflow-hidden">
           {/* Main Stage: Dialogue Feed & Controls */}
-          <div className="flex-1 flex flex-col bg-[#141414] border-r border-fw-border overflow-hidden">
+          <div className="flex-1 flex flex-col bg-[var(--fw-deep)] border-r border-fw-border overflow-hidden">
             {/* Feed Scroll Area */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
               {simState?.history.map((entry, idx) => {
@@ -312,7 +312,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                       className={`p-3 rounded-lg text-sm leading-relaxed max-w-[85%] whitespace-pre-wrap break-words ${
                         isPlayer
                           ? "bg-purple-950/40 border border-purple-500/50 text-purple-100 rounded-tr-none"
-                          : "bg-[#1f2430] border border-blue-500/40 text-blue-50 rounded-tl-none shadow"
+                          : "bg-[var(--fw-bubble-npc)] border border-blue-500/40 text-blue-50 rounded-tl-none shadow"
                       }`}
                     >
                       {!isPlayer && idx === simState.history.length - 1 ? (
@@ -350,7 +350,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                         onClick={() => handleChoice(choice.targetNodeId)}
                         data-sound="off"
                         style={{ animationDelay: `${i * 60}ms` }}
-                        className="fw-choice-in flex items-center gap-2 w-full text-left p-2.5 rounded bg-[#251d30] border border-purple-500/50 hover:border-purple-400 hover:bg-purple-900/30 text-purple-100 transition-all font-medium text-xs group"
+                        className="fw-choice-in flex items-center gap-2 w-full text-left p-2.5 rounded bg-[var(--fw-bubble-choice)] border border-purple-500/50 hover:border-purple-400 hover:bg-purple-900/30 text-purple-100 transition-all font-medium text-xs group"
                       >
                         <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-300 flex items-center justify-center text-[10px] font-bold shrink-0 group-hover:bg-purple-500 group-hover:text-white transition-colors">
                           {i + 1}
@@ -491,7 +491,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
 
             {/* Tab 2: Interactive Lua Console */}
             {activeTab === "lua" && (
-              <div className="flex-1 flex flex-col p-2 overflow-hidden bg-[#101014]">
+              <div className="flex-1 flex flex-col p-2 overflow-hidden bg-[var(--fw-deep)]">
                 <div className="flex-1 overflow-y-auto space-y-1.5 p-1 font-mono text-[11px]">
                   <div className="text-[10px] text-amber-400/80 pb-1 border-b border-fw-border/40">
                     -- DS4U Lua Console. Try:

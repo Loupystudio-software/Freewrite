@@ -22,14 +22,14 @@ export function DialogueNodeComponent({ data, selected }: NodeProps) {
         e.stopPropagation();
         setEditing(true);
       }}
-      className={`min-w-[220px] max-w-[280px] rounded border bg-[#1e2233] p-2.5 text-xs text-fw-text transition-all ${
+      className={`min-w-[220px] max-w-[280px] rounded border bg-[var(--fw-node-dialogue)] p-2.5 text-xs text-fw-text transition-all ${
         selected ? "border-blue-400 ring-2 ring-blue-400/40" : "border-blue-500/70 shadow-sm"
       }`}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-2.5 !h-2.5 !bg-blue-400 !border-2 !border-[#1a1a1a]"
+        className="!w-2.5 !h-2.5 !bg-blue-400 !border-2 !border-fw-canvas"
       />
 
       <div className="flex items-center justify-between border-b border-blue-500/30 pb-1 mb-1.5">
@@ -68,7 +68,7 @@ export function DialogueNodeComponent({ data, selected }: NodeProps) {
               if (e.key === "Escape") setEditing(false);
               e.stopPropagation();
             }}
-            className="nodrag nowheel w-full bg-[#161a28] border border-blue-500/50 rounded p-1.5 text-[11px] text-fw-text focus:outline-none resize-y leading-relaxed"
+            className="nodrag nowheel w-full bg-[var(--fw-node-dialogue-input)] border border-blue-500/50 rounded p-1.5 text-[11px] text-fw-text focus:outline-none resize-y leading-relaxed"
             placeholder={editField === "menuText" ? "Choice preview in player menu..." : "Write dialogue..."}
           />
         </div>
@@ -105,7 +105,7 @@ export function DialogueNodeComponent({ data, selected }: NodeProps) {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-2.5 !h-2.5 !bg-blue-400 !border-2 !border-[#1a1a1a]"
+        className="!w-2.5 !h-2.5 !bg-blue-400 !border-2 !border-fw-canvas"
       />
     </div>
   );

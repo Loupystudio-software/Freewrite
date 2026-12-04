@@ -96,7 +96,7 @@ export function AppShell() {
   }, [isDirty]);
 
   return (
-    <div className="h-screen flex flex-col bg-fw-bg text-fw-text overflow-hidden select-none">
+    <div className="fw-app h-screen flex flex-col bg-fw-bg text-fw-text overflow-hidden select-none">
       <TopBar
         onNewProject={() => setShowNewProject(true)}
         onOpenActors={() => setShowActorsModal(true)}

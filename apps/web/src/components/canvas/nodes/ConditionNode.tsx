@@ -8,14 +8,14 @@ export function ConditionNodeComponent({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`min-w-[200px] max-w-[260px] rounded border bg-[#2a2010] p-2.5 text-xs text-fw-text transition-all ${
+      className={`min-w-[200px] max-w-[260px] rounded border bg-[var(--fw-node-condition)] p-2.5 text-xs text-fw-text transition-all ${
         selected ? "border-amber-400 ring-2 ring-amber-400/40" : "border-amber-500/70 shadow-sm"
       }`}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-2.5 !h-2.5 !bg-amber-400 !border-2 !border-[#1a1a1a]"
+        className="!w-2.5 !h-2.5 !bg-amber-400 !border-2 !border-fw-canvas"
       />
 
       <div className="flex items-center gap-1.5 font-semibold text-amber-400 border-b border-amber-500/30 pb-1 mb-1.5">
@@ -30,7 +30,7 @@ export function ConditionNodeComponent({ data, selected }: NodeProps) {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-2.5 !h-2.5 !bg-amber-400 !border-2 !border-[#1a1a1a]"
+        className="!w-2.5 !h-2.5 !bg-amber-400 !border-2 !border-fw-canvas"
       />
     </div>
   );

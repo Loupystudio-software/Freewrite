@@ -110,7 +110,7 @@ export function TopBar({
   };
 
   return (
-    <div className="h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0">
+    <div className="fw-chrome h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0">
       <img
         src="./freewrite.png"
         alt="Freewrite"

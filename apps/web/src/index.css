@@ -10,7 +10,7 @@ html, body, #root {
   height: 100%;
   margin: 0;
   padding: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--fw-font);
   font-size: 14px;
 }
 
@@ -19,14 +19,14 @@ html, body, #root {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #1a1a1a;
+  background: rgb(var(--fw-bg));
 }
 ::-webkit-scrollbar-thumb {
-  background: #3d3d3d;
-  border-radius: 3px;
+  background: rgb(var(--fw-scrollbar));
+  border-radius: calc(3px * var(--fw-radius-scale));
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: rgb(var(--fw-scrollbar-hover));
 }
 
 /* ------------------------------------------------------------------------- */
@@ -230,4 +230,247 @@ button:not(:disabled):active,
 [data-reduced-motion] .fw-spark,
 [data-reduced-motion] .fw-caret::after {
   display: none;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Visual themes. <html data-theme="..." data-theme-mode="dark|light"> is     */
+/* set by features/theme. Colors are RGB triplets so Tailwind's /alpha works. */
+/* The default block is the original look and must stay unchanged.           */
+/* ------------------------------------------------------------------------- */
+
+:root {
+  --fw-font: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --fw-radius-scale: 1;
+
+  --fw-bg: 26 26 26;
+  --fw-panel: 31 31 31;
+  --fw-surface: 24 24 24;
+  --fw-canvas: 26 26 26;
+  --fw-canvas-dot: 51 51 51;
+  --fw-border: 45 45 45;
+  --fw-text: 224 224 224;
+  --fw-muted: 136 136 136;
+  --fw-accent: 79 142 247;
+  --fw-accent-hover: 111 163 249;
+  --fw-error: 248 113 113;
+  --fw-warning: 251 191 36;
+  --fw-success: 74 222 128;
+  --fw-scrollbar: 61 61 61;
+  --fw-scrollbar-hover: 85 85 85;
+
+  /* Full colors (not triplets) for surfaces that never need alpha. */
+  --fw-deep: #141414;
+  --fw-minimap-mask: rgba(0, 0, 0, 0.6);
+  /* React Flow's own dark default, which the original look relied on. */
+  --fw-canvas-bg: #141414;
+  --fw-node-start: #1a2a1a;
+  --fw-node-dialogue: #1e2233;
+  --fw-node-dialogue-input: #161a28;
+  --fw-node-response: #2a1e33;
+  --fw-node-condition: #2a2010;
+  --fw-node-action: #2a1a1a;
+  --fw-node-end: #2a1a1a;
+  --fw-node-comment: #252520;
+  --fw-node-comment-input: #1a1a16;
+  --fw-bubble-npc: #1f2430;
+  --fw-bubble-choice: #251d30;
+}
+
+:root[data-theme]:not([data-theme="default"]) {
+  --fw-canvas-bg: rgb(var(--fw-canvas));
+}
+:root[data-theme-mode="dark"]:not([data-theme="default"]) {
+  --fw-deep: color-mix(in srgb, rgb(var(--fw-surface)) 82%, black);
+}
+
+/* Light themes tint node cards from the panel color instead of near-black. */
+:root[data-theme-mode="light"] {
+  --fw-deep: rgb(var(--fw-surface));
+  --fw-minimap-mask: rgb(var(--fw-canvas) / 0.65);
+  --fw-node-start: color-mix(in srgb, rgb(var(--c-green-500)) 10%, rgb(var(--fw-panel)));
+  --fw-node-dialogue: color-mix(in srgb, rgb(var(--c-blue-500)) 10%, rgb(var(--fw-panel)));
+  --fw-node-dialogue-input: rgb(var(--fw-panel));
+  --fw-node-response: color-mix(in srgb, rgb(var(--c-purple-500)) 10%, rgb(var(--fw-panel)));
+  --fw-node-condition: color-mix(in srgb, rgb(var(--c-amber-500)) 12%, rgb(var(--fw-panel)));
+  --fw-node-action: color-mix(in srgb, rgb(var(--c-rose-500)) 10%, rgb(var(--fw-panel)));
+  --fw-node-end: color-mix(in srgb, rgb(var(--c-red-500)) 10%, rgb(var(--fw-panel)));
+  --fw-node-comment: color-mix(in srgb, rgb(var(--c-yellow-500)) 14%, rgb(var(--fw-panel)));
+  --fw-node-comment-input: rgb(var(--fw-panel));
+  --fw-bubble-npc: color-mix(in srgb, rgb(var(--c-blue-500)) 10%, rgb(var(--fw-panel)));
+  --fw-bubble-choice: color-mix(in srgb, rgb(var(--c-purple-500)) 10%, rgb(var(--fw-panel)));
+  color-scheme: light;
+}
+:root[data-theme-mode="dark"] {
+  color-scheme: dark;
+}
+
+/* Daylight: plain, bright and readable. */
+:root[data-theme="daylight"] {
+  --fw-bg: 243 244 246;
+  --fw-panel: 255 255 255;
+  --fw-surface: 238 240 243;
+  --fw-canvas: 247 248 250;
+  --fw-canvas-dot: 200 204 212;
+  --fw-border: 220 223 229;
+  --fw-text: 31 35 40;
+  --fw-muted: 107 114 128;
+  --fw-accent: 37 99 235;
+  --fw-accent-hover: 59 130 246;
+  --fw-error: 220 38 38;
+  --fw-warning: 217 119 6;
+  --fw-success: 22 163 74;
+  --fw-scrollbar: 203 207 214;
+  --fw-scrollbar-hover: 170 176 186;
+}
+
+/* Frutiger Aero: sky gradient, frosted glass, glossy buttons, soft corners. */
+:root[data-theme="frutiger"] {
+  --fw-radius-scale: 2;
+  --fw-bg: 226 244 255;
+  --fw-panel: 250 253 255;
+  --fw-surface: 236 248 255;
+  --fw-canvas: 238 249 255;
+  --fw-canvas-dot: 166 214 240;
+  --fw-border: 168 214 238;
+  --fw-text: 12 52 82;
+  --fw-muted: 74 110 135;
+  --fw-accent: 14 165 233;
+  --fw-accent-hover: 56 189 248;
+  --fw-error: 220 38 38;
+  --fw-warning: 217 119 6;
+  --fw-success: 22 163 74;
+  --fw-scrollbar: 150 205 235;
+  --fw-scrollbar-hover: 100 180 225;
+}
+[data-theme="frutiger"] .fw-app {
+  background-image:
+    radial-gradient(ellipse at 15% 0%, rgb(255 255 255 / 0.9), transparent 45%),
+    linear-gradient(180deg, #bfe6ff 0%, #e3f5ff 55%, #c8f0c0 100%);
+}
+[data-theme="frutiger"] .fw-chrome {
+  background-color: rgb(var(--fw-panel) / 0.72);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+[data-theme="frutiger"] .bg-fw-accent {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.45) 0%, rgb(255 255 255 / 0.1) 50%, transparent 51%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 2px 6px rgb(14 165 233 / 0.35);
+}
+[data-theme="frutiger"] .fw-modal-panel {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.55));
+  box-shadow: 0 20px 50px rgb(14 116 170 / 0.25), inset 0 1px 0 #fff;
+}
+
+/* 2010s gradients: indigo night, glossy gradients on panels and buttons. */
+:root[data-theme="gradients"] {
+  --fw-radius-scale: 1.5;
+  --fw-bg: 24 25 38;
+  --fw-panel: 35 37 56;
+  --fw-surface: 30 32 48;
+  --fw-canvas: 23 24 36;
+  --fw-canvas-dot: 52 55 84;
+  --fw-border: 54 58 88;
+  --fw-text: 232 232 245;
+  --fw-muted: 144 148 181;
+  --fw-accent: 139 92 246;
+  --fw-accent-hover: 167 139 250;
+  --fw-scrollbar: 70 74 110;
+  --fw-scrollbar-hover: 95 100 145;
+}
+[data-theme="gradients"] .fw-chrome,
+[data-theme="gradients"] .fw-modal-panel {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), transparent 70%);
+}
+[data-theme="gradients"] .bg-fw-accent {
+  background-image: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+[data-theme="gradients"] .bg-fw-accent:hover {
+  background-image: linear-gradient(135deg, #a78bfa 0%, #f472b6 100%);
+}
+
+/* Minimalist: flat greys, one quiet accent, no shadows or blur. */
+:root[data-theme="minimalist"] {
+  --fw-radius-scale: 0.5;
+  --fw-bg: 18 18 18;
+  --fw-panel: 18 18 18;
+  --fw-surface: 16 16 16;
+  --fw-canvas: 20 20 20;
+  --fw-canvas-dot: 40 40 40;
+  --fw-border: 38 38 38;
+  --fw-text: 212 212 212;
+  --fw-muted: 115 115 115;
+  --fw-accent: 94 129 172;
+  --fw-accent-hover: 129 161 193;
+  --fw-scrollbar: 48 48 48;
+  --fw-scrollbar-hover: 70 70 70;
+}
+
+/* Focused: warm and dim; side panels fade back until you reach for them. */
+:root[data-theme="focused"] {
+  --fw-bg: 22 20 18;
+  --fw-panel: 27 25 22;
+  --fw-surface: 20 18 16;
+  --fw-canvas: 22 20 18;
+  --fw-canvas-dot: 42 38 34;
+  --fw-border: 42 38 34;
+  --fw-text: 216 208 196;
+  --fw-muted: 125 116 104;
+  --fw-accent: 208 140 74;
+  --fw-accent-hover: 224 160 97;
+  --fw-scrollbar: 52 47 42;
+  --fw-scrollbar-hover: 74 67 60;
+}
+[data-theme="focused"] .fw-chrome {
+  opacity: 0.45;
+  transition: opacity 300ms ease;
+}
+[data-theme="focused"] .fw-chrome:hover,
+[data-theme="focused"] .fw-chrome:focus-within {
+  opacity: 1;
+}
+[data-theme="focused"] .react-flow__minimap {
+  display: none;
+}
+
+/* PC-98: black and blue, hard pixel edges, monospace, faint scanlines. */
+:root[data-theme="pc98"] {
+  --fw-font: "MS Gothic", "Osaka-Mono", "Courier New", ui-monospace, monospace;
+  --fw-radius-scale: 0;
+  --fw-bg: 0 0 0;
+  --fw-panel: 8 8 40;
+  --fw-surface: 0 0 24;
+  --fw-canvas: 0 0 0;
+  --fw-canvas-dot: 30 30 110;
+  --fw-border: 85 85 255;
+  --fw-text: 255 255 255;
+  --fw-muted: 170 170 170;
+  --fw-accent: 255 85 255;
+  --fw-accent-hover: 255 136 255;
+  --fw-error: 255 85 85;
+  --fw-warning: 255 255 85;
+  --fw-success: 85 255 85;
+  --fw-scrollbar: 85 85 255;
+  --fw-scrollbar-hover: 255 85 255;
+}
+[data-theme="pc98"] body {
+  -webkit-font-smoothing: none;
+}
+[data-theme="pc98"] .fw-app::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.18) 0 1px, transparent 1px 3px);
+}
+
+/* Flat themes drop drop-shadows and blur, but keep focus/selection rings. */
+[data-theme="minimalist"] :is(.shadow, .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl),
+[data-theme="pc98"] :is(.shadow, .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl) {
+  --tw-shadow: 0 0 #0000;
+  --tw-shadow-colored: 0 0 #0000;
+}
+[data-theme="minimalist"] :is(.backdrop-blur, .backdrop-blur-sm),
+[data-theme="pc98"] :is(.backdrop-blur, .backdrop-blur-sm) {
+  backdrop-filter: none;
 }

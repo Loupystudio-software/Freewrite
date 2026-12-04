@@ -11,14 +11,14 @@ export function PlayerResponseNodeComponent({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`min-w-[220px] max-w-[280px] rounded border bg-[#2a1e33] p-2.5 text-xs text-fw-text transition-all ${
+      className={`min-w-[220px] max-w-[280px] rounded border bg-[var(--fw-node-response)] p-2.5 text-xs text-fw-text transition-all ${
         selected ? "border-purple-400 ring-2 ring-purple-400/40" : "border-purple-500/70 shadow-sm"
       }`}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-2.5 !h-2.5 !bg-purple-400 !border-2 !border-[#1a1a1a]"
+        className="!w-2.5 !h-2.5 !bg-purple-400 !border-2 !border-fw-canvas"
       />
 
       <div className="flex items-center justify-between border-b border-purple-500/30 pb-1 mb-1.5">
@@ -59,7 +59,7 @@ export function PlayerResponseNodeComponent({ data, selected }: NodeProps) {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-2.5 !h-2.5 !bg-purple-400 !border-2 !border-[#1a1a1a]"
+        className="!w-2.5 !h-2.5 !bg-purple-400 !border-2 !border-fw-canvas"
       />
     </div>
   );
