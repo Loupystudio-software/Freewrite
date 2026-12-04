@@ -32,10 +32,6 @@ In the future, we are planning to add direct support for Naninovel and Dialogue 
 ### Planned features
 
 - GDD/Markdown "regular" text editor with real-time collaboration
-	- Markdown todo lists
-	- Markdown tables
-	- Kanbans
-	- Usability close to Articy's document editor, with ability to hide sections (click on a title to collapse the section underneath) & reference/link items
 	- Timeline of events, similar to Drafft's
 - Real-time conversion of in-line VN/play formats to/from node formats
 - Export to more formats
@@ -57,9 +53,6 @@ In the future, we are planning to add direct support for Naninovel and Dialogue 
 	- Show mouse for other users (different color, depends on user's prefered color)
 	- Real-time chat with a ping & new message sound
 	- Short instructions on how to host a room (port forwarding) when in the collaborate section, with optional UPnP and IP/port display
-- Actors, with NPC/PC toggle, designated VAs, etc (integrates directly with Dialogue System For Unity's)
-- Items (integrates directly with Dialogue System For Unity's)
-- Mapping screen similar to Articy's
 - Ability to freehand draw in the dialogues (not exported to supported formats except moodboards, just for reference & collaboration purposes, project-wide option to make those either temporary or saved)
 - Conversation templates (any conv can be saved as a template & loaded from a list when creating a new conversation)
 - LUA scripting using the Dialogue System for Unity as reference (see online docs)
@@ -91,23 +84,6 @@ A collaborative tool that supports:
 - Moodboards
 - Cutscene plans
 - The tool should make it easy to export to Unity and give clear & concise instructions on how to handle generated files!
-
-### Current Freewrite issues
-
-- Add optional UPnP support when hosting
-- Add option to open the host server in secure mode (wss)
-- Add "del" shortcut to delete a shape in the location editor.
-- Clicking on the warnings at the bottom of the page should list the warnings.
-- Display quests and actors on the side (like conversations & documents), each in their own category.
-- Allow users to collapse categories from the sidebar, hiding their content when not in use.
-- Allow users to nest conversations in "folders" or categories, like the DS4U supports natively. Likewise, do the same for actors, variables, quests, etc. The sidebar will display them as folders. An option will allow users to bypass this display mode.
-- Allow users to edit comments, spoken lines, conditions etc directly in the nodes by double clicking a node.
-- Inconsistencies: some of the menus (new project, new conversation, new location, new document, variables, collaborate, DS4U export) don't match the styling of the other menus (eg: no background blur), this is to be fixed.
-- Merge redundant document types (lore, other, quest, notes) with GDD document template.
-- DS4U IDs aren't displayed correctly, add a field or at least an ID display on the side for the nodes & conversations.
-- DS4U groups aren't supported yet, this needs to be addressed.
-- Nodes should by default snap to the grid (this will be toggle-able).
-- Right now, screenplay converts to dialogues, but this process is not non-destructive (those aren't linked after the fact, and changes in one don't affect the other), this is to be changed.
 
 ## Freecap
 
