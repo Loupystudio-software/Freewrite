@@ -4,8 +4,8 @@
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc",
-    "start": "tsc && node dist/index.js",
+    "build": "tsc && node ../../scripts/version.cjs --write dist/version.json",
+    "start": "pnpm build && node dist/index.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -8,6 +8,9 @@ const Y = require("yjs");
 // the standalone server's source by esbuild (see the "build" script).
 const { createRoomPolicy } = require("../../server/src/roomPolicy.ts");
 
+// Replaced at build time by build.cjs (scripts/version.cjs).
+const FREEWRITE_VERSION = typeof __FREEWRITE_VERSION__ === "string" ? __FREEWRITE_VERSION__ : "unknown";
+
 let collabServer = null;
 let collabPort = 1234;
 
@@ -42,7 +45,7 @@ async function startCollabServer(requestedPort) {
 
   const server = Server.configure({
     port,
-    ...createRoomPolicy(Y),
+    ...createRoomPolicy(Y, { version: FREEWRITE_VERSION }),
     async onLoadDocument(data) {
       const safeName = data.documentName.replace(/[^a-zA-Z0-9_-]/g, "_");
       const filePath = path.join(dataDir, `${safeName}.ydoc`);

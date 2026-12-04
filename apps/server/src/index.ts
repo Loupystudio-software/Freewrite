@@ -15,10 +15,21 @@ if (!fs.existsSync(DATA_DIR)) {
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 1234;
 
+/** Written next to the compiled server by the build (scripts/version.cjs). */
+function readVersion(): string {
+  try {
+    const file = path.join(__dirname, "version.json");
+    return JSON.parse(fs.readFileSync(file, "utf8")).version || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+export const VERSION = readVersion();
+
 export const server = Server.configure({
   port: PORT,
   // Roles, room password, file locks and host-only session settings.
-  ...createRoomPolicy(Y),
+  ...createRoomPolicy(Y, { version: VERSION }),
   async onLoadDocument(data: { documentName: string; document: Y.Doc }) {
     const filePath = path.join(DATA_DIR, `${data.documentName}.ydoc`);
     if (fs.existsSync(filePath)) {
@@ -43,5 +54,5 @@ export const server = Server.configure({
 });
 
 server.listen().then(() => {
-  console.log(`[Freewrite Server] Hocuspocus collaboration server listening on ws://localhost:${PORT}`);
+  console.log(`[Freewrite Server ${VERSION}] Hocuspocus collaboration server listening on ws://localhost:${PORT}`);
 });

@@ -23,6 +23,7 @@ import {
 } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { toast } from "../../stores/feedbackStore";
+import { APP_VERSION, versionMismatchWarning } from "../version/version";
 import { roleCan, roleCanEditFile, type Permission, type Role } from "./roles";
 
 /** A pointer position in the coordinates of one workspace (e.g. "conv:<id>"). */
@@ -81,6 +82,8 @@ export interface RoomInfo {
   hasPassword: boolean;
   /** Roles the host set explicitly, by userId. */
   roles: Record<string, Role>;
+  /** The server's Freewrite version; "unknown" for servers older than versioning. */
+  serverVersion: string;
 }
 
 /** A value kept in localStorage, created on first use. */
@@ -153,6 +156,8 @@ class CollaborationManager {
   private readonly hostKey = storedId("fw_host_key");
   private password: string | null = null;
   private serverUrl = "ws://localhost:1234";
+  /** Server URL the version-mismatch warning was last shown for, so rejoins don't repeat it. */
+  private warnedVersionFor: string | null = null;
 
   private localUser = {
     id: this.userId,
@@ -338,6 +343,7 @@ class CollaborationManager {
         name: this.localUser.name,
         hostKey: this.hostKey,
         password: password ?? undefined,
+        version: APP_VERSION,
       }),
       onStatus: ({ status }) => {
         this.updateStatus(status);
@@ -429,13 +435,22 @@ class CollaborationManager {
     }
     if (msg.t === "room" && msg.you) {
       const previous = this.room?.you.role;
+      const firstInfo = !this.room;
       this.room = {
         you: msg.you,
         hostUserId: msg.hostUserId ?? "",
         defaultRole: msg.defaultRole ?? "writer",
         hasPassword: !!msg.hasPassword,
         roles: msg.roles ?? {},
+        serverVersion: msg.serverVersion ?? "unknown",
       };
+      if (firstInfo) {
+        const warning = versionMismatchWarning(msg.serverVersion);
+        if (warning && this.warnedVersionFor !== this.serverUrl) {
+          this.warnedVersionFor = this.serverUrl;
+          toast(warning, "warning", { duration: 9000 });
+        }
+      }
       if (previous && previous !== msg.you.role) {
         toast(`Your role is now ${msg.you.role === "reader" ? "read-only" : msg.you.role}.`, "info");
       }

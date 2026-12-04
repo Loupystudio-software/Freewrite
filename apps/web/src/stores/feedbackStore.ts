@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { playUiSound, type UiSoundName } from "../features/audio/uiSounds";
 
-export type ToastKind = "info" | "success" | "error" | "join" | "leave";
+export type ToastKind = "info" | "success" | "warning" | "error" | "join" | "leave";
 
 export interface Toast {
   id: number;
@@ -28,6 +28,7 @@ interface FeedbackState {
 const TOAST_SOUND: Record<ToastKind, UiSoundName> = {
   info: "notify",
   success: "success",
+  warning: "notify",
   error: "error",
   join: "join",
   leave: "leave",
@@ -63,7 +64,7 @@ export function toast(
     toasts: [...s.toasts, { id, kind, message, leaving: false }].slice(-MAX_TOASTS),
   }));
   if (options.sound !== false) playUiSound(TOAST_SOUND[kind]);
-  const duration = options.duration ?? (kind === "error" ? 6000 : 3200);
+  const duration = options.duration ?? (kind === "error" || kind === "warning" ? 6000 : 3200);
   setTimeout(() => useFeedbackStore.getState().dismissToast(id), duration);
 }
 

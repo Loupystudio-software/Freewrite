@@ -27,6 +27,12 @@ To try the tool, simply click [here](https://loupystudio-software.github.io/Free
 - A room will keep the changes it has, and overwrite any project you have open when joining it, so save beforehand!
 - If you have any other issue, join our Discord to discuss it, or open an issue on the github repo.
 
+- Nightly builds for Windows, Linux, macOS and the web are on the [Releases](https://github.com/Loupystudio-software/Freewrite/releases) page, a new one every morning at 9:00 (Paris time).
+
+## Versions
+
+Freewrite versions read `Major.Minor.Week`, plus `nN` for nightly builds: `0.1.49n2` is the second nightly build of week 49 for version 0.1. Major and minor are set in `version.json`; the week is the ISO week of the build. Everyone in a collaboration room should run the same version: the app warns when you join a server that runs another one.
+
 ## Development
 
 ```bash
@@ -39,6 +45,8 @@ pnpm dev
 ```bash
 pnpm build
 ```
+
+Desktop builds: `pnpm build && pnpm --filter @freewrite/desktop pack:win` (or `pack:linux`, `pack:mac`). Releases are built by `.github/workflows/nightly.yml`, which you can also run by hand from the Actions tab.
 
 ## Project
 
