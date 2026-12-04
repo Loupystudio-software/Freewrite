@@ -9,7 +9,8 @@ import {
   collaborationManager,
   COLOR_PALETTE,
 } from "../../features/collaboration/collaborationManager";
-import { playUiSound } from "../../features/audio/uiSounds";
+import { playUiSound, previewSoundTheme } from "../../features/audio/uiSounds";
+import { SOUND_THEME_LIST } from "../../features/audio/soundThemes";
 import { useModalSound } from "../../features/audio/useModalSound";
 
 export type SettingsTab = "local" | "collaboration" | "server";
@@ -153,19 +154,58 @@ function LocalTab() {
             onChange={s.setClickSounds}
           />
         </Row>
-        <Row label="Preview">
-          <button
-            data-sound="off"
+        <Row label="Typing" hint="A soft key tick while typing in text fields." htmlFor="set-typing">
+          <Toggle
+            id="set-typing"
+            checked={s.typingSounds}
             disabled={!s.soundEnabled}
-            onClick={() => {
-              const demo = ["create", "connect", "success", "simEnd"] as const;
-              demo.forEach((name, i) => setTimeout(() => playUiSound(name), i * 380));
-            }}
-            className="flex items-center gap-1 px-2 py-1 rounded border border-fw-border text-fw-muted hover:text-fw-text hover:border-fw-text transition-colors disabled:opacity-40"
-          >
-            <Play size={10} /> Play samples
-          </button>
+            onChange={s.setTypingSounds}
+          />
         </Row>
+        <div className="px-3 py-2.5">
+          <div className="flex items-center justify-between mb-2">
+            <div>
+              <div className="text-xs text-fw-text">Sound theme</div>
+              <div className="text-[10px] text-fw-muted mt-0.5">Pick one to hear it.</div>
+            </div>
+            <button
+              data-sound="off"
+              disabled={!s.soundEnabled}
+              onClick={() => previewSoundTheme()}
+              className="flex items-center gap-1 px-2 py-1 rounded border border-fw-border text-fw-muted hover:text-fw-text hover:border-fw-text transition-colors disabled:opacity-40"
+            >
+              <Play size={10} /> Play samples
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Sound theme">
+            {SOUND_THEME_LIST.map((theme) => {
+              const active = s.soundTheme === theme.id;
+              return (
+                <button
+                  key={theme.id}
+                  role="radio"
+                  aria-checked={active}
+                  data-sound="off"
+                  disabled={!s.soundEnabled}
+                  onClick={() => {
+                    s.setSoundTheme(theme.id);
+                    previewSoundTheme(theme.id);
+                  }}
+                  className={`text-left px-2 py-1.5 rounded border transition-colors disabled:opacity-40 ${
+                    active
+                      ? "border-fw-accent bg-fw-accent/15"
+                      : "border-fw-border hover:border-fw-text bg-fw-panel/60"
+                  }`}
+                >
+                  <div className="text-xs font-medium text-fw-text">{theme.label}</div>
+                  <div className="text-[10px] text-fw-muted leading-snug mt-0.5">
+                    {theme.description}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </Section>
 
       <Section title="Motion">
@@ -192,6 +232,9 @@ function LocalTab() {
 
 function CollaborationTab() {
   const collabAlerts = useSettingsStore((s) => s.collabAlerts);
+  const remoteSoundVolume = useSettingsStore((s) => s.remoteSoundVolume);
+  const setRemoteSoundVolume = useSettingsStore((s) => s.setRemoteSoundVolume);
+  const soundEnabled = useSettingsStore((s) => s.soundEnabled);
   const setCollabAlerts = useSettingsStore((s) => s.setCollabAlerts);
   const [name, setName] = useState(collaborationManager.getLocalUser().name);
   const [color, setColor] = useState(collaborationManager.getLocalUser().color);
@@ -257,6 +300,28 @@ function CollaborationTab() {
           htmlFor="set-collab-alerts"
         >
           <Toggle id="set-collab-alerts" checked={collabAlerts} onChange={setCollabAlerts} />
+        </Row>
+        <Row
+          label="Collaborators' sounds"
+          hint="Volume of sounds from other people's edits, relative to your own."
+          htmlFor="set-remote-volume"
+        >
+          <input
+            id="set-remote-volume"
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            disabled={!soundEnabled}
+            value={Math.round(remoteSoundVolume * 100)}
+            onChange={(e) => setRemoteSoundVolume(Number(e.target.value) / 100)}
+            onPointerUp={() => playUiSound("create", { remote: true })}
+            onKeyUp={() => playUiSound("create", { remote: true })}
+            className="w-28 accent-fw-accent disabled:opacity-40"
+          />
+          <span className="w-8 text-right text-[10px] font-mono text-fw-muted">
+            {Math.round(remoteSoundVolume * 100)}%
+          </span>
         </Row>
       </Section>
 

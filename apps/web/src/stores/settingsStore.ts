@@ -6,6 +6,9 @@ const SOUND_ENABLED_KEY = "fw_sound_enabled";
 const SOUND_VOLUME_KEY = "fw_sound_volume";
 const CLICK_SOUNDS_KEY = "fw_click_sounds";
 const MOTION_KEY = "fw_motion";
+const SOUND_THEME_KEY = "fw_sound_theme";
+const REMOTE_VOLUME_KEY = "fw_remote_sound_volume";
+const TYPING_SOUNDS_KEY = "fw_typing_sounds";
 const COLLAB_ALERTS_KEY = "fw_collab_alerts";
 const SERVER_URL_KEY = "fw_collab_server_url";
 /** Shared with the Collaborate dialog, which reads and writes the same key. */
@@ -49,10 +52,10 @@ function readBool(key: string, fallback: boolean): boolean {
   return raw === null ? fallback : raw === "true";
 }
 
-function readVolume(): number {
-  const raw = read(SOUND_VOLUME_KEY);
+function readFraction(key: string, fallback: number): number {
+  const raw = read(key);
   const n = raw === null ? NaN : Number(raw);
-  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.6;
+  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
 }
 
 function readMotion(): MotionPreference {
@@ -80,6 +83,14 @@ interface SettingsStoreState {
   setSoundVolume: (value: number) => void;
   clickSounds: boolean;
   setClickSounds: (value: boolean) => void;
+  /** Id of a theme in SOUND_THEMES. Unknown ids fall back to "modern". */
+  soundTheme: string;
+  setSoundTheme: (value: string) => void;
+  /** Volume of sounds from collaborators' actions, relative to the main volume. */
+  remoteSoundVolume: number;
+  setRemoteSoundVolume: (value: number) => void;
+  typingSounds: boolean;
+  setTypingSounds: (value: boolean) => void;
   motion: MotionPreference;
   setMotion: (value: MotionPreference) => void;
 
@@ -114,7 +125,7 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     set({ soundEnabled: value });
   },
 
-  soundVolume: readVolume(),
+  soundVolume: readFraction(SOUND_VOLUME_KEY, 0.6),
   setSoundVolume: (value) => {
     const v = Math.min(1, Math.max(0, value));
     write(SOUND_VOLUME_KEY, String(v));
@@ -125,6 +136,25 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setClickSounds: (value) => {
     write(CLICK_SOUNDS_KEY, String(value));
     set({ clickSounds: value });
+  },
+
+  soundTheme: read(SOUND_THEME_KEY) ?? "modern",
+  setSoundTheme: (value) => {
+    write(SOUND_THEME_KEY, value);
+    set({ soundTheme: value });
+  },
+
+  remoteSoundVolume: readFraction(REMOTE_VOLUME_KEY, 0.5),
+  setRemoteSoundVolume: (value) => {
+    const v = Math.min(1, Math.max(0, value));
+    write(REMOTE_VOLUME_KEY, String(v));
+    set({ remoteSoundVolume: v });
+  },
+
+  typingSounds: readBool(TYPING_SOUNDS_KEY, false),
+  setTypingSounds: (value) => {
+    write(TYPING_SOUNDS_KEY, String(value));
+    set({ typingSounds: value });
   },
 
   motion: readMotion(),

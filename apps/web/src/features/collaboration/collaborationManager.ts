@@ -45,6 +45,8 @@ class CollaborationManager {
   private doc: Y.Doc | null = null;
   private provider: HocuspocusProvider | null = null;
   private isApplyingRemoteUpdate = false;
+  /** performance.now() of the last change applied from another collaborator. */
+  public lastRemoteChangeAt = 0;
   private hasSynced = false;
   private autoSelectHandler: ((project: Project) => void) | null = null;
 
@@ -278,6 +280,7 @@ class CollaborationManager {
     if (!this.doc) return;
     try {
       this.isApplyingRemoteUpdate = true;
+      this.lastRemoteChangeAt = performance.now();
       const projectMap = this.doc.getMap("project");
       const remoteProject = extractProjectFromYDoc(this.doc);
       const hasData =

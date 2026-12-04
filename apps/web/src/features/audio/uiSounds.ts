@@ -1,7 +1,9 @@
 // Short synthesized UI sounds, so the app ships no audio assets.
-// Every sound goes through playUiSound, which applies the mute and volume settings.
+// Every sound goes through playUiSound, which applies the mute, volume and
+// sound theme settings.
 
 import { useSettingsStore } from "../../stores/settingsStore";
+import { SOUND_THEMES, type SoundTheme } from "./soundThemes";
 
 export type UiSoundName =
   | "click"
@@ -20,7 +22,9 @@ export type UiSoundName =
   | "leave"
   | "simLine"
   | "simChoice"
-  | "simEnd";
+  | "simEnd"
+  | "type"
+  | "typeEnter";
 
 let ctx: AudioContext | null = null;
 
@@ -46,125 +50,207 @@ interface ToneOptions {
   gain: number;
 }
 
-function tone(ac: AudioContext, out: AudioNode, pitch: number, o: ToneOptions): void {
-  const start = ac.currentTime + (o.at ?? 0);
-  const end = start + o.dur;
-  const osc = ac.createOscillator();
-  const g = ac.createGain();
-  osc.type = o.type ?? "sine";
-  osc.frequency.setValueAtTime(o.freq * pitch, start);
-  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to * pitch, end);
-  g.gain.setValueAtTime(0.0001, start);
-  g.gain.exponentialRampToValueAtTime(o.gain, start + Math.min(0.01, o.dur / 4));
-  g.gain.exponentialRampToValueAtTime(0.0001, end);
-  osc.connect(g).connect(out);
-  osc.start(start);
-  osc.stop(end + 0.02);
+interface NoiseOptions {
+  /** Band-pass centre frequency at the start and end of the burst. */
+  from: number;
+  to: number;
+  dur: number;
+  gain: number;
+  at?: number;
 }
 
-/** A band-passed noise burst, swept between two centre frequencies. */
-function noise(
-  ac: AudioContext,
-  out: AudioNode,
-  o: { from: number; to: number; dur: number; gain: number; at?: number }
-): void {
-  const start = ac.currentTime + (o.at ?? 0);
-  const len = Math.ceil(ac.sampleRate * o.dur);
-  const buffer = ac.createBuffer(1, len, ac.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  const src = ac.createBufferSource();
-  src.buffer = buffer;
-  const filter = ac.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.Q.value = 1.2;
-  filter.frequency.setValueAtTime(o.from, start);
-  filter.frequency.exponentialRampToValueAtTime(o.to, start + o.dur);
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0.0001, start);
-  g.gain.exponentialRampToValueAtTime(o.gain, start + o.dur * 0.2);
-  g.gain.exponentialRampToValueAtTime(0.0001, start + o.dur);
-  src.connect(filter).connect(g).connect(out);
-  src.start(start);
-  src.stop(start + o.dur + 0.02);
+/**
+ * What a recipe plays through. The voice applies the current theme, so one
+ * recipe per sound produces a different character in each theme.
+ */
+interface Voice {
+  tone: (o: ToneOptions) => void;
+  noise: (o: NoiseOptions) => void;
 }
 
-type Recipe = (ac: AudioContext, out: AudioNode, pitch: number) => void;
+function createVoice(ac: AudioContext, out: AudioNode, pitch: number, theme: SoundTheme): Voice {
+  const oscillator = (
+    type: OscillatorType,
+    freq: number,
+    to: number | undefined,
+    start: number,
+    dur: number,
+    gain: number
+  ) => {
+    const end = start + dur;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    if (to) {
+      if (theme.stepped) {
+        // Chiptune style: jump to the target halfway instead of gliding.
+        osc.frequency.setValueAtTime(to, start + dur / 2);
+      } else {
+        osc.frequency.exponentialRampToValueAtTime(to, end);
+      }
+    }
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(gain, start + Math.min(0.01, dur / 4));
+    if (theme.stepped) {
+      // Square waves hold their level, then cut off sharply.
+      g.gain.setValueAtTime(gain, Math.max(start + 0.01, end - 0.015));
+    }
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    osc.connect(g).connect(out);
+    osc.start(start);
+    osc.stop(end + 0.02);
+  };
+
+  const tone = (o: ToneOptions) => {
+    const start = ac.currentTime + (o.at ?? 0) * theme.tempo;
+    const freq = o.freq * pitch * theme.pitch;
+    let to = o.to ? o.to * pitch * theme.pitch : undefined;
+    if (!to && theme.bounce) to = freq * theme.bounce;
+    const dur = o.dur * theme.decay;
+    const gain = o.gain * theme.gain;
+    const type = theme.wave ?? o.type ?? "sine";
+    oscillator(type, freq, to, start, dur, gain);
+    if (theme.bell) {
+      // An inharmonic partial gives a glassy, bell-like ring.
+      oscillator("sine", freq * 2.76, to ? to * 2.76 : undefined, start, dur * 0.7, gain * theme.bell);
+    }
+  };
+
+  const noise = (o: NoiseOptions) => {
+    const start = ac.currentTime + (o.at ?? 0) * theme.tempo;
+    if (theme.noiseAsTone) {
+      // No hiss in chiptune: a fast three-step arpeggio along the sweep instead.
+      const steps = [o.from, Math.sqrt(o.from * o.to), o.to];
+      const stepDur = (o.dur * theme.decay) / 3;
+      steps.forEach((f, i) =>
+        oscillator(
+          theme.wave ?? "square",
+          Math.min(f * theme.pitch, 2000),
+          undefined,
+          start + i * stepDur,
+          stepDur,
+          o.gain * theme.gain * 0.6
+        )
+      );
+      return;
+    }
+    const dur = o.dur * theme.decay;
+    const len = Math.ceil(ac.sampleRate * dur);
+    const buffer = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource();
+    src.buffer = buffer;
+    const filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = theme.noiseQ;
+    filter.frequency.setValueAtTime(o.from * theme.pitch, start);
+    filter.frequency.exponentialRampToValueAtTime(o.to * theme.pitch, start + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(o.gain * theme.gain, start + dur * 0.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    src.connect(filter).connect(g).connect(out);
+    src.start(start);
+    src.stop(start + dur + 0.02);
+  };
+
+  return { tone, noise };
+}
+
+type Recipe = (v: Voice) => void;
 
 // Gains are relative to the master volume and kept low on purpose: these are
 // meant to be felt more than heard.
 const RECIPES: Record<UiSoundName, Recipe> = {
-  click: (ac, out, p) => tone(ac, out, p, { freq: 1800, to: 1200, dur: 0.025, gain: 0.025 }),
-  foldOpen: (ac, out, p) => tone(ac, out, p, { freq: 520, to: 760, dur: 0.09, gain: 0.06 }),
-  foldClose: (ac, out, p) => tone(ac, out, p, { freq: 640, to: 420, dur: 0.09, gain: 0.06 }),
-  create: (ac, out, p) => {
-    tone(ac, out, p, { freq: 440, to: 660, dur: 0.07, gain: 0.07 });
-    tone(ac, out, p, { freq: 880, dur: 0.1, gain: 0.04, at: 0.05 });
+  click: (v) => v.tone({ freq: 1800, to: 1200, dur: 0.025, gain: 0.025 }),
+  foldOpen: (v) => v.tone({ freq: 520, to: 760, dur: 0.09, gain: 0.06 }),
+  foldClose: (v) => v.tone({ freq: 640, to: 420, dur: 0.09, gain: 0.06 }),
+  create: (v) => {
+    v.tone({ freq: 440, to: 660, dur: 0.07, gain: 0.07 });
+    v.tone({ freq: 880, dur: 0.1, gain: 0.04, at: 0.05 });
   },
-  delete: (ac, out, p) => {
-    noise(ac, out, { from: 2400, to: 300, dur: 0.18, gain: 0.08 });
-    tone(ac, out, p, { freq: 300, to: 150, type: "triangle", dur: 0.14, gain: 0.05 });
+  delete: (v) => {
+    v.noise({ from: 2400, to: 300, dur: 0.18, gain: 0.08 });
+    v.tone({ freq: 300, to: 150, type: "triangle", dur: 0.14, gain: 0.05 });
   },
-  connect: (ac, out, p) => {
-    tone(ac, out, p, { freq: 660, dur: 0.06, gain: 0.05 });
-    tone(ac, out, p, { freq: 990, dur: 0.12, gain: 0.05, at: 0.05 });
+  connect: (v) => {
+    v.tone({ freq: 660, dur: 0.06, gain: 0.05 });
+    v.tone({ freq: 990, dur: 0.12, gain: 0.05, at: 0.05 });
   },
-  disconnect: (ac, out, p) => {
-    tone(ac, out, p, { freq: 990, dur: 0.05, gain: 0.04 });
-    tone(ac, out, p, { freq: 660, to: 500, dur: 0.1, gain: 0.04, at: 0.04 });
+  disconnect: (v) => {
+    v.tone({ freq: 990, dur: 0.05, gain: 0.04 });
+    v.tone({ freq: 660, to: 500, dur: 0.1, gain: 0.04, at: 0.04 });
   },
-  open: (ac, out) => noise(ac, out, { from: 600, to: 2600, dur: 0.14, gain: 0.035 }),
-  close: (ac, out) => noise(ac, out, { from: 2400, to: 500, dur: 0.12, gain: 0.03 }),
-  success: (ac, out, p) => {
-    tone(ac, out, p, { freq: 523.25, dur: 0.1, gain: 0.05 });
-    tone(ac, out, p, { freq: 659.25, dur: 0.1, gain: 0.05, at: 0.07 });
-    tone(ac, out, p, { freq: 783.99, dur: 0.18, gain: 0.05, at: 0.14 });
+  open: (v) => v.noise({ from: 600, to: 2600, dur: 0.14, gain: 0.035 }),
+  close: (v) => v.noise({ from: 2400, to: 500, dur: 0.12, gain: 0.03 }),
+  success: (v) => {
+    v.tone({ freq: 523.25, dur: 0.1, gain: 0.05 });
+    v.tone({ freq: 659.25, dur: 0.1, gain: 0.05, at: 0.07 });
+    v.tone({ freq: 783.99, dur: 0.18, gain: 0.05, at: 0.14 });
   },
-  error: (ac, out, p) => {
-    tone(ac, out, p, { freq: 220, type: "triangle", dur: 0.1, gain: 0.08 });
-    tone(ac, out, p, { freq: 185, type: "triangle", dur: 0.16, gain: 0.08, at: 0.09 });
+  error: (v) => {
+    v.tone({ freq: 220, type: "triangle", dur: 0.1, gain: 0.08 });
+    v.tone({ freq: 185, type: "triangle", dur: 0.16, gain: 0.08, at: 0.09 });
   },
-  notify: (ac, out, p) => {
-    tone(ac, out, p, { freq: 1046.5, dur: 0.22, gain: 0.04 });
-    tone(ac, out, p, { freq: 2093, dur: 0.12, gain: 0.012 });
+  notify: (v) => {
+    v.tone({ freq: 1046.5, dur: 0.22, gain: 0.04 });
+    v.tone({ freq: 2093, dur: 0.12, gain: 0.012 });
   },
-  join: (ac, out, p) => {
-    tone(ac, out, p, { freq: 587.33, dur: 0.12, gain: 0.045 });
-    tone(ac, out, p, { freq: 880, dur: 0.2, gain: 0.045, at: 0.1 });
+  join: (v) => {
+    v.tone({ freq: 587.33, dur: 0.12, gain: 0.045 });
+    v.tone({ freq: 880, dur: 0.2, gain: 0.045, at: 0.1 });
   },
-  leave: (ac, out, p) => {
-    tone(ac, out, p, { freq: 880, dur: 0.12, gain: 0.04 });
-    tone(ac, out, p, { freq: 587.33, dur: 0.2, gain: 0.04, at: 0.1 });
+  leave: (v) => {
+    v.tone({ freq: 880, dur: 0.12, gain: 0.04 });
+    v.tone({ freq: 587.33, dur: 0.2, gain: 0.04, at: 0.1 });
   },
-  simLine: (ac, out, p) => tone(ac, out, p, { freq: 740, to: 820, dur: 0.05, gain: 0.035 }),
-  simChoice: (ac, out, p) => {
-    tone(ac, out, p, { freq: 392, type: "triangle", dur: 0.08, gain: 0.06 });
-    tone(ac, out, p, { freq: 587.33, dur: 0.12, gain: 0.04, at: 0.05 });
+  simLine: (v) => v.tone({ freq: 740, to: 820, dur: 0.05, gain: 0.035 }),
+  simChoice: (v) => {
+    v.tone({ freq: 392, type: "triangle", dur: 0.08, gain: 0.06 });
+    v.tone({ freq: 587.33, dur: 0.12, gain: 0.04, at: 0.05 });
   },
-  simEnd: (ac, out, p) => {
+  simEnd: (v) => {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
-      tone(ac, out, p, { freq: f, dur: 0.35 - i * 0.04, gain: 0.04, at: i * 0.08 })
+      v.tone({ freq: f, dur: 0.35 - i * 0.04, gain: 0.04, at: i * 0.08 })
     );
   },
+  type: (v) => v.tone({ freq: 2400, to: 1900, dur: 0.018, gain: 0.014 }),
+  typeEnter: (v) => v.tone({ freq: 900, to: 700, dur: 0.04, gain: 0.022 }),
 };
 
 const lastPlayed = new Map<UiSoundName, number>();
 const streak = new Map<UiSoundName, number>();
+
+export interface PlayOptions {
+  /** The action came from another collaborator: use the collaborators' volume. */
+  remote?: boolean;
+  /** Play in this theme instead of the selected one (used for previews). */
+  theme?: string;
+}
 
 /**
  * Plays a named UI sound, unless sounds are muted. Repeats within a short window
  * are throttled, and quick repeats climb slightly in pitch so spamming a button
  * sounds playful rather than grating.
  */
-export function playUiSound(name: UiSoundName): void {
+export function playUiSound(name: UiSoundName, options: PlayOptions = {}): void {
   try {
-    const { soundEnabled, soundVolume } = useSettingsStore.getState();
-    if (!soundEnabled || soundVolume <= 0) return;
+    const settings = useSettingsStore.getState();
+    if (!settings.soundEnabled) return;
+    const volume = settings.soundVolume * (options.remote ? settings.remoteSoundVolume : 1);
+    if (volume <= 0) return;
+    const theme = SOUND_THEMES[options.theme ?? settings.soundTheme] ?? SOUND_THEMES.modern;
+    if (theme.muted?.includes(name)) return;
 
     const now = performance.now();
     const last = lastPlayed.get(name) ?? 0;
     if (now - last < 35) return;
-    const combo = now - last < 220 ? Math.min((streak.get(name) ?? 0) + 1, 6) : 0;
+    // Typing is fast by nature; only other sounds climb in pitch on repeats.
+    const isTyping = name === "type" || name === "typeEnter";
+    const combo =
+      !isTyping && now - last < 220 ? Math.min((streak.get(name) ?? 0) + 1, 6) : 0;
     streak.set(name, combo);
     lastPlayed.set(name, now);
 
@@ -172,12 +258,28 @@ export function playUiSound(name: UiSoundName): void {
     if (!ac) return;
     const master = ac.createGain();
     // Perceived loudness is closer to the square of the slider position.
-    master.gain.value = soundVolume * soundVolume * 2;
+    master.gain.value = volume * volume * 2;
+
+    let out: AudioNode = master;
+    if (theme.lowpass) {
+      const lp = ac.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = theme.lowpass;
+      lp.connect(master);
+      out = lp;
+    }
     master.connect(ac.destination);
+    if (theme.echo) {
+      const delay = ac.createDelay(0.5);
+      delay.delayTime.value = theme.echo.time;
+      const wet = ac.createGain();
+      wet.gain.value = theme.echo.level;
+      master.connect(delay).connect(wet).connect(ac.destination);
+    }
 
     const jitter = 1 + (Math.random() - 0.5) * 0.03;
     const pitch = jitter * (1 + combo * 0.035);
-    RECIPES[name](ac, master, pitch);
+    RECIPES[name](createVoice(ac, out, pitch, theme));
   } catch {
     // Audio is decorative; never let it break the UI.
   }
@@ -186,6 +288,12 @@ export function playUiSound(name: UiSoundName): void {
 /** A soft click, pitched up when a section opens and down when it folds. */
 export function playFoldSound(opening: boolean): void {
   playUiSound(opening ? "foldOpen" : "foldClose");
+}
+
+/** Plays a short sequence that shows off a theme, for the settings preview. */
+export function previewSoundTheme(themeId?: string): void {
+  const demo: UiSoundName[] = ["create", "connect", "success", "simEnd"];
+  demo.forEach((name, i) => setTimeout(() => playUiSound(name, { theme: themeId }), i * 380));
 }
 
 const CLICKABLE = 'button, [role="button"], select, input[type="checkbox"], input[type="radio"]';
@@ -205,6 +313,24 @@ export function initClickSounds(): void {
       if (!el || el.closest('[data-sound="off"]')) return;
       if ((el as HTMLButtonElement).disabled) return;
       playUiSound("click");
+    },
+    { capture: true, passive: true }
+  );
+}
+
+const TEXT_INPUT = 'textarea, [contenteditable=""], [contenteditable="true"], input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"]';
+
+/** Optional soft key ticks while typing in text fields. */
+export function initTypingSounds(): void {
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!useSettingsStore.getState().typingSounds) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const target = e.target as Element | null;
+      if (!target?.closest?.(TEXT_INPUT) || target.closest('[data-sound="off"]')) return;
+      if (e.key === "Enter") playUiSound("typeEnter");
+      else if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete") playUiSound("type");
     },
     { capture: true, passive: true }
   );

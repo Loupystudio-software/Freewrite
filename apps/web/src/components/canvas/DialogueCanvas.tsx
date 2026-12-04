@@ -24,6 +24,7 @@ import { NodeToolbar } from "./NodeToolbar";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
 import { playUiSound } from "../../features/audio/uiSounds";
+import { collaborationManager } from "../../features/collaboration/collaborationManager";
 import { isMotionReduced } from "../../features/motion/motion";
 
 interface DialogueCanvasProps {
@@ -224,9 +225,11 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     if (added.length > BULK_CHANGE || removed.length > BULK_CHANGE) return;
 
     const animate = !isMotionReduced();
+    // Changes a collaborator made play at the collaborators' volume.
+    const sound = { remote: performance.now() - collaborationManager.lastRemoteChangeAt < 200 };
     if (added.length) {
       if (animate) flash(fx.current.enter, added, 400);
-      playUiSound("create");
+      playUiSound("create", sound);
     }
     if (removed.length) {
       if (animate) {
@@ -250,17 +253,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         }
       }
       removed.forEach((id) => boxes.current.delete(id));
-      playUiSound("delete");
+      playUiSound("delete", sound);
     }
     if (newEdges.length && newEdges.length <= BULK_CHANGE) {
       if (animate) {
         flash(fx.current.newEdges, newEdges.map((c) => c.id), 950);
         flash(fx.current.pulse, newEdges.map((c) => c.targetNodeId), 700);
       }
-      playUiSound("connect");
+      playUiSound("connect", sound);
     } else if (removedEdges.length && !removed.length) {
       // Edges that went away with a deleted node are covered by the delete sound.
-      playUiSound("disconnect");
+      playUiSound("disconnect", sound);
     }
   }, [conversation.id, conversation.nodes, conversation.connections, flash]);
 
