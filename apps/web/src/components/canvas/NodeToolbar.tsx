@@ -1,6 +1,6 @@
 import React from "react";
 import type { AnyDialogueNode } from "@freewrite/core";
-import { useConversationStore } from "../../stores/conversationStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import {
   Play,
   MessageSquare,
@@ -9,6 +9,7 @@ import {
   Zap,
   Square,
   StickyNote,
+  Grid3x3,
 } from "lucide-react";
 
 interface NodeToolbarProps {
@@ -16,6 +17,8 @@ interface NodeToolbarProps {
 }
 
 export function NodeToolbar({ onAddNode }: NodeToolbarProps) {
+  const { snapToGrid, toggleSnapToGrid } = useSettingsStore();
+
   const buttons: {
     type: AnyDialogueNode["type"];
     label: string;
@@ -82,6 +85,20 @@ export function NodeToolbar({ onAddNode }: NodeToolbarProps) {
           <span>{b.label}</span>
         </button>
       ))}
+      <div className="w-px self-stretch bg-fw-border mx-1" />
+      <button
+        onClick={toggleSnapToGrid}
+        aria-pressed={snapToGrid}
+        className={`flex items-center gap-1.5 px-2 py-1 text-xs rounded border transition-colors ${
+          snapToGrid
+            ? "bg-fw-accent/20 text-fw-accent border-fw-accent/50"
+            : "text-fw-muted border-fw-border hover:text-fw-text"
+        }`}
+        title={snapToGrid ? "Snap to grid: on" : "Snap to grid: off"}
+      >
+        <Grid3x3 size={12} />
+        <span>Snap</span>
+      </button>
     </div>
   );
 }

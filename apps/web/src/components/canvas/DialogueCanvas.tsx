@@ -20,6 +20,7 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { nodeTypes } from "./nodes";
 import { NodeToolbar } from "./NodeToolbar";
 import { CanvasContextMenu } from "./CanvasContextMenu";
+import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
 
 interface DialogueCanvasProps {
   conversation: Conversation;
@@ -61,6 +62,18 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   } = useConversationStore();
 
   const { screenToFlowPosition, fitView } = useReactFlow();
+  const snapToGrid = useSettingsStore((s) => s.snapToGrid);
+
+  const placeOnGrid = useCallback(
+    (pos: { x: number; y: number }) =>
+      snapToGrid
+        ? {
+            x: Math.round(pos.x / CANVAS_GRID_SIZE) * CANVAS_GRID_SIZE,
+            y: Math.round(pos.y / CANVAS_GRID_SIZE) * CANVAS_GRID_SIZE,
+          }
+        : { x: Math.round(pos.x), y: Math.round(pos.y) },
+    [snapToGrid]
+  );
 
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -163,21 +176,18 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         x: window.innerWidth / 2,
         y: window.innerHeight / 2,
       });
-      addNode(type, { x: Math.round(centerPos.x), y: Math.round(centerPos.y) });
+      addNode(type, placeOnGrid(centerPos));
     },
-    [addNode, screenToFlowPosition]
+    [addNode, screenToFlowPosition, placeOnGrid]
   );
 
   const handleAddNodeFromContext = useCallback(
     (type: AnyDialogueNode["type"]) => {
       if (contextMenu) {
-        addNode(type, {
-          x: Math.round(contextMenu.flowPos.x),
-          y: Math.round(contextMenu.flowPos.y),
-        });
+        addNode(type, placeOnGrid(contextMenu.flowPos));
       }
     },
-    [addNode, contextMenu]
+    [addNode, contextMenu, placeOnGrid]
   );
 
   return (
@@ -198,11 +208,13 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         onPaneClick={onPaneClick}
         onPaneContextMenu={onPaneContextMenu}
         deleteKeyCode={["Backspace", "Delete"]}
+        snapToGrid={snapToGrid}
+        snapGrid={[CANVAS_GRID_SIZE, CANVAS_GRID_SIZE]}
         fitView
         proOptions={{ hideAttribution: true }}
         className="bg-[#1a1a1a]"
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="#333333" />
+        <Background variant={BackgroundVariant.Dots} gap={CANVAS_GRID_SIZE} size={1.2} color="#333333" />
         <Controls className="!bg-[#1f1f1f] !border-fw-border !fill-fw-text !shadow-md" />
         <MiniMap
           nodeColor={(n) => {

@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import {
+  ChevronRight,
   FolderOpen,
   FilePlus,
   Plus,
@@ -13,6 +14,57 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { openProjectFile } from "../../features/storage/fileSystemAccess";
+import { playFoldSound } from "../../features/audio/uiSounds";
+
+interface SidebarSectionProps {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  action?: React.ReactNode;
+  first?: boolean;
+  children: React.ReactNode;
+}
+
+function SidebarSection({
+  title,
+  open,
+  onToggle,
+  action,
+  first,
+  children,
+}: SidebarSectionProps) {
+  return (
+    <div className={first ? "" : "mt-3 pt-2 border-t border-fw-border/60"}>
+      <div className="flex items-center justify-between pb-1">
+        <button
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex flex-1 items-center gap-1 px-1 py-0.5 text-[11px] font-semibold text-fw-muted uppercase tracking-wider hover:text-fw-text transition-colors text-left"
+          title={open ? `Collapse ${title}` : `Expand ${title}`}
+        >
+          <ChevronRight
+            size={12}
+            className={`shrink-0 transition-transform duration-200 ${open ? "rotate-90" : ""}`}
+          />
+          {title}
+        </button>
+        {action}
+      </div>
+      <div
+        className={`grid transition-[grid-template-rows,opacity,visibility] duration-200 ease-out ${
+          open
+            ? "grid-rows-[1fr] opacity-100 visible"
+            : "grid-rows-[0fr] opacity-0 invisible"
+        }`}
+        aria-hidden={!open}
+      >
+        <div className="overflow-hidden min-h-0">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   onNewProject: () => void;
@@ -33,6 +85,17 @@ export function Sidebar({
   const { activeDocumentId, viewMode, openDocument, deleteDocument } =
     useDocumentStore();
   const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
+
+  // Fold state is per session only; every section starts expanded.
+  const [openSections, setOpenSections] = useState({
+    conversations: true,
+    documents: true,
+    locations: true,
+  });
+  const toggleSection = (key: keyof typeof openSections) => {
+    playFoldSound(!openSections[key]);
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const handleOpen = async () => {
     try {
@@ -78,78 +141,79 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Conversations Section */}
-      <div className="flex items-center justify-between px-3 pt-3 pb-1">
-        <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider">
-          Conversations
-        </span>
-        {project && (
-          <button
-            onClick={onNewConversation}
-            className="p-1 text-fw-muted hover:text-fw-accent transition-colors"
-            title="New Conversation"
-          >
-            <Plus size={14} />
-          </button>
-        )}
-      </div>
-
-      {/* Conversations List */}
-      <div className="flex-1 overflow-y-auto px-2 py-1">
+      <div className="flex-1 overflow-y-auto px-2 py-2">
         {!project ? (
           <div className="text-xs text-fw-muted text-center mt-6 leading-relaxed px-2">
             Create or open a project to get started.
           </div>
-        ) : project.conversations.length === 0 ? (
-          <div className="text-xs text-fw-muted text-center mt-6 leading-relaxed px-2">
-            No conversations yet.
-            <button
-              onClick={onNewConversation}
-              className="mt-2 block w-full py-1 text-xs text-fw-accent hover:underline"
-            >
-              + Create Conversation
-            </button>
-          </div>
         ) : (
-          <ul className="space-y-0.5">
-            {project.conversations.map((conv) => {
-              const isActive =
-                viewMode === "canvas" && conv.id === activeConversationId;
-              return (
-                <li
-                  key={conv.id}
-                  onClick={() => openConversation(conv.id)}
-                  className={`group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${isActive
-                    ? "bg-fw-bg text-fw-accent font-medium border-l-2 border-fw-accent"
-                    : "text-fw-text hover:bg-fw-bg"
-                    }`}
-                  title={conv.title}
+          <SidebarSection
+            title="Conversations"
+            first
+            open={openSections.conversations}
+            onToggle={() => toggleSection("conversations")}
+            action={
+              <button
+                onClick={onNewConversation}
+                className="p-1 text-fw-muted hover:text-fw-accent transition-colors"
+                title="New Conversation"
+              >
+                <Plus size={14} />
+              </button>
+            }
+          >
+            {project.conversations.length === 0 ? (
+              <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
+                No conversations yet.
+                <button
+                  onClick={onNewConversation}
+                  className="mt-1 block w-full py-0.5 text-fw-accent hover:underline"
                 >
-                  <div className="flex items-center gap-1.5 truncate">
-                    <MessageSquare size={13} className="shrink-0 opacity-70" />
-                    <span className="truncate">{conv.title}</span>
-                  </div>
-                  <button
-                    onClick={(e) => handleDeleteConv(e, conv.id, conv.title)}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-fw-error text-fw-muted transition-opacity shrink-0"
-                    title="Delete conversation"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                  + Create Conversation
+                </button>
+              </div>
+            ) : (
+              <ul className="space-y-0.5">
+                {project.conversations.map((conv) => {
+                  const isActive =
+                    viewMode === "canvas" && conv.id === activeConversationId;
+                  return (
+                    <li
+                      key={conv.id}
+                      onClick={() => openConversation(conv.id)}
+                      className={`group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${isActive
+                        ? "bg-fw-bg text-fw-accent font-medium border-l-2 border-fw-accent"
+                        : "text-fw-text hover:bg-fw-bg"
+                        }`}
+                      title={conv.title}
+                    >
+                      <div className="flex items-center gap-1.5 truncate">
+                        <MessageSquare size={13} className="shrink-0 opacity-70" />
+                        <span className="truncate">{conv.title}</span>
+                      </div>
+                      <button
+                        onClick={(e) => handleDeleteConv(e, conv.id, conv.title)}
+                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-fw-error text-fw-muted transition-opacity shrink-0"
+                        title="Delete conversation"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </SidebarSection>
         )}
 
         {/* Documents Section */}
         {project && (
-          <div className="mt-4 pt-2 border-t border-fw-border/60">
-            <div className="flex items-center justify-between px-1 pb-1">
-              <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider">
-                Documents
-              </span>
-              {onNewDocument && (
+          <SidebarSection
+            title="Documents"
+            open={openSections.documents}
+            onToggle={() => toggleSection("documents")}
+            action={
+              onNewDocument && (
                 <button
                   onClick={onNewDocument}
                   className="p-1 text-fw-muted hover:text-sky-400 transition-colors"
@@ -157,9 +221,9 @@ export function Sidebar({
                 >
                   <Plus size={14} />
                 </button>
-              )}
-            </div>
-
+              )
+            }
+          >
             {(project.documents || []).length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No documents yet.
@@ -213,17 +277,17 @@ export function Sidebar({
                 })}
               </ul>
             )}
-          </div>
+          </SidebarSection>
         )}
 
         {/* Locations & World Entities Section */}
         {project && (
-          <div className="mt-4 pt-2 border-t border-fw-border/60">
-            <div className="flex items-center justify-between px-1 pb-1">
-              <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider">
-                Locations
-              </span>
-              {onNewLocation && (
+          <SidebarSection
+            title="Locations"
+            open={openSections.locations}
+            onToggle={() => toggleSection("locations")}
+            action={
+              onNewLocation && (
                 <button
                   onClick={onNewLocation}
                   className="p-1 text-fw-muted hover:text-emerald-400 transition-colors"
@@ -231,9 +295,9 @@ export function Sidebar({
                 >
                   <Plus size={14} />
                 </button>
-              )}
-            </div>
-
+              )
+            }
+          >
             {(project.locations || []).length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No locations yet.
@@ -294,8 +358,9 @@ export function Sidebar({
                 })}
               </ul>
             )}
-          </div>
+          </SidebarSection>
         )}
+
       </div>
     </div>
   );

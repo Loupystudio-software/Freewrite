@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   MousePointer,
   Square,
@@ -88,6 +88,28 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+
+  // Delete key removes the selected shape, same as the layer list's delete button.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Delete" || e.repeat) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          target.closest("input, textarea, select, [contenteditable='true']"))
+      ) {
+        return;
+      }
+      if (!selectedElementId || dragStateRef.current) return;
+      if (!location.elements.some((el) => el.id === selectedElementId)) return;
+      e.preventDefault();
+      removeElement(location.id, selectedElementId);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedElementId, location.id, location.elements, removeElement]);
 
   const snap = (val: number) =>
     snapToGrid ? Math.round(val / GRID_SIZE) * GRID_SIZE : Math.round(val);
