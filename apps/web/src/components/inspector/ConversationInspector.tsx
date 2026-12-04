@@ -25,6 +25,13 @@ export function ConversationInspector({ conversation }: ConversationInspectorPro
         </h3>
       </div>
 
+      <div className="flex justify-between items-center bg-fw-bg p-2 rounded border border-fw-border/60 text-[11px]">
+        <span className="text-fw-muted">DS4U Conversation ID:</span>
+        <span className="font-mono text-amber-400 font-bold">
+          #{conversation.externalId ?? "Auto"}
+        </span>
+      </div>
+
       <div className="space-y-3">
         <div>
           <label className="text-fw-muted block mb-1">Title</label>
