@@ -2,12 +2,14 @@ import React, { useState } from "react";
 import { X, FileText } from "lucide-react";
 import type { DocumentCategory } from "@freewrite/core";
 import { useDocumentStore } from "../../stores/documentStore";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface NewDocumentDialogProps {
   onClose: () => void;
 }
 
 export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
+  useModalSound();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<DocumentCategory>("gdd");
   const createDocument = useDocumentStore((s) => s.createDocument);
@@ -21,11 +23,11 @@ export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50"
+      className="fw-modal-backdrop fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-50"
       onClick={onClose}
     >
       <div
-        className="w-96 bg-fw-panel border border-fw-border rounded shadow-xl overflow-hidden"
+        className="fw-modal-panel w-96 bg-fw-panel border border-fw-border rounded shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-fw-border">

@@ -22,6 +22,43 @@ import {
   Bell,
   Film,
 } from "lucide-react";
+import { useModalSound } from "../../features/audio/useModalSound";
+import { playUiSound } from "../../features/audio/uiSounds";
+import { isMotionReduced } from "../../features/motion/motion";
+
+/** Reveals a line character by character; a click shows it all at once. */
+function TypewriterText({ text }: { text: string }) {
+  const [shown, setShown] = useState(() => (isMotionReduced() ? text.length : 0));
+
+  useEffect(() => {
+    if (isMotionReduced()) {
+      setShown(text.length);
+      return;
+    }
+    setShown(0);
+    // Aim for roughly 60 characters a second, capped so long lines stay under ~1.2s.
+    const step = Math.max(1, Math.ceil(text.length / 70));
+    const timer = setInterval(() => {
+      setShown((n) => {
+        const next = Math.min(text.length, n + step);
+        if (next >= text.length) clearInterval(timer);
+        return next;
+      });
+    }, 16);
+    return () => clearInterval(timer);
+  }, [text]);
+
+  const done = shown >= text.length;
+  return (
+    <span
+      onClick={() => setShown(text.length)}
+      className={done ? undefined : "fw-caret cursor-pointer"}
+      title={done ? undefined : "Click to show the full line"}
+    >
+      {text.slice(0, shown)}
+    </span>
+  );
+}
 
 interface Props {
   conversation: Conversation;
@@ -30,6 +67,7 @@ interface Props {
 }
 
 export function DialogueSimulatorModal({ conversation, project, onClose }: Props) {
+  useModalSound();
   const [engine, setEngine] = useState<DialogueSimulationEngine | null>(null);
   const [simState, setSimState] = useState<SimulationState | null>(null);
   const [variableOverrides, setVariableOverrides] = useState<Record<string, VariableValue>>({});
@@ -61,6 +99,18 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
     historyEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [simState?.history.length, simState?.status]);
 
+  // A sound for each new line in the feed, and a flourish at the end.
+  const prevHistoryLength = useRef(0);
+  useEffect(() => {
+    const history = simState?.history ?? [];
+    const grew = history.length > prevHistoryLength.current;
+    prevHistoryLength.current = history.length;
+    if (!grew) return;
+    const last = history[history.length - 1];
+    if (last.nodeType === "end") playUiSound("simEnd");
+    else if (last.nodeType !== "player_response") playUiSound("simLine");
+  }, [simState?.history.length]);
+
   const handleNext = () => {
     if (!engine) return;
     const nextState = engine.next();
@@ -69,9 +119,34 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
 
   const handleChoice = (targetNodeId: string) => {
     if (!engine) return;
+    playUiSound("simChoice");
     const nextState = engine.choose(targetNodeId);
     setSimState(nextState);
   };
+
+  // Keyboard play: 1-9 picks a choice, Enter or Space continues.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (simState?.status === "waiting_for_choice") {
+        const index = Number(e.key) - 1;
+        const choice = simState.availableChoices[index];
+        if (choice) {
+          e.preventDefault();
+          handleChoice(choice.targetNodeId);
+        }
+      } else if (simState?.status === "running" && (e.key === "Enter" || e.key === " ")) {
+        // Let a focused button inside the simulator handle its own Enter/Space.
+        if (target?.closest(".fw-modal-panel button")) return;
+        e.preventDefault();
+        handleNext();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const handleVariableChange = (nameOrId: string, val: VariableValue) => {
     if (!engine) return;
@@ -106,8 +181,8 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 select-none">
-      <div className="bg-[#181818] border border-fw-border rounded-lg w-full max-w-5xl h-[88vh] flex flex-col shadow-2xl overflow-hidden text-xs text-fw-text">
+    <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none">
+      <div className="fw-modal-panel bg-[#181818] border border-fw-border rounded-lg w-full max-w-5xl h-[88vh] flex flex-col shadow-2xl overflow-hidden text-xs text-fw-text">
         {/* Simulator Top Header */}
         <div className="h-12 bg-fw-panel border-b border-fw-border px-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
@@ -164,7 +239,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                   return (
                     <div
                       key={idx}
-                      className="flex items-center gap-2 text-[11px] text-rose-300/80 bg-rose-950/20 border border-rose-900/40 px-3 py-1.5 rounded max-w-lg mx-auto"
+                      className="fw-line-in flex items-center gap-2 text-[11px] text-rose-300/80 bg-rose-950/20 border border-rose-900/40 px-3 py-1.5 rounded max-w-lg mx-auto"
                     >
                       <Zap size={13} className="text-rose-400 shrink-0" />
                       <span>
@@ -179,7 +254,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                   return (
                     <div
                       key={idx}
-                      className="flex items-center gap-2 text-[11px] text-amber-300/80 bg-amber-950/20 border border-amber-900/40 px-3 py-1.5 rounded max-w-lg mx-auto font-mono"
+                      className="fw-line-in flex items-center gap-2 text-[11px] text-amber-300/80 bg-amber-950/20 border border-amber-900/40 px-3 py-1.5 rounded max-w-lg mx-auto font-mono"
                     >
                       <GitBranch size={13} className="text-amber-400 shrink-0" />
                       <span>{entry.text}</span>
@@ -191,7 +266,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                   return (
                     <div
                       key={idx}
-                      className="flex items-center justify-center gap-2 text-xs text-red-400 bg-red-950/30 border border-red-900/50 py-2 px-4 rounded max-w-md mx-auto font-medium"
+                      className="fw-end-in flex items-center justify-center gap-2 text-xs text-red-400 bg-red-950/30 border border-red-900/50 py-2 px-4 rounded max-w-md mx-auto font-medium"
                     >
                       <Square size={13} fill="currentColor" />
                       <span>End of Conversation ({entry.text || "Finished"})</span>
@@ -205,7 +280,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                 return (
                   <div
                     key={idx}
-                    className={`flex flex-col ${isPlayer ? "items-end" : "items-start"}`}
+                    className={`fw-line-in flex flex-col ${isPlayer ? "items-end" : "items-start"}`}
                   >
                     <div className="flex items-center gap-1.5 mb-1 text-[11px] font-semibold text-fw-muted">
                       {isPlayer ? (
@@ -240,7 +315,11 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                           : "bg-[#1f2430] border border-blue-500/40 text-blue-50 rounded-tl-none shadow"
                       }`}
                     >
-                      {entry.text}
+                      {!isPlayer && idx === simState.history.length - 1 ? (
+                        <TypewriterText text={entry.text ?? ""} />
+                      ) : (
+                        entry.text
+                      )}
                     </div>
 
                     {/* Cutscene Sequence indicator */}
@@ -262,14 +341,16 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
               {simState?.status === "waiting_for_choice" ? (
                 <div className="space-y-2">
                   <div className="text-[10px] uppercase font-semibold text-purple-400 tracking-wider">
-                    Select Player Choice:
+                    Select Player Choice <span className="normal-case font-normal text-fw-muted">(or press 1-{Math.min(9, simState.availableChoices.length)})</span>
                   </div>
                   <div className="grid grid-cols-1 gap-1.5">
                     {simState.availableChoices.map((choice, i) => (
                       <button
                         key={choice.targetNodeId}
                         onClick={() => handleChoice(choice.targetNodeId)}
-                        className="flex items-center gap-2 w-full text-left p-2.5 rounded bg-[#251d30] border border-purple-500/50 hover:border-purple-400 hover:bg-purple-900/30 text-purple-100 transition-all font-medium text-xs group"
+                        data-sound="off"
+                        style={{ animationDelay: `${i * 60}ms` }}
+                        className="fw-choice-in flex items-center gap-2 w-full text-left p-2.5 rounded bg-[#251d30] border border-purple-500/50 hover:border-purple-400 hover:bg-purple-900/30 text-purple-100 transition-all font-medium text-xs group"
                       >
                         <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-300 flex items-center justify-center text-[10px] font-bold shrink-0 group-hover:bg-purple-500 group-hover:text-white transition-colors">
                           {i + 1}

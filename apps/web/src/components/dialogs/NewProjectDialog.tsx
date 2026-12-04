@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { useProjectStore } from "../../stores/projectStore";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface Props {
   onClose: () => void;
 }
 
 export function NewProjectDialog({ onClose }: Props) {
+  useModalSound();
   const createProject = useProjectStore((s) => s.createProject);
   const [name, setName] = useState("My Project");
   const [author, setAuthor] = useState("");
@@ -18,8 +20,8 @@ export function NewProjectDialog({ onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-fw-panel border border-fw-border rounded-sm w-96 p-5 shadow-xl">
+    <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm">
+      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded-sm w-96 p-5 shadow-xl">
         <h2 className="text-sm font-semibold mb-4 text-fw-text uppercase tracking-wide">New Project</h2>
         <div className="space-y-3">
           <div>

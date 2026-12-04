@@ -58,6 +58,21 @@ export function Inspector() {
         </span>
       </div>
 
+      {/* Keyed wrapper so each new subject slides in. */}
+      <div
+        key={
+          viewMode === "location" && activeLoc
+            ? `loc:${selectedLocElement?.id ?? activeLoc.id}`
+            : viewMode === "document" && activeDoc
+            ? `doc:${activeDoc.id}`
+            : selectedNode
+            ? `node:${selectedNode.id}`
+            : activeConv
+            ? `conv:${activeConv.id}`
+            : "project"
+        }
+        className="fw-panel-swap flex-1 flex flex-col min-h-0"
+      >
       {viewMode === "location" && activeLoc ? (
         <LocationInspector
           key={selectedLocElement ? selectedLocElement.id : activeLoc.id}
@@ -131,6 +146,7 @@ export function Inspector() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { X, Search, Users, MessageSquare, GitBranch, Package, Variable as VarIcon, MapPin } from "lucide-react";
 import type { Project } from "@freewrite/core";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface EntityReferenceModalProps {
   project: Project;
@@ -15,6 +16,7 @@ export function EntityReferenceModal({
   onSelect,
   onClose,
 }: EntityReferenceModalProps) {
+  useModalSound();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<FilterTab>("all");
 
@@ -150,11 +152,11 @@ export function EntityReferenceModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50"
+      className="fw-modal-backdrop fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-50"
       onClick={onClose}
     >
       <div
-        className="w-[480px] max-w-[92vw] bg-fw-panel border border-fw-border rounded shadow-2xl flex flex-col overflow-hidden"
+        className="fw-modal-panel w-[480px] max-w-[92vw] bg-fw-panel border border-fw-border rounded shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-fw-border">

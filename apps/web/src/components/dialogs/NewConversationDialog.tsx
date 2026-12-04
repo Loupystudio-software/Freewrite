@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { useConversationStore } from "../../stores/conversationStore";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface Props {
   onClose: () => void;
 }
 
 export function NewConversationDialog({ onClose }: Props) {
+  useModalSound();
   const createConversation = useConversationStore((s) => s.createConversation);
   const [title, setTitle] = useState("New Conversation");
   const [error, setError] = useState("");
@@ -20,8 +22,8 @@ export function NewConversationDialog({ onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-fw-panel border border-fw-border rounded-sm w-96 p-5 shadow-xl">
+    <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm">
+      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded-sm w-96 p-5 shadow-xl">
         <h2 className="text-sm font-semibold mb-4 text-fw-text uppercase tracking-wide">
           New Conversation
         </h2>

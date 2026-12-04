@@ -33,6 +33,8 @@ import { collaborationManager } from "../../features/collaboration/collaboration
 import { MarkdownRenderer, type EntityLinkTarget } from "./markdownRenderer";
 import { EntityReferenceModal } from "./EntityReferenceModal";
 import { convertSectionToConversation } from "./convertToFlow";
+import { confirmAction } from "../../stores/feedbackStore";
+import { playUiSound } from "../../features/audio/uiSounds";
 
 interface DocumentEditorProps {
   document: NarrativeDocument;
@@ -519,13 +521,16 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                           </button>
                           <button
                             onClick={() => {
-                              if (
-                                confirm(
-                                  `Delete section "${section.title || "Untitled"}"?`
-                                )
-                              ) {
+                              void confirmAction({
+                                title: "Delete section?",
+                                message: `"${section.title || "Untitled"}" will be removed from this document.`,
+                                confirmLabel: "Delete",
+                                danger: true,
+                              }).then((ok) => {
+                                if (!ok) return;
                                 removeSection(document.id, section.id);
-                              }
+                                playUiSound("delete");
+                              });
                             }}
                             className="p-1 text-fw-muted hover:text-fw-error"
                             title="Delete Section"

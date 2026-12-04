@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
-import { useSettingsStore, type InlineDialogueField } from "../../stores/settingsStore";
+import { SettingsModal } from "../dialogs/SettingsModal";
 import {
   collaborationManager,
   type ConnectionState,
@@ -32,26 +32,15 @@ export function TopBar({
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const updateProjectMeta = useProjectStore((s) => s.updateProjectMeta);
 
-  const { snapToGrid, setSnapToGrid, inlineDialogueField, setInlineDialogueField } =
-    useSettingsStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const settingsRef = useRef<HTMLDivElement>(null);
 
+  // Bumped on each completed save so the tick animation replays.
+  const [saveCount, setSaveCount] = useState(0);
+  const prevSaveStatus = useRef(saveStatus);
   useEffect(() => {
-    if (!settingsOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (!settingsRef.current?.contains(e.target as Node)) setSettingsOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSettingsOpen(false);
-    };
-    window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [settingsOpen]);
+    if (prevSaveStatus.current === "saving" && saveStatus === "saved") setSaveCount((n) => n + 1);
+    prevSaveStatus.current = saveStatus;
+  }, [saveStatus]);
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
@@ -86,7 +75,14 @@ export function TopBar({
   const saveLabel = () => {
     switch (saveStatus) {
       case "saved":
-        return "Saved ✓";
+        return (
+          <>
+            Saved{" "}
+            <span key={saveCount} className={saveCount > 0 ? "fw-tick-pop" : undefined}>
+              ✓
+            </span>
+          </>
+        );
       case "saving":
         return "Saving…";
       case "unsaved":
@@ -216,7 +212,7 @@ export function TopBar({
 
           {/* Save & Save As */}
           <button
-            onClick={() => saveToHandle()}
+            onClick={() => saveToHandle().catch(() => {})}
             className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded border transition-colors ${
               isDirty
                 ? "text-fw-text bg-fw-bg border-fw-accent/70 hover:border-fw-accent"
@@ -229,7 +225,7 @@ export function TopBar({
           </button>
 
           <button
-            onClick={() => saveAs()}
+            onClick={() => saveAs().catch(() => {})}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
             title="Save Project As..."
           >
@@ -275,45 +271,27 @@ export function TopBar({
         </button>
       </div>
 
-      <div className="relative flex items-center gap-2 ml-1" ref={settingsRef}>
+      <div className="flex items-center gap-2 ml-1">
         <button
-          onClick={() => setSettingsOpen((v) => !v)}
-          aria-expanded={settingsOpen}
+          onClick={() => setSettingsOpen(true)}
           className={`p-1 transition-colors ${
             settingsOpen ? "text-fw-text" : "text-fw-muted hover:text-fw-text"
           }`}
           title="Settings"
         >
-          <Settings size={15} />
+          <Settings size={15} className="transition-transform duration-300 hover:rotate-45" />
         </button>
-        {settingsOpen && (
-          <div className="absolute right-0 top-full mt-2 z-50 w-56 bg-fw-panel border border-fw-border rounded shadow-lg p-2">
-            <div className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider px-1 pb-1">
-              Dialogue editor
-            </div>
-            <label className="flex items-center justify-between gap-2 px-1 py-1 text-xs text-fw-text rounded hover:bg-fw-bg cursor-pointer">
-              <span>Snap nodes to grid</span>
-              <input
-                type="checkbox"
-                checked={snapToGrid}
-                onChange={(e) => setSnapToGrid(e.target.checked)}
-                className="accent-fw-accent"
-              />
-            </label>
-            <label className="flex items-center justify-between gap-2 px-1 py-1 text-xs text-fw-text rounded hover:bg-fw-bg">
-              <span>Double-click edits</span>
-              <select
-                value={inlineDialogueField}
-                onChange={(e) => setInlineDialogueField(e.target.value as InlineDialogueField)}
-                className="bg-fw-bg border border-fw-border rounded px-1 py-0.5 text-xs text-fw-text focus:outline-none"
-              >
-                <option value="dialogueText">Spoken line</option>
-                <option value="menuText">Choice line (menu text)</option>
-              </select>
-            </label>
-          </div>
-        )}
       </div>
+
+      {settingsOpen && (
+        <SettingsModal
+          onClose={() => setSettingsOpen(false)}
+          onOpenCollaboration={() => {
+            setSettingsOpen(false);
+            onOpenCollaboration();
+          }}
+        />
+      )}
     </div>
   );
 }

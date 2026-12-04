@@ -19,6 +19,9 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
+import { ToastStack } from "../feedback/ToastStack";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
+import { useAppFeedback } from "../../features/feedback/useAppFeedback";
 
 export function AppShell() {
   const [showNewProject, setShowNewProject] = useState(false);
@@ -34,6 +37,7 @@ export function AppShell() {
   const [importExportTab, setImportExportTab] = useState<"import" | "export">("export");
 
   const { project, saveToHandle, isDirty } = useProjectStore();
+  useAppFeedback();
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
 
@@ -71,7 +75,8 @@ export function AppShell() {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "s") {
         e.preventDefault();
-        saveToHandle();
+        // Failures are reported by useAppFeedback.
+        saveToHandle().catch(() => {});
       }
     };
     window.addEventListener("keydown", handler);
@@ -160,6 +165,9 @@ export function AppShell() {
           onClose={() => setShowImportExportModal(false)}
         />
       )}
+
+      <ConfirmDialog />
+      <ToastStack />
     </div>
   );
 }

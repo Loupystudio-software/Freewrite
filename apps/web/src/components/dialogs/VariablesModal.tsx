@@ -3,12 +3,14 @@ import { v4 as uuidv4 } from "uuid";
 import type { Variable } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { Plus, Trash2, X, Sliders, Check } from "lucide-react";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface Props {
   onClose: () => void;
 }
 
 export function VariablesModal({ onClose }: Props) {
+  useModalSound();
   const { project, addVariable, updateVariable, removeVariable } = useProjectStore();
 
   const [newName, setNewName] = useState("");
@@ -52,8 +54,8 @@ export function VariablesModal({ onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="bg-fw-panel border border-fw-border rounded w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl text-xs text-fw-text select-none">
+    <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl text-xs text-fw-text select-none">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border">
           <div className="flex items-center gap-2">

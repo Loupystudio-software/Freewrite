@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   FolderArchive,
 } from "lucide-react";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface Props {
   onClose: () => void;
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
+  useModalSound();
   const { project } = useProjectStore();
   const [tab, setTab] = useState<"import" | "export">(defaultTab);
 
@@ -98,8 +100,8 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 select-none">
-      <div className="bg-fw-panel border border-fw-border rounded w-full max-w-xl shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden">
+    <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none">
+      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded w-full max-w-xl shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border">
           <div className="flex items-center gap-2">
