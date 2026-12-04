@@ -20,6 +20,21 @@ import { playFoldSound, playUiSound } from "../../features/audio/uiSounds";
 import { toast, confirmAction } from "../../stores/feedbackStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
 import { roleCan, useLockedFiles, useMyRole } from "../../features/collaboration/roles";
+import { useSidebarRumbles, type Rumble } from "../../features/presence/presence";
+import { safeColor } from "../../features/cursors/cursorSkins";
+
+/** Dot in a collaborator's color while their work makes this item rumble. */
+function RumbleDot({ rumble }: { rumble: Rumble | undefined }) {
+  if (!rumble) return null;
+  return (
+    <span
+      key={rumble.key}
+      className="fw-rumble-dot"
+      style={{ backgroundColor: safeColor(rumble.color) }}
+      title={`${rumble.name} is working here`}
+    />
+  );
+}
 
 /** Lock badge, lock toggle and delete button of one file row, by role. */
 function FileActions({
@@ -140,6 +155,7 @@ export function Sidebar({
   const { activeDocumentId, viewMode, openDocument, deleteDocument } =
     useDocumentStore();
   const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
+  const rumbles = useSidebarRumbles();
   // Readers can't create files.
   if (!roleCan(useMyRole(), "edit")) {
     onNewConversation = onNewDocument = onNewLocation = undefined;
@@ -251,7 +267,7 @@ export function Sidebar({
                     <li
                       key={conv.id}
                       onClick={() => openConversation(conv.id)}
-                      className={`group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${isActive
+                      className={`${rumbles[conv.id] ? "fw-rumble " : ""}group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${isActive
                         ? "bg-fw-bg text-fw-accent font-medium border-l-2 border-fw-accent"
                         : "text-fw-text hover:bg-fw-bg"
                         }`}
@@ -260,6 +276,7 @@ export function Sidebar({
                       <div className="flex items-center gap-1.5 truncate">
                         <MessageSquare size={13} className="shrink-0 opacity-70" />
                         <span className="truncate">{conv.title}</span>
+                        <RumbleDot rumble={rumbles[conv.id]} />
                       </div>
                       <FileActions
                         fileId={conv.id}
@@ -313,7 +330,7 @@ export function Sidebar({
                     <li
                       key={doc.id}
                       onClick={() => openDocument(doc.id)}
-                      className={`group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
+                      className={`${rumbles[doc.id] ? "fw-rumble " : ""}group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
                         isActive
                           ? "bg-fw-bg text-sky-400 font-medium border-l-2 border-sky-400"
                           : "text-fw-text hover:bg-fw-bg"
@@ -323,6 +340,7 @@ export function Sidebar({
                       <div className="flex items-center gap-1.5 truncate">
                         <FileText size={13} className="shrink-0 opacity-70" />
                         <span className="truncate">{doc.title}</span>
+                        <RumbleDot rumble={rumbles[doc.id]} />
                       </div>
                       <FileActions
                         fileId={doc.id}
@@ -389,7 +407,7 @@ export function Sidebar({
                     <li
                       key={loc.id}
                       onClick={() => openLocation(loc.id)}
-                      className={`group flex items-center justify-between py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
+                      className={`${rumbles[loc.id] ? "fw-rumble " : ""}group flex items-center justify-between py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
                         isChild ? "pl-5 pr-2" : "px-2"
                       } ${
                         isActive
@@ -405,6 +423,7 @@ export function Sidebar({
                           style={{ color: loc.color }}
                         />
                         <span className="truncate">{loc.name}</span>
+                        <RumbleDot rumble={rumbles[loc.id]} />
                       </div>
                       <FileActions
                         fileId={loc.id}

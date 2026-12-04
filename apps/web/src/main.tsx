@@ -5,10 +5,12 @@ import App from "./App";
 import { initMotionPreference } from "./features/motion/motion";
 import { initUiTheme } from "./features/theme/themes";
 import { initPresence } from "./features/presence/presence";
+import { initActivity } from "./features/presence/activity";
 import { initClickSounds, initTypingSounds } from "./features/audio/uiSounds";
 
 initUiTheme();
 initPresence();
+initActivity();
 initMotionPreference();
 initClickSounds();
 initTypingSounds();

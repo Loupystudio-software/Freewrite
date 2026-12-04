@@ -36,7 +36,12 @@ export interface PresenceCursor {
 export interface PresenceAction {
   /** Increments with every action, so receivers can tell new ones apart. */
   seq: number;
-  kind: "click";
+  /**
+   * click / dblclick / context (right click) / spam (many fast clicks) happen at
+   * x, y. type and scroll are about the person, not a point: x, y are their
+   * last pointer position there, if any.
+   */
+  kind: "click" | "dblclick" | "context" | "spam" | "type" | "scroll";
   workspace: string;
   x: number;
   y: number;
@@ -54,6 +59,12 @@ export interface Collaborator {
   workspace?: string | null;
   cursor?: PresenceCursor | null;
   action?: PresenceAction | null;
+  /** Cursor style id (features/cursors/cursorSkins.ts). */
+  skin?: string;
+  /** Holding the mouse button down while moving. */
+  dragging?: boolean;
+  /** Has been writing steadily for a while. */
+  streak?: boolean;
 }
 
 /** Cursor update rates (per second) the session can be set to. */
@@ -151,7 +162,16 @@ class CollaborationManager {
     color:
       localStorage.getItem("fw_collab_color") ||
       COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)],
+    skin: localStorage.getItem("fw_cursor_skin") || "modern",
   };
+
+  /** Changes the cursor style collaborators see for you. */
+  public setLocalUserSkin(skin: string) {
+    this.localUser.skin = skin;
+    if (this.provider) {
+      this.provider.awareness?.setLocalStateField("user", this.localUser);
+    }
+  }
 
   public status: ConnectionState = "disconnected";
   public collaborators: Collaborator[] = [];
@@ -474,6 +494,8 @@ class CollaborationManager {
     workspace?: string | null;
     cursor?: PresenceCursor | null;
     action?: PresenceAction | null;
+    dragging?: boolean;
+    streak?: boolean;
   }): void {
     if (this.provider?.awareness) {
       const currentState = this.provider.awareness.getLocalState() || {};
@@ -615,7 +637,9 @@ class CollaborationManager {
       // Don't include local user in remote collaborators list
       if (clientID === localClientId) return;
 
-      const user = state.user as { id?: string; name?: string; color?: string } | undefined;
+      const user = state.user as
+        | { id?: string; name?: string; color?: string; skin?: string }
+        | undefined;
       if (user) {
         collabs.push({
           clientId: clientID,
@@ -627,6 +651,9 @@ class CollaborationManager {
           workspace: state.workspace ?? null,
           cursor: state.cursor ?? null,
           action: state.action ?? null,
+          skin: typeof user.skin === "string" ? user.skin : undefined,
+          dragging: state.dragging === true,
+          streak: state.streak === true,
         });
       }
     });
