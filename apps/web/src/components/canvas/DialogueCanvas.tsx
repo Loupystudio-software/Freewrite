@@ -10,6 +10,7 @@ import {
   useNodesInitialized,
   useNodesState,
   useEdgesState,
+  useViewport,
   ViewportPortal,
   type Node,
   type Edge,
@@ -25,6 +26,15 @@ import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
+import {
+  distanceGain,
+  reportAction,
+  reportCursor,
+  useCollaboratorsIn,
+  useRemoteRipples,
+  useRemoteSelections,
+} from "../../features/presence/presence";
+import { RemoteCursors } from "../presence/RemoteCursors";
 import { isMotionReduced } from "../../features/motion/motion";
 
 interface DialogueCanvasProps {
@@ -58,19 +68,35 @@ function nodeClass(id: string, fx: CanvasFx): string | undefined {
   return cls || undefined;
 }
 
+/** Nodes collaborators have selected, by node id. */
+type RemoteSelections = Map<string, { name: string; color: string }>;
+
 function coreNodesToRF(
   nodes: AnyDialogueNode[],
   selectedNodeId: string | null,
-  fx?: CanvasFx
+  fx?: CanvasFx,
+  remote?: RemoteSelections
 ): Node[] {
-  return nodes.map((node) => ({
-    id: node.id,
-    type: node.type,
-    position: node.position,
-    data: { coreNode: node },
-    selected: node.id === selectedNodeId,
-    className: fx ? nodeClass(node.id, fx) : undefined,
-  }));
+  return nodes.map((node) => {
+    const who = remote?.get(node.id);
+    const cls = [fx ? nodeClass(node.id, fx) : undefined, who && "fw-remote-selected"]
+      .filter(Boolean)
+      .join(" ");
+    return {
+      id: node.id,
+      type: node.type,
+      position: node.position,
+      data: { coreNode: node },
+      selected: node.id === selectedNodeId,
+      className: cls || undefined,
+      style: who
+        ? ({
+            "--fw-remote-color": who.color,
+            "--fw-remote-name": JSON.stringify(who.name),
+          } as React.CSSProperties)
+        : undefined,
+    };
+  });
 }
 
 function coreConnectionsToRF(connections: Connection[], fx?: CanvasFx): Edge[] {
@@ -98,6 +124,17 @@ const SPARK_DIRECTIONS = Array.from({ length: 8 }, (_, i) => {
   const angle = (i / 8) * Math.PI * 2;
   return { dx: Math.cos(angle) * 34, dy: Math.sin(angle) * 34 };
 });
+
+/**
+ * Collaborators' cursors and click ripples. Its own component so that cursor
+ * moves and pans re-render only this layer, not the whole canvas.
+ */
+function CanvasPresence({ workspace }: { workspace: string }) {
+  const { zoom } = useViewport();
+  const others = useCollaboratorsIn(workspace);
+  const ripples = useRemoteRipples(workspace, zoom);
+  return <RemoteCursors collaborators={others} workspace={workspace} ripples={ripples} zoom={zoom} />;
+}
 
 /** The outline a deleted node leaves behind, shrinking away with a few sparks. */
 function DeleteGhost({ ghost }: { ghost: Ghost }) {
@@ -139,6 +176,24 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   } = useConversationStore();
 
   const { screenToFlowPosition, fitView, setCenter, getInternalNode, getZoom } = useReactFlow();
+
+  // --- Collaborators: cursors, clicks and selections -----------------------
+  const workspace = `conv:${conversation.id}`;
+  const selections = useRemoteSelections(workspace);
+  const remoteSelections = useMemo<RemoteSelections>(() => {
+    const map: RemoteSelections = new Map();
+    for (const sel of selections) {
+      const prev = map.get(sel.id);
+      map.set(sel.id, prev ? { color: prev.color, name: `${prev.name}, ${sel.name}` } : sel);
+    }
+    return map;
+  }, [selections]);
+
+  const trackPointer = useCallback(
+    (e: React.PointerEvent) =>
+      reportCursor(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY })),
+    [workspace, screenToFlowPosition]
+  );
   const nodesInitialized = useNodesInitialized();
   const snapToGrid = useSettingsStore((s) => s.snapToGrid);
 
@@ -226,10 +281,16 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
     const animate = !isMotionReduced();
     // Changes a collaborator made play at the collaborators' volume.
-    const sound = { remote: performance.now() - collaborationManager.lastRemoteChangeAt < 200 };
+    const remote = performance.now() - collaborationManager.lastRemoteChangeAt < 200;
+    // A collaborator's edit far from your pointer can sound quieter (setting).
+    const soundAt = (pos?: { x: number; y: number }) => ({
+      remote,
+      gain: remote && pos ? distanceGain(`conv:${conversation.id}`, pos, getZoom()) : 1,
+    });
+    const nodePos = (id?: string) => conversation.nodes.find((n) => n.id === id)?.position;
     if (added.length) {
       if (animate) flash(fx.current.enter, added, 400);
-      playUiSound("create", sound);
+      playUiSound("create", soundAt(nodePos(added[0])));
     }
     if (removed.length) {
       if (animate) {
@@ -253,24 +314,25 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         }
       }
       removed.forEach((id) => boxes.current.delete(id));
-      playUiSound("delete", sound);
+      const box = boxes.current.get(removed[0]);
+      playUiSound("delete", soundAt(box));
     }
     if (newEdges.length && newEdges.length <= BULK_CHANGE) {
       if (animate) {
         flash(fx.current.newEdges, newEdges.map((c) => c.id), 950);
         flash(fx.current.pulse, newEdges.map((c) => c.targetNodeId), 700);
       }
-      playUiSound("connect", sound);
+      playUiSound("connect", soundAt(nodePos(newEdges[0].targetNodeId)));
     } else if (removedEdges.length && !removed.length) {
       // Edges that went away with a deleted node are covered by the delete sound.
-      playUiSound("disconnect", sound);
+      playUiSound("disconnect", soundAt());
     }
-  }, [conversation.id, conversation.nodes, conversation.connections, flash]);
+  }, [conversation.id, conversation.nodes, conversation.connections, flash, getZoom]);
 
   // Synchronize when conversation data updates externally
   useEffect(() => {
-    setNodes(coreNodesToRF(conversation.nodes, selectedNodeId, fx.current));
-  }, [conversation.nodes, selectedNodeId, setNodes, fxVersion]);
+    setNodes(coreNodesToRF(conversation.nodes, selectedNodeId, fx.current, remoteSelections));
+  }, [conversation.nodes, selectedNodeId, setNodes, fxVersion, remoteSelections]);
 
   useEffect(() => {
     setEdges(coreConnectionsToRF(conversation.connections, fx.current));
@@ -387,7 +449,15 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   );
 
   return (
-    <div className="w-full h-full relative" onContextMenu={(e) => e.preventDefault()}>
+    <div
+      className="w-full h-full relative"
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerMove={trackPointer}
+      onPointerLeave={() => reportCursor(workspace, null)}
+      onPointerDown={(e) =>
+        reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }))
+      }
+    >
       <NodeToolbar onAddNode={handleAddNodeFromToolbar} />
 
       <ReactFlow
@@ -415,6 +485,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           {ghosts.map((g) => (
             <DeleteGhost key={g.key} ghost={g} />
           ))}
+          <CanvasPresence workspace={workspace} />
         </ViewportPortal>
         <Background
           variant={BackgroundVariant.Dots}

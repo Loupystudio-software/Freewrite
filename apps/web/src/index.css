@@ -474,3 +474,47 @@ button:not(:disabled):active,
 [data-theme="pc98"] :is(.backdrop-blur, .backdrop-blur-sm) {
   backdrop-filter: none;
 }
+
+/* Collaborators' cursors and click ripples (features/presence). */
+.fw-remote-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  transform-origin: 0 0;
+  transition: transform 140ms linear;
+  will-change: transform;
+}
+@keyframes fw-remote-ripple {
+  0% { opacity: 0.9; scale: 0.2; }
+  100% { opacity: 0; scale: 1.6; }
+}
+.fw-remote-ripple {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  pointer-events: none;
+  animation: fw-remote-ripple 650ms var(--fw-ease-out) forwards;
+}
+/* A node a collaborator has selected: ring and name tag in their color. */
+.react-flow__node.fw-remote-selected > * {
+  box-shadow: 0 0 0 2px var(--fw-remote-color);
+}
+.react-flow__node.fw-remote-selected::after {
+  content: var(--fw-remote-name);
+  position: absolute;
+  right: 0;
+  top: -18px;
+  padding: 1px 6px;
+  border-radius: calc(4px * var(--fw-radius-scale));
+  background: var(--fw-remote-color);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}

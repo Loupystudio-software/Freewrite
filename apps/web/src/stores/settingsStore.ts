@@ -11,6 +11,12 @@ const SOUND_THEME_KEY = "fw_sound_theme";
 const REMOTE_VOLUME_KEY = "fw_remote_sound_volume";
 const TYPING_SOUNDS_KEY = "fw_typing_sounds";
 const COLLAB_ALERTS_KEY = "fw_collab_alerts";
+const SHOW_CURSORS_KEY = "fw_show_cursors";
+const CURSOR_LABELS_KEY = "fw_cursor_labels";
+const CURSOR_COLOR_MODE_KEY = "fw_cursor_color_mode";
+const ACTION_EFFECTS_KEY = "fw_action_effects";
+const ACTION_SOUNDS_KEY = "fw_action_sounds";
+const DISTANCE_SOUND_KEY = "fw_distance_sound";
 const SERVER_URL_KEY = "fw_collab_server_url";
 /** Shared with the Collaborate dialog, which reads and writes the same key. */
 export const HOST_PORT_KEY = "fw_collab_port";
@@ -26,6 +32,9 @@ export type InlineDialogueField = "dialogueText" | "menuText";
  * reduced-motion preference; the other two override it.
  */
 export type MotionPreference = "system" | "reduced" | "full";
+
+/** How remote cursors are colored: each user's own color, or one shared color. */
+export type CursorColorMode = "user" | "single";
 
 /** Grid spacing of the dialogue canvas, shared by the background dots and snapping. */
 export const CANVAS_GRID_SIZE = 20;
@@ -102,6 +111,22 @@ interface SettingsStoreState {
   collabAlerts: boolean;
   setCollabAlerts: (value: boolean) => void;
 
+  showCursors: boolean;
+  setShowCursors: (value: boolean) => void;
+  cursorLabels: boolean;
+  setCursorLabels: (value: boolean) => void;
+  cursorColorMode: CursorColorMode;
+  setCursorColorMode: (value: CursorColorMode) => void;
+  /** Ripples where collaborators click. */
+  actionEffects: boolean;
+  setActionEffects: (value: boolean) => void;
+  /** A soft sound for collaborators' clicks. */
+  actionSounds: boolean;
+  setActionSounds: (value: boolean) => void;
+  /** Collaborators' sounds get quieter the further they are from your pointer. */
+  distanceSound: boolean;
+  setDistanceSound: (value: boolean) => void;
+
   // Server / host
   defaultServerUrl: string;
   setDefaultServerUrl: (value: string) => void;
@@ -177,6 +202,42 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setCollabAlerts: (value) => {
     write(COLLAB_ALERTS_KEY, String(value));
     set({ collabAlerts: value });
+  },
+
+  showCursors: readBool(SHOW_CURSORS_KEY, true),
+  setShowCursors: (value) => {
+    write(SHOW_CURSORS_KEY, String(value));
+    set({ showCursors: value });
+  },
+
+  cursorLabels: readBool(CURSOR_LABELS_KEY, true),
+  setCursorLabels: (value) => {
+    write(CURSOR_LABELS_KEY, String(value));
+    set({ cursorLabels: value });
+  },
+
+  cursorColorMode: read(CURSOR_COLOR_MODE_KEY) === "single" ? "single" : "user",
+  setCursorColorMode: (value) => {
+    write(CURSOR_COLOR_MODE_KEY, value);
+    set({ cursorColorMode: value });
+  },
+
+  actionEffects: readBool(ACTION_EFFECTS_KEY, true),
+  setActionEffects: (value) => {
+    write(ACTION_EFFECTS_KEY, String(value));
+    set({ actionEffects: value });
+  },
+
+  actionSounds: readBool(ACTION_SOUNDS_KEY, true),
+  setActionSounds: (value) => {
+    write(ACTION_SOUNDS_KEY, String(value));
+    set({ actionSounds: value });
+  },
+
+  distanceSound: readBool(DISTANCE_SOUND_KEY, false),
+  setDistanceSound: (value) => {
+    write(DISTANCE_SOUND_KEY, String(value));
+    set({ distanceSound: value });
   },
 
   defaultServerUrl: read(SERVER_URL_KEY) ?? "",

@@ -20,13 +20,38 @@ import {
 } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 
+/** A pointer position in the coordinates of one workspace (e.g. "conv:<id>"). */
+export interface PresenceCursor {
+  workspace: string;
+  x: number;
+  y: number;
+}
+
+/** A short-lived action a collaborator performed, for remote effects. */
+export interface PresenceAction {
+  /** Increments with every action, so receivers can tell new ones apart. */
+  seq: number;
+  kind: "click";
+  workspace: string;
+  x: number;
+  y: number;
+}
+
 export interface Collaborator {
   clientId: number;
   name: string;
   color: string;
   activeConversationId?: string | null;
   selectedNodeId?: string | null;
+  /** Which file the collaborator has open: "conv:<id>", "doc:<id>", "loc:<id>" or null. */
+  workspace?: string | null;
+  cursor?: PresenceCursor | null;
+  action?: PresenceAction | null;
 }
+
+/** Cursor update rates (per second) the session can be set to. */
+export const CURSOR_RATES = [5, 10, 20, 30] as const;
+export const DEFAULT_CURSOR_RATE = 10;
 
 export type ConnectionState = "disconnected" | "connecting" | "connected";
 
@@ -121,13 +146,28 @@ class CollaborationManager {
     }
   }
 
-  public setLocalUserColor(color: string) {
+  /**
+   * Changes the local user's color. A color picked by the user is remembered;
+   * one picked automatically (to avoid a clash) is not.
+   */
+  public setLocalUserColor(color: string, remember = true) {
     if (!/^#[0-9a-f]{6}$/i.test(color)) return;
     this.localUser.color = color;
-    localStorage.setItem("fw_collab_color", color);
+    if (remember) localStorage.setItem("fw_collab_color", color);
     if (this.provider) {
       this.provider.awareness?.setLocalStateField("user", this.localUser);
     }
+  }
+
+  /** Cursor updates per second for everyone in the room, stored in the shared doc. */
+  public getCursorRate(): number {
+    const rate = this.doc?.getMap("session").get("cursorRate");
+    return typeof rate === "number" && rate > 0 ? rate : DEFAULT_CURSOR_RATE;
+  }
+
+  public setCursorRate(rate: number): void {
+    if (!this.doc) return;
+    this.doc.getMap("session").set("cursorRate", rate);
   }
 
   public async connect(
@@ -140,6 +180,7 @@ class CollaborationManager {
 
     this.roomId = roomName;
     this.hasSynced = false;
+    this.colorChecked = false;
     this.updateStatus("connecting");
 
     const doc = new Y.Doc();
@@ -216,6 +257,9 @@ class CollaborationManager {
   public updatePresence(info: {
     activeConversationId?: string | null;
     selectedNodeId?: string | null;
+    workspace?: string | null;
+    cursor?: PresenceCursor | null;
+    action?: PresenceAction | null;
   }): void {
     if (this.provider?.awareness) {
       const currentState = this.provider.awareness.getLocalState() || {};
@@ -310,6 +354,28 @@ class CollaborationManager {
     this.statusListeners.forEach((l) => l(status));
   }
 
+  private colorChecked = false;
+
+  /**
+   * On joining, if the user never chose a color and someone in the room already
+   * has theirs, switch to an unused one. A chosen color is kept even if shared.
+   */
+  private avoidColorClash(collabs: Collaborator[]): void {
+    if (this.colorChecked || collabs.length === 0) return;
+    this.colorChecked = true;
+    let chosen: string | null = null;
+    try {
+      chosen = localStorage.getItem("fw_collab_color");
+    } catch {
+      // No storage: treat the color as automatic.
+    }
+    if (chosen) return;
+    const taken = new Set(collabs.map((c) => c.color.toLowerCase()));
+    if (!taken.has(this.localUser.color.toLowerCase())) return;
+    const free = COLOR_PALETTE.find((c) => !taken.has(c.toLowerCase()));
+    if (free) this.setLocalUserColor(free, false);
+  }
+
   private updateCollaborators(): void {
     if (!this.provider?.awareness) return;
 
@@ -329,11 +395,15 @@ class CollaborationManager {
           color: user.color || "#4f8ef7",
           activeConversationId: state.activeConversationId,
           selectedNodeId: state.selectedNodeId,
+          workspace: state.workspace ?? null,
+          cursor: state.cursor ?? null,
+          action: state.action ?? null,
         });
       }
     });
 
     this.collaborators = collabs;
+    this.avoidColorClash(collabs);
     this.notifyCollaborators();
   }
 
