@@ -4,9 +4,11 @@ import "./index.css";
 import App from "./App";
 import { initMotionPreference } from "./features/motion/motion";
 import { initUiTheme } from "./features/theme/themes";
+import { initPresence } from "./features/presence/presence";
 import { initClickSounds, initTypingSounds } from "./features/audio/uiSounds";
 
 initUiTheme();
+initPresence();
 initMotionPreference();
 initClickSounds();
 initTypingSounds();

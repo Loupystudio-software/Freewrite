@@ -1,13 +1,16 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Settings, X, Monitor, Users, Server, Volume2, VolumeX, Play } from "lucide-react";
 import {
   useSettingsStore,
   type InlineDialogueField,
   type MotionPreference,
+  type CursorColorMode,
 } from "../../stores/settingsStore";
 import {
   collaborationManager,
   COLOR_PALETTE,
+  CURSOR_RATES,
+  type ConnectionState,
 } from "../../features/collaboration/collaborationManager";
 import { playUiSound, previewSoundTheme } from "../../features/audio/uiSounds";
 import { SOUND_THEME_LIST } from "../../features/audio/soundThemes";
@@ -366,13 +369,106 @@ function CollaborationTab() {
         </Row>
       </Section>
 
+      <CursorSettings />
+
       <Section title="Skins">
         <div className="px-3 py-2.5 text-[11px] text-fw-muted leading-relaxed">
-          Cursor skins and activity effects will appear here once collaborator cursors are in
-          (issues #19 and #29).
+          Cursor skins and activity effects for your own pointer are planned in issue #29.
         </div>
       </Section>
     </div>
+  );
+}
+
+function CursorSettings() {
+  const s = useSettingsStore();
+  return (
+    <Section title="Collaborators' cursors">
+      <Row label="Show cursors" hint="Pointers of people in the same file as you." htmlFor="set-cursors">
+        <Toggle id="set-cursors" checked={s.showCursors} onChange={s.setShowCursors} />
+      </Row>
+      <Row label="Name labels" htmlFor="set-cursor-labels">
+        <Toggle
+          id="set-cursor-labels"
+          checked={s.cursorLabels}
+          disabled={!s.showCursors}
+          onChange={s.setCursorLabels}
+        />
+      </Row>
+      <Row label="Cursor colors" hint="Each person's own color, or one calm color for everyone." htmlFor="set-cursor-colors">
+        <select
+          id="set-cursor-colors"
+          value={s.cursorColorMode}
+          onChange={(e) => s.setCursorColorMode(e.target.value as CursorColorMode)}
+          className={selectClass}
+        >
+          <option value="user">Their colors</option>
+          <option value="single">One color</option>
+        </select>
+      </Row>
+      <Row label="Click ripples" hint="A small ripple where a collaborator clicks." htmlFor="set-ripples">
+        <Toggle id="set-ripples" checked={s.actionEffects} onChange={s.setActionEffects} />
+      </Row>
+      <Row label="Click sounds" hint="A soft tick for collaborators' clicks, at their volume." htmlFor="set-remote-clicks">
+        <Toggle
+          id="set-remote-clicks"
+          checked={s.actionSounds}
+          disabled={!s.soundEnabled}
+          onChange={s.setActionSounds}
+        />
+      </Row>
+      <Row
+        label="Quieter when far away"
+        hint="Collaborators' sounds fade with their distance from your pointer."
+        htmlFor="set-distance"
+      >
+        <Toggle
+          id="set-distance"
+          checked={s.distanceSound}
+          disabled={!s.soundEnabled}
+          onChange={s.setDistanceSound}
+        />
+      </Row>
+    </Section>
+  );
+}
+
+function CursorRateRow() {
+  const [status, setStatus] = useState<ConnectionState>(collaborationManager.status);
+  const [rate, setRate] = useState(collaborationManager.getCursorRate());
+  useEffect(() => collaborationManager.onStatusChange((st) => {
+    setStatus(st);
+    setRate(collaborationManager.getCursorRate());
+  }), []);
+  const connected = status === "connected";
+  return (
+    <Row
+      label="Cursor update rate"
+      hint={
+        connected
+          ? "Applies to everyone in this room. Lower is lighter on the network; cursors glide in between."
+          : "Join a room to change it. It is saved in the room and applies to everyone."
+      }
+      htmlFor="set-cursor-rate"
+    >
+      <select
+        id="set-cursor-rate"
+        disabled={!connected}
+        value={rate}
+        onChange={(e) => {
+          const r = Number(e.target.value);
+          collaborationManager.setCursorRate(r);
+          setRate(r);
+        }}
+        className={`${selectClass} disabled:opacity-40`}
+      >
+        {CURSOR_RATES.map((r) => (
+          <option key={r} value={r}>
+            {r} per second
+          </option>
+        ))}
+      </select>
+    </Row>
   );
 }
 
@@ -405,6 +501,10 @@ function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void })
             The address should start with ws:// or wss://
           </div>
         )}
+      </Section>
+
+      <Section title="Session">
+        <CursorRateRow />
       </Section>
 
       <Section title="Hosting">

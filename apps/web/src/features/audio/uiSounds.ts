@@ -228,6 +228,8 @@ export interface PlayOptions {
   remote?: boolean;
   /** Play in this theme instead of the selected one (used for previews). */
   theme?: string;
+  /** Extra loudness factor from 0 to 1, e.g. for distance-based fading. */
+  gain?: number;
 }
 
 /**
@@ -239,7 +241,10 @@ export function playUiSound(name: UiSoundName, options: PlayOptions = {}): void 
   try {
     const settings = useSettingsStore.getState();
     if (!settings.soundEnabled) return;
-    const volume = settings.soundVolume * (options.remote ? settings.remoteSoundVolume : 1);
+    const volume =
+      settings.soundVolume *
+      (options.remote ? settings.remoteSoundVolume : 1) *
+      Math.min(1, Math.max(0, options.gain ?? 1));
     if (volume <= 0) return;
     const theme = SOUND_THEMES[options.theme ?? settings.soundTheme] ?? SOUND_THEMES.modern;
     if (theme.muted?.includes(name)) return;

@@ -33,6 +33,13 @@ import type {
 import { useLocationStore, type LocationTool } from "../../stores/locationStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
+import {
+  reportAction,
+  reportCursor,
+  useCollaboratorsIn,
+  useRemoteRipples,
+} from "../../features/presence/presence";
+import { RemoteCursors } from "../presence/RemoteCursors";
 
 interface LocationEditorProps {
   location: Location;
@@ -61,6 +68,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
   const { openDocument, setViewMode } = useDocumentStore();
 
   const [zoom, setZoom] = useState(1);
+  const workspace = `loc:${location.id}`;
   const [pan, setPan] = useState({ x: 80, y: 60 });
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
@@ -611,6 +619,9 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           onMouseDown={handleCanvasMouseDown}
           onMouseMove={handleCanvasMouseMove}
           onMouseUp={handleCanvasMouseUp}
+          onPointerMove={(e) => reportCursor(workspace, clientToWorld(e.clientX, e.clientY))}
+          onPointerLeave={() => reportCursor(workspace, null)}
+          onPointerDown={(e) => reportAction(workspace, clientToWorld(e.clientX, e.clientY))}
           onDoubleClick={() => {
             if (activeTool === "zone_polygon" || activeTool === "path") {
               finishPolyOrPath();
@@ -948,9 +959,17 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                 </g>
               )}
             </svg>
+            <LocationPresence workspace={workspace} zoom={zoom} />
           </div>
         </div>
       </div>
     </div>
   );
+}
+
+/** Collaborators' cursors and clicks on this map, in world coordinates. */
+function LocationPresence({ workspace, zoom }: { workspace: string; zoom: number }) {
+  const others = useCollaboratorsIn(workspace);
+  const ripples = useRemoteRipples(workspace, zoom);
+  return <RemoteCursors collaborators={others} workspace={workspace} ripples={ripples} zoom={zoom} />;
 }
