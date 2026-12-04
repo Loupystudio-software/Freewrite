@@ -7,6 +7,7 @@ import {
   MiniMap,
   BackgroundVariant,
   useReactFlow,
+  useNodesInitialized,
   useNodesState,
   useEdgesState,
   type Node,
@@ -59,9 +60,12 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     removeNode,
     addConnection,
     removeConnection,
+    focusNodeId,
+    clearFocusNode,
   } = useConversationStore();
 
-  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { screenToFlowPosition, fitView, setCenter, getInternalNode, getZoom } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
   const snapToGrid = useSettingsStore((s) => s.snapToGrid);
 
   const placeOnGrid = useCallback(
@@ -102,6 +106,25 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   useEffect(() => {
     setEdges(coreConnectionsToRF(conversation.connections));
   }, [conversation.connections, setEdges]);
+
+  // Center the view on a node requested from outside the canvas (e.g. the warning list).
+  useEffect(() => {
+    if (!focusNodeId || !nodesInitialized) return;
+    const frame = requestAnimationFrame(() => {
+      const internal = getInternalNode(focusNodeId);
+      if (internal) {
+        const { x, y } = internal.internals.positionAbsolute;
+        const width = internal.measured.width ?? 0;
+        const height = internal.measured.height ?? 0;
+        setCenter(x + width / 2, y + height / 2, {
+          zoom: Math.max(getZoom(), 1),
+          duration: 300,
+        });
+      }
+      clearFocusNode();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusNodeId, nodesInitialized, getInternalNode, setCenter, getZoom, clearFocusNode]);
 
   const onNodeDragStop = useCallback(
     (_: unknown, node: Node) => {

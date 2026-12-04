@@ -12,10 +12,15 @@ import { collaborationManager } from "../features/collaboration/collaborationMan
 interface ConversationStoreState {
   activeConversationId: string | null;
   selectedNodeId: string | null;
+  /** Node the canvas should scroll to once it is rendered (e.g. from the warning list). */
+  focusNodeId: string | null;
 
   openConversation: (id: string) => void;
   closeConversation: () => void;
   setSelectedNodeId: (id: string | null) => void;
+  /** Open a conversation, select one of its nodes and ask the canvas to center on it. */
+  focusNode: (conversationId: string, nodeId: string) => void;
+  clearFocusNode: () => void;
 
   createConversation: (title: string) => string;
   renameConversation: (id: string, title: string) => void;
@@ -98,6 +103,7 @@ function createDefaultNode(
 export const useConversationStore = create<ConversationStoreState>((set, get) => ({
   activeConversationId: null,
   selectedNodeId: null,
+  focusNodeId: null,
 
   openConversation: (id) => {
     set({ activeConversationId: id, selectedNodeId: null });
@@ -124,6 +130,18 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
       selectedNodeId: id,
     });
   },
+
+  focusNode: (conversationId, nodeId) => {
+    if (get().activeConversationId !== conversationId) {
+      get().openConversation(conversationId);
+    } else {
+      useDocumentStore.getState().setViewMode("canvas");
+    }
+    get().setSelectedNodeId(nodeId);
+    set({ focusNodeId: nodeId });
+  },
+
+  clearFocusNode: () => set({ focusNodeId: null }),
 
   createConversation: (title) => {
     const id = uuidv4();
