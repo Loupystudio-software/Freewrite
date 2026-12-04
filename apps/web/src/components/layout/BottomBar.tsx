@@ -1,9 +1,57 @@
-import React from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { Project, ValidationIssue } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
+import { useConversationStore } from "../../stores/conversationStore";
+
+interface IssueTarget {
+  /** Short label naming the affected element. */
+  label: string;
+  /** Navigates to the element, when it lives somewhere the editor can open. */
+  go?: () => void;
+}
+
+function describeIssueTarget(issue: ValidationIssue, project: Project | null): IssueTarget {
+  const conversations = project?.conversations ?? [];
+  const { openConversation, focusNode } = useConversationStore.getState();
+
+  if (issue.entityType === "node" && issue.entityId) {
+    const conv = conversations.find((c) => c.nodes.some((n) => n.id === issue.entityId));
+    const node = conv?.nodes.find((n) => n.id === issue.entityId);
+    if (conv && node) {
+      const nodeName = node.type.replace("_", " ");
+      const id = "externalId" in node && node.externalId != null ? ` #${node.externalId}` : "";
+      return {
+        label: `${conv.title} › ${nodeName}${id}`,
+        go: () => focusNode(conv.id, node.id),
+      };
+    }
+  }
+
+  if (issue.entityType === "connection" && issue.entityId) {
+    const conv = conversations.find((c) => c.connections.some((k) => k.id === issue.entityId));
+    if (conv) {
+      return { label: `${conv.title} › connection`, go: () => openConversation(conv.id) };
+    }
+  }
+
+  if (issue.entityType === "conversation" && issue.entityId) {
+    const conv = conversations.find((c) => c.id === issue.entityId);
+    if (conv) return { label: conv.title, go: () => openConversation(conv.id) };
+  }
+
+  if (issue.entityType === "actor" && issue.entityId) {
+    const actor = project?.actors.find((a) => a.id === issue.entityId);
+    return { label: `Actor ${actor?.name || issue.entityId}` };
+  }
+
+  return { label: issue.entityType === "project" ? "Project" : "General" };
+}
 
 export function BottomBar() {
-  const { validationResult, lastSaved, saveStatus } = useProjectStore();
+  const { project, validationResult, lastSaved, saveStatus } = useProjectStore();
   const APP_VERSION = "0.1.0";
+  const [listOpen, setListOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const validationLabel = () => {
     if (!validationResult) return null;
@@ -15,13 +63,103 @@ export function BottomBar() {
 
   const vl = validationLabel();
 
+  const issues = useMemo(() => {
+    if (!validationResult) return [];
+    return [
+      ...validationResult.errors.map((issue) => ({ issue, severity: "error" as const })),
+      ...validationResult.warnings.map((issue) => ({ issue, severity: "warning" as const })),
+    ].map((entry) => ({ ...entry, target: describeIssueTarget(entry.issue, project) }));
+  }, [validationResult, project]);
+
+  // Nothing left to show: close the list.
+  useEffect(() => {
+    if (issues.length === 0) setListOpen(false);
+  }, [issues.length]);
+
+  useEffect(() => {
+    if (!listOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!listRef.current?.contains(e.target as Node)) setListOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setListOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [listOpen]);
+
   return (
     <div className="h-7 bg-fw-panel border-t border-fw-border flex items-center px-3 gap-4 shrink-0">
-      <div className="flex items-center gap-2">
+      <div className="relative flex items-center gap-2" ref={listRef}>
         {vl ? (
-          <span className={`text-xs ${vl.color}`}>{vl.text}</span>
+          issues.length > 0 ? (
+            <button
+              onClick={() => setListOpen((v) => !v)}
+              aria-expanded={listOpen}
+              title="Show warnings"
+              className={`text-xs ${vl.color} hover:underline`}
+            >
+              {vl.text}
+            </button>
+          ) : (
+            <span className={`text-xs ${vl.color}`}>{vl.text}</span>
+          )
         ) : (
           <span className="text-xs text-fw-muted/50">—</span>
+        )}
+
+        {listOpen && (
+          <div className="absolute left-0 bottom-full mb-2 z-50 w-[420px] max-w-[90vw] bg-fw-panel border border-fw-border rounded shadow-lg flex flex-col max-h-[50vh]">
+            <div className="flex items-center justify-between px-3 py-1.5 border-b border-fw-border">
+              <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider">
+                Problems ({issues.length})
+              </span>
+              <button
+                onClick={() => setListOpen(false)}
+                className="text-xs text-fw-muted hover:text-fw-text"
+                title="Close"
+              >
+                ✕
+              </button>
+            </div>
+            <ul className="overflow-y-auto py-1">
+              {issues.map(({ issue, severity, target }, i) => {
+                const content = (
+                  <>
+                    <div className="flex items-center gap-1.5 text-[11px]">
+                      <span className={severity === "error" ? "text-fw-error" : "text-fw-warning"}>
+                        {severity === "error" ? "✗" : "⚠"}
+                      </span>
+                      <span className="font-medium text-fw-text truncate">{target.label}</span>
+                    </div>
+                    <div className="text-[11px] text-fw-muted pl-4 break-words">{issue.message}</div>
+                  </>
+                );
+                return (
+                  <li key={`${severity}-${issue.code}-${issue.entityId ?? ""}-${i}`}>
+                    {target.go ? (
+                      <button
+                        onClick={() => {
+                          target.go!();
+                          setListOpen(false);
+                        }}
+                        className="w-full text-left px-3 py-1.5 hover:bg-fw-bg transition-colors"
+                        title="Go to element"
+                      >
+                        {content}
+                      </button>
+                    ) : (
+                      <div className="px-3 py-1.5">{content}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
       </div>
 
