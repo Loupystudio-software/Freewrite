@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import {
   collaborationManager,
   type ConnectionState,
@@ -30,6 +31,26 @@ export function TopBar({
   const { project, saveStatus, isDirty, saveToHandle, saveAs } = useProjectStore();
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const updateProjectMeta = useProjectStore((s) => s.updateProjectMeta);
+
+  const { snapToGrid, setSnapToGrid } = useSettingsStore();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!settingsRef.current?.contains(e.target as Node)) setSettingsOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSettingsOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [settingsOpen]);
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
@@ -253,13 +274,33 @@ export function TopBar({
         </button>
       </div>
 
-      <div className="flex items-center gap-2 ml-1">
+      <div className="relative flex items-center gap-2 ml-1" ref={settingsRef}>
         <button
-          className="p-1 text-fw-muted hover:text-fw-text transition-colors"
+          onClick={() => setSettingsOpen((v) => !v)}
+          aria-expanded={settingsOpen}
+          className={`p-1 transition-colors ${
+            settingsOpen ? "text-fw-text" : "text-fw-muted hover:text-fw-text"
+          }`}
           title="Settings"
         >
           <Settings size={15} />
         </button>
+        {settingsOpen && (
+          <div className="absolute right-0 top-full mt-2 z-50 w-56 bg-fw-panel border border-fw-border rounded shadow-lg p-2">
+            <div className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider px-1 pb-1">
+              Dialogue editor
+            </div>
+            <label className="flex items-center justify-between gap-2 px-1 py-1 text-xs text-fw-text rounded hover:bg-fw-bg cursor-pointer">
+              <span>Snap nodes to grid</span>
+              <input
+                type="checkbox"
+                checked={snapToGrid}
+                onChange={(e) => setSnapToGrid(e.target.checked)}
+                className="accent-fw-accent"
+              />
+            </label>
+          </div>
+        )}
       </div>
     </div>
   );
