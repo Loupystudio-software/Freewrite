@@ -8,6 +8,7 @@ import type {
 } from "@freewrite/core";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
+import { LuaField } from "../lua/LuaField";
 import {
   Trash2,
   Code,
@@ -258,46 +259,37 @@ export function NodeInspector({ node }: NodeInspectorProps) {
           </div>
 
           {/* Conditions (Lua) */}
-          <div>
-            <label className="text-fw-muted block mb-1 flex items-center justify-between">
-              <span className="flex items-center gap-1">
+          <LuaField
+            kind="condition"
+            name="Conditions (Lua)"
+            label={
+              <>
                 <Code size={12} className="text-amber-400" />
                 Conditions (Lua)
-              </span>
-              <span className="text-[10px] text-fw-muted font-normal">
-                e.g. Variable["Gold"] &gt;= 10
-              </span>
-            </label>
-            <input
-              type="text"
-              value={node.conditionsString || ""}
-              onChange={(e) =>
-                updateNode(node.id, { conditionsString: e.target.value })
-              }
-              placeholder="Variable['Gold'] >= 10"
-              className="w-full font-mono bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs text-fw-text focus:outline-none focus:border-fw-accent"
-            />
-          </div>
+              </>
+            }
+            hint={<>e.g. Variable["Gold"] &gt;= 10</>}
+            value={node.conditionsString || ""}
+            onChange={(conditionsString) => updateNode(node.id, { conditionsString })}
+            placeholder="Variable['Gold'] >= 10"
+          />
 
           {/* Script (Lua) */}
-          <div>
-            <label className="text-fw-muted block mb-1 flex items-center justify-between">
-              <span className="flex items-center gap-1">
+          <LuaField
+            kind="script"
+            multiline
+            name="Script (Lua Executed On Entry)"
+            label={
+              <>
                 <Sparkles size={12} className="text-sky-400" />
                 Script (Lua Executed On Entry)
-              </span>
-              <span className="text-[10px] text-fw-muted font-normal">
-                e.g. Variable["Gold"] = Variable["Gold"] - 10
-              </span>
-            </label>
-            <textarea
-              rows={2}
-              value={node.script || ""}
-              onChange={(e) => updateNode(node.id, { script: e.target.value })}
-              placeholder="Variable['Gold'] = Variable['Gold'] - 10; ShowAlert('Item bought!')"
-              className="w-full font-mono bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs text-fw-text focus:outline-none focus:border-fw-accent resize-none"
-            />
-          </div>
+              </>
+            }
+            hint={<>e.g. Variable["Gold"] = Variable["Gold"] - 10</>}
+            value={node.script || ""}
+            onChange={(script) => updateNode(node.id, { script })}
+            placeholder="Variable['Gold'] = Variable['Gold'] - 10; ShowAlert('Item bought!')"
+          />
 
           {/* Sequence (DS4U Cutscenes) */}
           <div>
@@ -461,43 +453,36 @@ export function NodeInspector({ node }: NodeInspectorProps) {
           </div>
 
           {/* Conditions (Lua) */}
-          <div>
-            <label className="text-fw-muted block mb-1 flex items-center justify-between">
-              <span className="flex items-center gap-1">
+          <LuaField
+            kind="condition"
+            name="Choice Condition (Lua)"
+            label={
+              <>
                 <Code size={12} className="text-amber-400" />
                 Choice Condition (Lua)
-              </span>
-              <span className="text-[10px] text-fw-muted font-normal">
-                e.g. Variable["Gold"] &gt;= 50
-              </span>
-            </label>
-            <input
-              type="text"
-              value={node.conditionsString || ""}
-              onChange={(e) =>
-                updateNode(node.id, { conditionsString: e.target.value })
-              }
-              placeholder="Variable['Gold'] >= 50"
-              className="w-full font-mono bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs text-fw-text focus:outline-none focus:border-fw-accent"
-            />
-          </div>
+              </>
+            }
+            hint={<>e.g. Variable["Gold"] &gt;= 50</>}
+            value={node.conditionsString || ""}
+            onChange={(conditionsString) => updateNode(node.id, { conditionsString })}
+            placeholder="Variable['Gold'] >= 50"
+          />
 
           {/* Script (Lua) */}
-          <div>
-            <label className="text-fw-muted block mb-1 flex items-center justify-between">
-              <span className="flex items-center gap-1">
+          <LuaField
+            kind="script"
+            multiline
+            name="Script (Lua Executed On Selection)"
+            label={
+              <>
                 <Sparkles size={12} className="text-sky-400" />
                 Script (Lua Executed On Selection)
-              </span>
-            </label>
-            <textarea
-              rows={2}
-              value={node.script || ""}
-              onChange={(e) => updateNode(node.id, { script: e.target.value })}
-              placeholder="Variable['Gold'] = Variable['Gold'] - 50; ShowAlert('Accepted')"
-              className="w-full font-mono bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs text-fw-text focus:outline-none focus:border-fw-accent resize-none"
-            />
-          </div>
+              </>
+            }
+            value={node.script || ""}
+            onChange={(script) => updateNode(node.id, { script })}
+            placeholder="Variable['Gold'] = Variable['Gold'] - 50; ShowAlert('Accepted')"
+          />
 
           {/* False Condition Action & Priority */}
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -542,13 +527,13 @@ export function NodeInspector({ node }: NodeInspectorProps) {
       {node.type === "condition" && (
         <div className="space-y-3">
           <div>
-            <label className="text-fw-muted block mb-1">Condition Expression (Lua)</label>
-            <input
-              type="text"
+            <LuaField
+              kind="condition"
+              name="Condition Expression (Lua)"
+              label="Condition Expression (Lua)"
               value={node.expression || ""}
-              onChange={(e) => updateNode(node.id, { expression: e.target.value })}
+              onChange={(expression) => updateNode(node.id, { expression })}
               placeholder="e.g. Variable['HasMetMira'] == true"
-              className="w-full font-mono bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
             />
           </div>
         </div>

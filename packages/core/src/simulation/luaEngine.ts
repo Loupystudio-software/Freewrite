@@ -2,6 +2,7 @@ import { lua, lauxlib, lualib, to_luastring, to_jsstring } from "fengari";
 import type { Project } from "../models/project.js";
 import type { Actor } from "../models/actor.js";
 import type { Item } from "../models/item.js";
+import { luaIndex } from "../lua/wizard.js";
 
 export interface LuaAlert {
   message: string;
@@ -46,7 +47,21 @@ export class DS4ULuaRuntime {
   private setupDS4UEnvironment(project?: Project): void {
     // 1. Initialize base tables
     const baseScript = `
-      Variable = {}
+      -- DS4U table index rule: spaces, hyphens, slashes, quotes and
+      -- parentheses become underscores. Variable["Kiss/Kill"] and
+      -- Variable["Kiss_Kill"] refer to the same value.
+      function __fw_index(k)
+        if type(k) ~= "string" then return k end
+        return (string.gsub(k, "[%s%-/\\"'%(%)]", "_"))
+      end
+      Variable = setmetatable({}, {
+        __index = function(t, k)
+          local s = __fw_index(k)
+          if s ~= k then return rawget(t, s) end
+          return nil
+        end,
+        __newindex = function(t, k, v) rawset(t, __fw_index(k), v) end,
+      })
       Actor = {}
       Item = {}
       Quest = {}
@@ -101,6 +116,20 @@ export class DS4ULuaRuntime {
         Quest[questName] = Item[questName]
       end
 
+      function CurrentQuestState(questName)
+        local q = Item[questName] or Quest[questName] or Item[__fw_index(questName)]
+        if q and q.State ~= nil then return q.State end
+        return "unassigned"
+      end
+
+      function CurrentQuestEntryState(questName, entryIndex)
+        local q = Item[questName] or Quest[questName] or Item[__fw_index(questName)]
+        if q and q.Entries and q.Entries[entryIndex] then
+          return q.Entries[entryIndex]
+        end
+        return "unassigned"
+      end
+
       function GetQuestEntry(questName, entryIndex)
         local q = Item[questName] or Quest[questName]
         if q and q.Entries and q.Entries[entryIndex] then
@@ -118,6 +147,10 @@ export class DS4ULuaRuntime {
         end
         if not q.Entries then q.Entries = {} end
         q.Entries[entryIndex] = state
+      end
+
+      function SetQuestEntryState(questName, entryIndex, state)
+        SetQuestEntry(questName, entryIndex, state)
       end
 
       function RandomElement(listOrCsv)
@@ -223,17 +256,18 @@ export class DS4ULuaRuntime {
     if (actor.fields) {
       for (const f of actor.fields) {
         if (f.type === "Number") {
-          fieldsTable[f.title] = Number(f.value) || 0;
+          fieldsTable[luaIndex(f.title)] = Number(f.value) || 0;
         } else if (f.type === "Boolean") {
-          fieldsTable[f.title] = f.value === "true" || f.value === "True";
+          fieldsTable[luaIndex(f.title)] = f.value === "true" || f.value === "True";
         } else {
-          fieldsTable[f.title] = f.value;
+          fieldsTable[luaIndex(f.title)] = f.value;
         }
       }
     }
 
     const script = `
       Actor[${JSON.stringify(actor.name)}] = ${this.jsObjectToLuaTable(fieldsTable)}
+      Actor[__fw_index(${JSON.stringify(actor.name)})] = Actor[${JSON.stringify(actor.name)}]
       if ${actor.externalId !== null && actor.externalId !== undefined} then
         Actor[${actor.externalId}] = Actor[${JSON.stringify(actor.name)}]
       end
@@ -254,11 +288,11 @@ export class DS4ULuaRuntime {
     if (item.fields) {
       for (const f of item.fields) {
         if (f.type === "Number") {
-          fieldsTable[f.title] = Number(f.value) || 0;
+          fieldsTable[luaIndex(f.title)] = Number(f.value) || 0;
         } else if (f.type === "Boolean") {
-          fieldsTable[f.title] = f.value === "true" || f.value === "True";
+          fieldsTable[luaIndex(f.title)] = f.value === "true" || f.value === "True";
         } else {
-          fieldsTable[f.title] = f.value;
+          fieldsTable[luaIndex(f.title)] = f.value;
         }
       }
     }
@@ -266,6 +300,8 @@ export class DS4ULuaRuntime {
     const script = `
       Item[${JSON.stringify(item.name)}] = ${this.jsObjectToLuaTable(fieldsTable)}
       Quest[${JSON.stringify(item.name)}] = Item[${JSON.stringify(item.name)}]
+      Item[__fw_index(${JSON.stringify(item.name)})] = Item[${JSON.stringify(item.name)}]
+      Quest[__fw_index(${JSON.stringify(item.name)})] = Item[${JSON.stringify(item.name)}]
     `;
     this.runRawScript(script);
   }
@@ -460,7 +496,7 @@ export class DS4ULuaRuntime {
 
   public getVariable(name: string): boolean | number | string | undefined {
     const all = this.getAllVariables();
-    return all[name];
+    return name in all ? all[name] : all[luaIndex(name)];
   }
 
   private extractAlerts(): string[] {

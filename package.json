@@ -11,7 +11,8 @@
     "build": "pnpm --filter @freewrite/core build && pnpm --filter @freewrite/server build && pnpm --filter @freewrite/web build",
     "build:exe": "pnpm build && pnpm --filter @freewrite/desktop pack:win",
     "typecheck": "pnpm -r typecheck",
-    "test:collab": "node ./scripts/test-collaboration.cjs"
+    "test:collab": "node ./scripts/test-collaboration.cjs",
+    "test:lua": "pnpm --filter @freewrite/core build && node ./scripts/test-lua-engine.cjs && node ./scripts/test-lua-wizard.cjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",
