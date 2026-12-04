@@ -5,6 +5,7 @@ import { useFeedbackStore, type ToastKind } from "../../stores/feedbackStore";
 const STYLE: Record<ToastKind, { icon: React.ReactNode; accent: string }> = {
   info: { icon: <Info size={14} />, accent: "text-fw-accent border-l-fw-accent" },
   success: { icon: <CheckCircle2 size={14} />, accent: "text-fw-success border-l-fw-success" },
+  warning: { icon: <AlertTriangle size={14} />, accent: "text-fw-warning border-l-fw-warning" },
   error: { icon: <AlertTriangle size={14} />, accent: "text-fw-error border-l-fw-error" },
   join: { icon: <UserPlus size={14} />, accent: "text-sky-400 border-l-sky-400" },
   leave: { icon: <UserMinus size={14} />, accent: "text-fw-muted border-l-fw-muted" },

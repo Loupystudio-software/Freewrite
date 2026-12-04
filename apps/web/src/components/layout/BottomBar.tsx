@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Project, ValidationIssue } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
+import { APP_VERSION } from "../../features/version/version";
 
 interface IssueTarget {
   /** Short label naming the affected element. */
@@ -49,7 +50,6 @@ function describeIssueTarget(issue: ValidationIssue, project: Project | null): I
 
 export function BottomBar() {
   const { project, validationResult, lastSaved, saveStatus } = useProjectStore();
-  const APP_VERSION = "0.1.0";
   const [listOpen, setListOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 

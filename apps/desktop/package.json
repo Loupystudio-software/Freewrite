@@ -2,12 +2,14 @@
   "name": "@freewrite/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Freewrite Desktop Application (Windows .exe)",
+  "description": "Freewrite Desktop Application (Electron)",
   "main": "dist/main.cjs",
   "scripts": {
-    "build": "esbuild src/main.cjs --bundle --platform=node --format=cjs --external:electron --outfile=dist/main.cjs",
+    "build": "node build.cjs",
     "start": "pnpm build && electron .",
-    "pack:win": "pnpm build && electron-builder --win"
+    "pack:win": "pnpm build && electron-builder --win",
+    "pack:linux": "pnpm build && electron-builder --linux",
+    "pack:mac": "pnpm build && electron-builder --mac"
   },
   "dependencies": {
     "@hocuspocus/server": "^2.15.0",
@@ -48,14 +50,33 @@
       ]
     },
     "portable": {
-      "artifactName": "Freewrite-Portable-${version}.exe"
+      "artifactName": "freewrite.portable.exe"
     },
     "nsis": {
-      "artifactName": "Freewrite-Setup-${version}.exe",
+      "artifactName": "freewrite.setup.exe",
       "installerIcon": "assets/freewrite.ico",
       "uninstallerIcon": "assets/freewrite.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "icon": "assets/freewrite.png",
+      "category": "Office",
+      "target": [
+        {
+          "target": "dir",
+          "arch": ["x64"]
+        }
+      ],
+      "executableName": "freewrite"
+    },
+    "mac": {
+      "icon": "assets/freewrite.png",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "target": [
+        { "target": "dir" }
+      ]
     }
   }
 }

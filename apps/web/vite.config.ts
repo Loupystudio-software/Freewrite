@@ -1,9 +1,16 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { createRequire } from "module";
+
+// Freewrite version (Major.Minor.Week[nN]), shared with the server and desktop builds.
+const { getVersion } = createRequire(import.meta.url)("../../scripts/version.cjs");
 
 export default defineConfig({
   plugins: [react()],
   base: "./",
+  define: {
+    __FREEWRITE_VERSION__: JSON.stringify(getVersion()),
+  },
   resolve: {
     alias: {
       // `fengari` is the Node build of the Lua VM: at load time it reads

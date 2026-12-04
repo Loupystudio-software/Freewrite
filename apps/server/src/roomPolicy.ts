@@ -49,6 +49,13 @@ interface ClientToken {
   name?: string;
   hostKey?: string;
   password?: string;
+  /** The client's Freewrite version (scripts/version.cjs). */
+  version?: string;
+}
+
+export interface RoomPolicyOptions {
+  /** This server's Freewrite version, sent to every client in its room info. */
+  version?: string;
 }
 
 type YModule = typeof YType;
@@ -167,8 +174,9 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max
  * Hocuspocus hooks that add roles, a room password, file locks and
  * owner-only session settings. Spread them into Server.configure().
  */
-export function createRoomPolicy(Y: YModule): Partial<Extension> {
+export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): Partial<Extension> {
   const rooms = new Map<string, RoomState>();
+  const serverVersion = options.version || "unknown";
 
   const roomInfo = (room: RoomState, ctx: ConnectionContext) =>
     JSON.stringify({
@@ -178,6 +186,8 @@ export function createRoomPolicy(Y: YModule): Partial<Extension> {
       defaultRole: room.defaultRole,
       hasPassword: room.password !== null,
       roles: Object.fromEntries(room.roles),
+      // Clients compare this with their own version and warn on a mismatch.
+      serverVersion,
     });
 
   /** Re-sends room info to everyone, after a role or setting change. */
@@ -196,6 +206,12 @@ export function createRoomPolicy(Y: YModule): Partial<Extension> {
       const userId = str(token.userId, 64) || `anon-${data.socketId}`;
       const name = str(token.name, 64) || "Guest";
       const hostKey = str(token.hostKey, 128);
+      const clientVersion = str(token.version, 32) || "unknown";
+      if (clientVersion !== serverVersion) {
+        console.warn(
+          `[Freewrite Server] ${name} joined ${data.documentName} with Freewrite ${clientVersion}; this server runs ${serverVersion}.`
+        );
+      }
 
       let room = rooms.get(data.documentName);
       if (!room) {
