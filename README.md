@@ -59,3 +59,13 @@ Desktop builds: `pnpm build && pnpm --filter @freewrite/desktop pack:win` (or `p
 
 You are free to post issues you may find, or ideas you may have in the issue tracker.
 You are free to tackle any open issue and provide a PR. If it suits the direction of the tool, we'll be more than happy to integrate the changes in the next build!
+
+Before your first PR, read [CONTRIBUTING.md](CONTRIBUTING.md): each commit needs a DCO sign-off (`git commit -s`), and you sign the [Contributor License Agreement](CLA.md) once, by commenting on your PR.
+
+## License
+
+Freewrite is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version (SPDX: `GPL-3.0-or-later`).
+
+Freewrite is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [LICENSE](LICENSE) file for details.
+
+Copyright (C) 2026 Loupystudio and the Freewrite contributors.

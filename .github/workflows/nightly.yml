@@ -204,6 +204,7 @@ jobs:
           mkdir -p joined/freewrite
           for part in dist/part-*.tar; do tar -xf "$part" -C joined/freewrite; done
           rm dist/part-*.tar
+          cp LICENSE joined/freewrite/LICENSE
           tar -czf dist/freewrite.tar.gz -C joined freewrite
           tar -tzf dist/freewrite.tar.gz | cut -d/ -f2 | sort -u
 
