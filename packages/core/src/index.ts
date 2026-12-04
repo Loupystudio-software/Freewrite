@@ -21,3 +21,5 @@ export * from "./integrations/dialogueSystem/csvExporter.js";
 export * from "./integrations/dialogueSystem/csvImporter.js";
 export * from "./integrations/dialogueSystem/xmlExporter.js";
 export * from "./integrations/dialogueSystem/xmlImporter.js";
+export * from "./lua/wizard.js";
+export * from "./lua/syntax.js";
