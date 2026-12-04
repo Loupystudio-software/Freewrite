@@ -30,7 +30,7 @@ export interface Collaborator {
 
 export type ConnectionState = "disconnected" | "connecting" | "connected";
 
-const COLOR_PALETTE = [
+export const COLOR_PALETTE = [
   "#4f8ef7", // blue
   "#34d399", // emerald
   "#f472b6", // pink
@@ -114,6 +114,15 @@ class CollaborationManager {
   public setLocalUserName(name: string) {
     this.localUser.name = name.trim() || this.localUser.name;
     localStorage.setItem("fw_collab_name", this.localUser.name);
+    if (this.provider) {
+      this.provider.awareness?.setLocalStateField("user", this.localUser);
+    }
+  }
+
+  public setLocalUserColor(color: string) {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+    this.localUser.color = color;
+    localStorage.setItem("fw_collab_color", color);
     if (this.provider) {
       this.provider.awareness?.setLocalStateField("user", this.localUser);
     }

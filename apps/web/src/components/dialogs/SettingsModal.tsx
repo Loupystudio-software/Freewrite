@@ -1,0 +1,408 @@
+import React, { useState } from "react";
+import { Settings, X, Monitor, Users, Server, Volume2, VolumeX, Play } from "lucide-react";
+import {
+  useSettingsStore,
+  type InlineDialogueField,
+  type MotionPreference,
+} from "../../stores/settingsStore";
+import {
+  collaborationManager,
+  COLOR_PALETTE,
+} from "../../features/collaboration/collaborationManager";
+import { playUiSound } from "../../features/audio/uiSounds";
+import { useModalSound } from "../../features/audio/useModalSound";
+
+export type SettingsTab = "local" | "collaboration" | "server";
+
+interface Props {
+  initialTab?: SettingsTab;
+  onClose: () => void;
+  onOpenCollaboration: () => void;
+}
+
+const TABS: { id: SettingsTab; label: string; icon: React.ReactNode; hint: string }[] = [
+  { id: "local", label: "Local", icon: <Monitor size={13} />, hint: "This computer only" },
+  { id: "collaboration", label: "Collaboration", icon: <Users size={13} />, hint: "How others see you" },
+  { id: "server", label: "Server / Host", icon: <Server size={13} />, hint: "Connecting and hosting" },
+];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-1">
+      <h3 className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider px-1 pb-0.5">
+        {title}
+      </h3>
+      <div className="bg-fw-bg/60 border border-fw-border rounded divide-y divide-fw-border/70">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function Row({
+  label,
+  hint,
+  children,
+  htmlFor,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+  htmlFor?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-3 py-2">
+      <label htmlFor={htmlFor} className="flex-1 min-w-0">
+        <div className="text-xs text-fw-text">{label}</div>
+        {hint && <div className="text-[10px] text-fw-muted mt-0.5 leading-snug">{hint}</div>}
+      </label>
+      <div className="shrink-0 flex items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({
+  id,
+  checked,
+  onChange,
+  disabled,
+}: {
+  id?: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      id={id}
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative w-8 h-[18px] rounded-full border transition-colors disabled:opacity-40 ${
+        checked ? "bg-fw-accent border-fw-accent" : "bg-fw-panel border-fw-border"
+      }`}
+    >
+      <span
+        className={`absolute top-[2px] left-[2px] w-3 h-3 rounded-full bg-white shadow transition-transform duration-200 ${
+          checked ? "translate-x-[14px]" : ""
+        }`}
+      />
+    </button>
+  );
+}
+
+const selectClass =
+  "bg-fw-bg border border-fw-border rounded px-1.5 py-1 text-xs text-fw-text focus:outline-none focus:border-fw-accent";
+const inputClass =
+  "bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs text-fw-text focus:outline-none focus:border-fw-accent";
+
+function LocalTab() {
+  const s = useSettingsStore();
+  return (
+    <div className="space-y-4">
+      <Section title="Dialogue editor">
+        <Row label="Snap nodes to grid" htmlFor="set-snap">
+          <Toggle id="set-snap" checked={s.snapToGrid} onChange={s.setSnapToGrid} />
+        </Row>
+        <Row label="Double-click edits" htmlFor="set-inline">
+          <select
+            id="set-inline"
+            value={s.inlineDialogueField}
+            onChange={(e) => s.setInlineDialogueField(e.target.value as InlineDialogueField)}
+            className={selectClass}
+          >
+            <option value="dialogueText">Spoken line</option>
+            <option value="menuText">Choice line (menu text)</option>
+          </select>
+        </Row>
+      </Section>
+
+      <Section title="Sound">
+        <Row label="Interface sounds" hint="Short sounds for actions like creating, connecting and saving." htmlFor="set-sound">
+          <Toggle id="set-sound" checked={s.soundEnabled} onChange={s.setSoundEnabled} />
+        </Row>
+        <Row label="Volume" htmlFor="set-volume">
+          {s.soundVolume === 0 ? (
+            <VolumeX size={13} className="text-fw-muted" />
+          ) : (
+            <Volume2 size={13} className="text-fw-muted" />
+          )}
+          <input
+            id="set-volume"
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            disabled={!s.soundEnabled}
+            value={Math.round(s.soundVolume * 100)}
+            onChange={(e) => s.setSoundVolume(Number(e.target.value) / 100)}
+            onPointerUp={() => playUiSound("notify")}
+            onKeyUp={() => playUiSound("notify")}
+            className="w-28 accent-fw-accent disabled:opacity-40"
+          />
+          <span className="w-8 text-right text-[10px] font-mono text-fw-muted">
+            {Math.round(s.soundVolume * 100)}%
+          </span>
+        </Row>
+        <Row label="Button clicks" hint="A light tick on every button press." htmlFor="set-clicks">
+          <Toggle
+            id="set-clicks"
+            checked={s.clickSounds}
+            disabled={!s.soundEnabled}
+            onChange={s.setClickSounds}
+          />
+        </Row>
+        <Row label="Preview">
+          <button
+            data-sound="off"
+            disabled={!s.soundEnabled}
+            onClick={() => {
+              const demo = ["create", "connect", "success", "simEnd"] as const;
+              demo.forEach((name, i) => setTimeout(() => playUiSound(name), i * 380));
+            }}
+            className="flex items-center gap-1 px-2 py-1 rounded border border-fw-border text-fw-muted hover:text-fw-text hover:border-fw-text transition-colors disabled:opacity-40"
+          >
+            <Play size={10} /> Play samples
+          </button>
+        </Row>
+      </Section>
+
+      <Section title="Motion">
+        <Row
+          label="Animations"
+          hint="Reduced turns off movement such as pop-ins and slides. System follows your OS accessibility setting."
+          htmlFor="set-motion"
+        >
+          <select
+            id="set-motion"
+            value={s.motion}
+            onChange={(e) => s.setMotion(e.target.value as MotionPreference)}
+            className={selectClass}
+          >
+            <option value="system">Follow system</option>
+            <option value="full">Full</option>
+            <option value="reduced">Reduced</option>
+          </select>
+        </Row>
+      </Section>
+    </div>
+  );
+}
+
+function CollaborationTab() {
+  const collabAlerts = useSettingsStore((s) => s.collabAlerts);
+  const setCollabAlerts = useSettingsStore((s) => s.setCollabAlerts);
+  const [name, setName] = useState(collaborationManager.getLocalUser().name);
+  const [color, setColor] = useState(collaborationManager.getLocalUser().color);
+
+  const pickColor = (c: string) => {
+    setColor(c);
+    collaborationManager.setLocalUserColor(c);
+  };
+
+  return (
+    <div className="space-y-4">
+      <Section title="Your identity">
+        <Row label="Display name" hint="Shown to everyone in the room." htmlFor="set-name">
+          <input
+            id="set-name"
+            value={name}
+            maxLength={32}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => collaborationManager.setLocalUserName(name)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            }}
+            className={`${inputClass} w-40`}
+          />
+        </Row>
+        <Row label="Color" hint="Used for your avatar, and later your cursor and selections.">
+          <div className="flex items-center gap-1">
+            {COLOR_PALETTE.map((c) => (
+              <button
+                key={c}
+                onClick={() => pickColor(c)}
+                className={`w-4 h-4 rounded-full border transition-transform hover:scale-110 ${
+                  color.toLowerCase() === c ? "border-white ring-2 ring-white/30" : "border-black/40"
+                }`}
+                style={{ backgroundColor: c }}
+                title={c}
+                aria-label={`Color ${c}`}
+              />
+            ))}
+            <input
+              type="color"
+              value={color}
+              onChange={(e) => pickColor(e.target.value)}
+              className="w-5 h-5 ml-1 bg-transparent border-0 p-0 cursor-pointer"
+              title="Custom color"
+            />
+          </div>
+        </Row>
+        <Row label="Preview">
+          <div
+            className="w-6 h-6 rounded-full flex items-center justify-center font-bold text-white text-[10px] shadow border border-black/40"
+            style={{ backgroundColor: color }}
+          >
+            {(name || "?").slice(0, 2).toUpperCase()}
+          </div>
+        </Row>
+      </Section>
+
+      <Section title="Session">
+        <Row
+          label="Join and leave alerts"
+          hint="A notification and sound when a collaborator joins or leaves."
+          htmlFor="set-collab-alerts"
+        >
+          <Toggle id="set-collab-alerts" checked={collabAlerts} onChange={setCollabAlerts} />
+        </Row>
+      </Section>
+
+      <Section title="Skins">
+        <div className="px-3 py-2.5 text-[11px] text-fw-muted leading-relaxed">
+          Cursor skins and activity effects will appear here once collaborator cursors are in
+          (issues #19 and #29).
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void }) {
+  const { defaultServerUrl, setDefaultServerUrl, hostPort, setHostPort } = useSettingsStore();
+  const [url, setUrl] = useState(defaultServerUrl);
+  const [port, setPort] = useState(String(hostPort));
+  const isDesktop = Boolean(window.freewriteDesktop?.isDesktop);
+  const urlInvalid = url.trim() !== "" && !/^wss?:\/\/.+/i.test(url.trim());
+
+  return (
+    <div className="space-y-4">
+      <Section title="Joining">
+        <Row
+          label="Default server"
+          hint="Pre-filled in the Collaborate dialog. Leave empty to use this computer's host port."
+          htmlFor="set-server"
+        >
+          <input
+            id="set-server"
+            value={url}
+            placeholder={`ws://localhost:${hostPort}`}
+            onChange={(e) => setUrl(e.target.value)}
+            onBlur={() => !urlInvalid && setDefaultServerUrl(url)}
+            className={`${inputClass} w-52 font-mono ${urlInvalid ? "border-fw-error" : ""}`}
+          />
+        </Row>
+        {urlInvalid && (
+          <div className="px-3 py-1.5 text-[10px] text-fw-error">
+            The address should start with ws:// or wss://
+          </div>
+        )}
+      </Section>
+
+      <Section title="Hosting">
+        <Row
+          label="Host port"
+          hint={
+            isDesktop
+              ? "Port the built-in server listens on when you host."
+              : "Hosting needs the desktop app. The port is still used for the default address."
+          }
+          htmlFor="set-port"
+        >
+          <input
+            id="set-port"
+            type="number"
+            min={1}
+            max={65535}
+            value={port}
+            onChange={(e) => setPort(e.target.value)}
+            onBlur={() => {
+              setHostPort(Number(port));
+              setPort(String(useSettingsStore.getState().hostPort));
+            }}
+            className={`${inputClass} w-24 font-mono`}
+          />
+        </Row>
+        <Row label="Start, stop and share the server" hint="Live controls are in the Collaborate dialog.">
+          <button
+            onClick={onOpenCollaboration}
+            className="px-2.5 py-1 rounded border border-fw-border text-fw-text hover:border-fw-accent transition-colors"
+          >
+            Open Collaborate
+          </button>
+        </Row>
+      </Section>
+    </div>
+  );
+}
+
+export function SettingsModal({ initialTab = "local", onClose, onOpenCollaboration }: Props) {
+  useModalSound();
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
+
+  return (
+    <div
+      className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
+        className="fw-modal-panel bg-fw-panel border border-fw-border rounded-lg w-full max-w-2xl h-[520px] max-h-[90vh] shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border shrink-0">
+          <div className="flex items-center gap-2">
+            <Settings size={15} className="text-fw-accent" />
+            <h2 className="text-sm font-semibold tracking-wide uppercase">Settings</h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 text-fw-muted hover:text-fw-text rounded transition-colors"
+            title="Close"
+            autoFocus
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="flex flex-1 min-h-0">
+          <nav className="w-44 shrink-0 border-r border-fw-border bg-fw-bg/40 p-2 space-y-1" role="tablist">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`w-full text-left px-2.5 py-2 rounded transition-colors ${
+                  tab === t.id
+                    ? "bg-fw-accent/15 text-fw-text border border-fw-accent/40"
+                    : "text-fw-muted hover:text-fw-text hover:bg-fw-panel border border-transparent"
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-medium">
+                  {t.icon}
+                  {t.label}
+                </div>
+                <div className="text-[10px] text-fw-muted mt-0.5 ml-[19px]">{t.hint}</div>
+              </button>
+            ))}
+          </nav>
+
+          <div key={tab} className="fw-panel-swap flex-1 overflow-y-auto p-4" role="tabpanel">
+            {tab === "local" && <LocalTab />}
+            {tab === "collaboration" && <CollaborationTab />}
+            {tab === "server" && <ServerTab onOpenCollaboration={onOpenCollaboration} />}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

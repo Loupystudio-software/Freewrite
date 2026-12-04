@@ -14,7 +14,8 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { openProjectFile } from "../../features/storage/fileSystemAccess";
-import { playFoldSound } from "../../features/audio/uiSounds";
+import { playFoldSound, playUiSound } from "../../features/audio/uiSounds";
+import { toast, confirmAction } from "../../stores/feedbackStore";
 
 interface SidebarSectionProps {
   title: string;
@@ -38,6 +39,7 @@ function SidebarSection({
       <div className="flex items-center justify-between pb-1">
         <button
           onClick={onToggle}
+          data-sound="off"
           aria-expanded={open}
           className="flex flex-1 items-center gap-1 px-1 py-0.5 text-[11px] font-semibold text-fw-muted uppercase tracking-wider hover:text-fw-text transition-colors text-left"
           title={open ? `Collapse ${title}` : `Expand ${title}`}
@@ -104,16 +106,23 @@ export function Sidebar({
       if (handle) setFileHandle(handle);
     } catch (e) {
       if ((e as Error).message !== "AbortError") {
-        alert(`Failed to open project: ${(e as Error).message}`);
+        toast(`Failed to open project: ${(e as Error).message}`, "error");
       }
     }
   };
 
   const handleDeleteConv = (e: React.MouseEvent, id: string, title: string) => {
     e.stopPropagation();
-    if (confirm(`Are you sure you want to delete conversation "${title}"?`)) {
+    void confirmAction({
+      title: "Delete conversation?",
+      message: `"${title}" and all of its nodes will be removed.`,
+      confirmLabel: "Delete",
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
       deleteConversation(id);
-    }
+      playUiSound("delete");
+    });
   };
 
   return (
@@ -259,13 +268,16 @@ export function Sidebar({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (
-                            confirm(
-                              `Are you sure you want to delete document "${doc.title}"?`
-                            )
-                          ) {
+                          void confirmAction({
+                            title: "Delete document?",
+                            message: `"${doc.title}" will be removed from the project.`,
+                            confirmLabel: "Delete",
+                            danger: true,
+                          }).then((ok) => {
+                            if (!ok) return;
                             deleteDocument(doc.id);
-                          }
+                            playUiSound("delete");
+                          });
                         }}
                         className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-fw-error text-fw-muted transition-opacity shrink-0"
                         title="Delete document"
@@ -340,13 +352,16 @@ export function Sidebar({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (
-                            confirm(
-                              `Are you sure you want to delete location "${loc.name}"?`
-                            )
-                          ) {
+                          void confirmAction({
+                            title: "Delete location?",
+                            message: `"${loc.name}" and its layout will be removed.`,
+                            confirmLabel: "Delete",
+                            danger: true,
+                          }).then((ok) => {
+                            if (!ok) return;
                             deleteLocation(loc.id);
-                          }
+                            playUiSound("delete");
+                          });
                         }}
                         className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-fw-error text-fw-muted transition-opacity shrink-0"
                         title="Delete location"

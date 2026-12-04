@@ -5,6 +5,7 @@ import {
   type Collaborator,
 } from "../../features/collaboration/collaborationManager";
 import { useProjectStore } from "../../stores/projectStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import {
   Users,
   Wifi,
@@ -17,6 +18,7 @@ import {
   Play,
   Square,
 } from "lucide-react";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface DesktopServerStatus {
   running: boolean;
@@ -42,6 +44,7 @@ interface Props {
 }
 
 export function CollaborationModal({ onClose }: Props) {
+  useModalSound();
   const project = useProjectStore((s) => s.project);
   const isDesktop = Boolean(window.freewriteDesktop?.isDesktop);
 
@@ -55,14 +58,11 @@ export function CollaborationModal({ onClose }: Props) {
       project?.project.name?.replace(/\s+/g, "-").toLowerCase() ||
       "my-project"
   );
-  const [port, setPort] = useState<number>(() => {
-    const saved = Number(localStorage.getItem("fw_collab_port"));
-    return saved >= 1 && saved <= 65535 ? saved : 1234;
-  });
+  const setHostPort = useSettingsStore((s) => s.setHostPort);
+  const [port, setPort] = useState<number>(() => useSettingsStore.getState().hostPort);
   const [serverUrl, setServerUrl] = useState(() => {
-    const savedPort = Number(localStorage.getItem("fw_collab_port"));
-    const p = savedPort >= 1 && savedPort <= 65535 ? savedPort : 1234;
-    return `ws://localhost:${p}`;
+    const { defaultServerUrl, hostPort } = useSettingsStore.getState();
+    return defaultServerUrl || `ws://localhost:${hostPort}`;
   });
   const [hostStatus, setHostStatus] = useState<DesktopServerStatus>({
     running: false,
@@ -103,7 +103,7 @@ export function CollaborationModal({ onClose }: Props) {
     if (Number.isNaN(parsed)) return;
     const clamped = Math.max(1, Math.min(65535, parsed));
     setPort(clamped);
-    localStorage.setItem("fw_collab_port", String(clamped));
+    setHostPort(clamped);
     setServerUrl((prev) => {
       try {
         const u = new URL(prev);
@@ -176,8 +176,8 @@ export function CollaborationModal({ onClose }: Props) {
   const localUser = collaborationManager.getLocalUser();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none">
-      <div className="bg-fw-panel border border-fw-border rounded w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden">
+    <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none">
+      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border shrink-0">
           <div className="flex items-center gap-2">

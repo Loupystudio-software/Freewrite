@@ -28,3 +28,206 @@ html, body, #root {
 ::-webkit-scrollbar-thumb:hover {
   background: #555;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Motion: shared animations. Every one of them is switched off at the end   */
+/* of this file when reduced motion is on (setting or system preference).    */
+/* ------------------------------------------------------------------------- */
+
+:root {
+  --fw-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fw-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Press feedback on every button. `scale` composes with Tailwind transforms. */
+/* Zero specificity, so Tailwind transition classes still win where set. */
+:where(button:not(:disabled), [role="button"]) {
+  transition-property: color, background-color, border-color, opacity, box-shadow, scale, transform;
+  transition-duration: 120ms;
+}
+button:not(:disabled):active,
+[role="button"]:active {
+  scale: 0.96;
+}
+
+/* Modals: backdrop fades, panel rises and settles. */
+@keyframes fw-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fw-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.fw-modal-backdrop {
+  animation: fw-fade-in 160ms ease-out both;
+}
+.fw-modal-panel {
+  animation: fw-modal-in 220ms var(--fw-ease-out) both;
+}
+
+/* Small popovers and context menus. */
+@keyframes fw-pop-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+.fw-pop-in {
+  animation: fw-pop-in 140ms var(--fw-ease-out) both;
+  transform-origin: top left;
+}
+
+/* Inspector and other panels swapping their content. */
+@keyframes fw-slide-in {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: none; }
+}
+.fw-panel-swap {
+  animation: fw-slide-in 200ms var(--fw-ease-out) both;
+}
+
+/* Toasts. */
+@keyframes fw-toast-in {
+  from { opacity: 0; transform: translateX(24px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fw-toast-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(24px) scale(0.96); }
+}
+.fw-toast {
+  animation: fw-toast-in 260ms var(--fw-ease-spring) both;
+}
+.fw-toast-leave {
+  animation: fw-toast-out 180ms ease-in both;
+}
+
+/* "Saved" tick in the top bar. */
+@keyframes fw-tick-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  60% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.fw-tick-pop {
+  display: inline-block;
+  animation: fw-tick-pop 420ms var(--fw-ease-spring) both;
+}
+
+/* Canvas: nodes pop in when created... */
+@keyframes fw-node-in {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.react-flow__node.fw-node-enter > * {
+  animation: fw-node-in 320ms var(--fw-ease-spring) both;
+}
+
+/* ...pulse when connected to or jumped to... */
+@keyframes fw-node-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(79, 142, 247, 0.7); }
+  100% { box-shadow: 0 0 0 14px rgba(79, 142, 247, 0); }
+}
+.react-flow__node.fw-node-pulse > * {
+  animation: fw-node-pulse 650ms ease-out;
+}
+
+/* ...and leave a ghost that shrinks away when deleted. */
+@keyframes fw-node-out {
+  0% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.7); filter: blur(2px); }
+}
+.fw-node-ghost {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  animation: fw-node-out 260ms ease-in both;
+}
+@keyframes fw-spark {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3); }
+}
+.fw-spark {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 9999px;
+  background: currentColor;
+  pointer-events: none;
+  animation: fw-spark 420ms var(--fw-ease-out) both;
+}
+
+/* New connections draw themselves in with a short glow. */
+@keyframes fw-edge-draw {
+  from { stroke-dashoffset: 1600; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes fw-edge-glow {
+  0% { filter: drop-shadow(0 0 6px rgba(79, 142, 247, 0.95)); }
+  100% { filter: drop-shadow(0 0 0 rgba(79, 142, 247, 0)); }
+}
+.react-flow__edge.fw-edge-new .react-flow__edge-path {
+  stroke-dasharray: 1600;
+  animation: fw-edge-draw 420ms var(--fw-ease-out) both, fw-edge-glow 900ms ease-out;
+}
+
+/* The wire you drag while connecting marches toward the cursor. */
+@keyframes fw-wire-march {
+  to { stroke-dashoffset: -20; }
+}
+.react-flow__connection-path {
+  stroke-dasharray: 6 4;
+  animation: fw-wire-march 500ms linear infinite;
+  filter: drop-shadow(0 0 3px rgba(79, 142, 247, 0.8));
+}
+
+/* Playtest simulator. */
+@keyframes fw-line-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.fw-line-in {
+  animation: fw-line-in 260ms var(--fw-ease-out) both;
+}
+.fw-choice-in {
+  animation: fw-line-in 240ms var(--fw-ease-out) both;
+}
+@keyframes fw-end-glow {
+  0% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.6); transform: scale(0.9); opacity: 0; }
+  50% { opacity: 1; transform: scale(1.03); }
+  100% { box-shadow: 0 0 0 18px rgba(248, 113, 113, 0); transform: scale(1); opacity: 1; }
+}
+.fw-end-in {
+  animation: fw-end-glow 700ms var(--fw-ease-out) both;
+}
+@keyframes fw-caret {
+  50% { opacity: 0; }
+}
+.fw-caret::after {
+  content: "▍";
+  margin-left: 1px;
+  opacity: 0.7;
+  animation: fw-caret 700ms steps(1) infinite;
+}
+
+/* Reduced motion: keep every state change, drop the movement. */
+[data-reduced-motion] *,
+[data-reduced-motion] *::before,
+[data-reduced-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+[data-reduced-motion] button:active,
+[data-reduced-motion] [role="button"]:active {
+  scale: none;
+}
+[data-reduced-motion] .fw-node-ghost,
+[data-reduced-motion] .fw-spark,
+[data-reduced-motion] .fw-caret::after {
+  display: none;
+}

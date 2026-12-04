@@ -2,12 +2,14 @@ import React, { useState } from "react";
 import { X, MapPin } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useLocationStore } from "../../stores/locationStore";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface NewLocationDialogProps {
   onClose: () => void;
 }
 
 export function NewLocationDialog({ onClose }: NewLocationDialogProps) {
+  useModalSound();
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState<string>("");
   const project = useProjectStore((s) => s.project);
@@ -22,11 +24,11 @@ export function NewLocationDialog({ onClose }: NewLocationDialogProps) {
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50"
+      className="fw-modal-backdrop fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-50"
       onClick={onClose}
     >
       <div
-        className="w-96 bg-fw-panel border border-fw-border rounded shadow-xl overflow-hidden"
+        className="fw-modal-panel w-96 bg-fw-panel border border-fw-border rounded shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-fw-border">

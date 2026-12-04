@@ -17,6 +17,9 @@ import {
   FileText,
   CheckCircle,
 } from "lucide-react";
+import { confirmAction } from "../../stores/feedbackStore";
+import { playUiSound } from "../../features/audio/uiSounds";
+import { useModalSound } from "../../features/audio/useModalSound";
 
 interface Props {
   onClose: () => void;
@@ -31,6 +34,7 @@ const QUEST_STATES: ItemQuestState[] = [
 ];
 
 export function QuestsModal({ onClose }: Props) {
+  useModalSound();
   const { project, addItem, updateItem, removeItem } = useProjectStore();
   const items = project?.items || [];
 
@@ -65,13 +69,20 @@ export function QuestsModal({ onClose }: Props) {
   };
 
   const handleDeleteItem = (id: string, name: string) => {
-    if (confirm(`Are you sure you want to delete "${name}"?`)) {
+    void confirmAction({
+      title: "Delete entry?",
+      message: `"${name}" will be removed from the project.`,
+      confirmLabel: "Delete",
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
       removeItem(id);
+      playUiSound("delete");
       if (selectedItemId === id) {
         const remaining = items.filter((it) => it.id !== id);
         setSelectedItemId(remaining.length > 0 ? remaining[0].id : null);
       }
-    }
+    });
   };
 
   const handleAddField = () => {
@@ -97,8 +108,8 @@ export function QuestsModal({ onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-fw-panel border border-fw-border rounded-lg shadow-2xl w-full max-w-4xl h-[650px] flex flex-col overflow-hidden text-fw-text animate-in fade-in zoom-in-95 duration-150">
+    <div className="fw-modal-backdrop fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded-lg shadow-2xl w-full max-w-4xl h-[650px] flex flex-col overflow-hidden text-fw-text">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border bg-fw-bg/40">
           <div className="flex items-center gap-2">

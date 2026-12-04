@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -10,6 +10,7 @@ import {
   useNodesInitialized,
   useNodesState,
   useEdgesState,
+  ViewportPortal,
   type Node,
   type Edge,
   type Connection as RFConnection,
@@ -22,14 +23,44 @@ import { nodeTypes } from "./nodes";
 import { NodeToolbar } from "./NodeToolbar";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
+import { playUiSound } from "../../features/audio/uiSounds";
+import { isMotionReduced } from "../../features/motion/motion";
 
 interface DialogueCanvasProps {
   conversation: Conversation;
 }
 
+/** Accent color per node type, shared by the minimap and the delete ghost. */
+const NODE_COLORS: Record<string, string> = {
+  start: "#4ade80",
+  dialogue: "#4f8ef7",
+  player_response: "#a78bfa",
+  condition: "#fbbf24",
+  action: "#f87171",
+  end: "#ef4444",
+};
+
+/** Above this many nodes appearing at once (a load or a sync), skip the effects. */
+const BULK_CHANGE = 12;
+
+/** Short-lived CSS effect classes, keyed by node or edge id. */
+interface CanvasFx {
+  enter: Set<string>;
+  pulse: Set<string>;
+  newEdges: Set<string>;
+}
+
+function nodeClass(id: string, fx: CanvasFx): string | undefined {
+  const cls = [fx.enter.has(id) && "fw-node-enter", fx.pulse.has(id) && "fw-node-pulse"]
+    .filter(Boolean)
+    .join(" ");
+  return cls || undefined;
+}
+
 function coreNodesToRF(
   nodes: AnyDialogueNode[],
-  selectedNodeId: string | null
+  selectedNodeId: string | null,
+  fx?: CanvasFx
 ): Node[] {
   return nodes.map((node) => ({
     id: node.id,
@@ -37,10 +68,11 @@ function coreNodesToRF(
     position: node.position,
     data: { coreNode: node },
     selected: node.id === selectedNodeId,
+    className: fx ? nodeClass(node.id, fx) : undefined,
   }));
 }
 
-function coreConnectionsToRF(connections: Connection[]): Edge[] {
+function coreConnectionsToRF(connections: Connection[], fx?: CanvasFx): Edge[] {
   return connections.map((conn) => ({
     id: conn.id,
     source: conn.sourceNodeId,
@@ -48,7 +80,48 @@ function coreConnectionsToRF(connections: Connection[]): Edge[] {
     type: "smoothstep",
     style: { stroke: "#4f8ef7", strokeWidth: 1.8 },
     animated: false,
+    className: fx?.newEdges.has(conn.id) ? "fw-edge-new" : undefined,
   }));
+}
+
+interface Ghost {
+  key: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+}
+
+const SPARK_DIRECTIONS = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i / 8) * Math.PI * 2;
+  return { dx: Math.cos(angle) * 34, dy: Math.sin(angle) * 34 };
+});
+
+/** The outline a deleted node leaves behind, shrinking away with a few sparks. */
+function DeleteGhost({ ghost }: { ghost: Ghost }) {
+  return (
+    <div style={{ color: ghost.color }}>
+      <div
+        className="fw-node-ghost"
+        style={{ left: ghost.x, top: ghost.y, width: ghost.width, height: ghost.height }}
+      />
+      {SPARK_DIRECTIONS.map((d, i) => (
+        <span
+          key={i}
+          className="fw-spark"
+          style={
+            {
+              left: ghost.x + ghost.width / 2,
+              top: ghost.y + ghost.height / 2,
+              "--dx": `${d.dx}px`,
+              "--dy": `${d.dy}px`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
 }
 
 function CanvasInner({ conversation }: DialogueCanvasProps) {
@@ -98,14 +171,107 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-  // Synchronize when conversation data updates externally
-  useEffect(() => {
-    setNodes(coreNodesToRF(conversation.nodes, selectedNodeId));
-  }, [conversation.nodes, selectedNodeId, setNodes]);
+  // --- Create / delete / connect effects -----------------------------------
+  const fx = useRef<CanvasFx>({ enter: new Set(), pulse: new Set(), newEdges: new Set() });
+  const [fxVersion, setFxVersion] = useState(0);
+  const [ghosts, setGhosts] = useState<Ghost[]>([]);
+  const ghostKey = useRef(0);
+  const seen = useRef({
+    conversationId: conversation.id,
+    nodeIds: new Set(conversation.nodes.map((n) => n.id)),
+    edgeIds: new Set(conversation.connections.map((c) => c.id)),
+  });
+  // Last known box of every node, so a deleted one can leave a ghost behind.
+  const boxes = useRef(new Map<string, { x: number; y: number; w: number; h: number; type?: string }>());
 
   useEffect(() => {
-    setEdges(coreConnectionsToRF(conversation.connections));
-  }, [conversation.connections, setEdges]);
+    for (const n of nodes) {
+      boxes.current.set(n.id, {
+        x: n.position.x,
+        y: n.position.y,
+        w: n.measured?.width ?? 200,
+        h: n.measured?.height ?? 60,
+        type: n.type,
+      });
+    }
+  }, [nodes]);
+
+  const flash = useCallback((set: Set<string>, ids: string[], ms: number) => {
+    if (ids.length === 0) return;
+    ids.forEach((id) => set.add(id));
+    setFxVersion((v) => v + 1);
+    setTimeout(() => {
+      ids.forEach((id) => set.delete(id));
+      setFxVersion((v) => v + 1);
+    }, ms);
+  }, []);
+
+  useEffect(() => {
+    const prev = seen.current;
+    const nodeIds = new Set(conversation.nodes.map((n) => n.id));
+    const edgeIds = new Set(conversation.connections.map((c) => c.id));
+    seen.current = { conversationId: conversation.id, nodeIds, edgeIds };
+    // Switching conversations is not an edit: no effects, no sounds.
+    if (prev.conversationId !== conversation.id) {
+      boxes.current.clear();
+      return;
+    }
+
+    const added = [...nodeIds].filter((id) => !prev.nodeIds.has(id));
+    const removed = [...prev.nodeIds].filter((id) => !nodeIds.has(id));
+    const newEdges = conversation.connections.filter((c) => !prev.edgeIds.has(c.id));
+    const removedEdges = [...prev.edgeIds].filter((id) => !edgeIds.has(id));
+    if (added.length > BULK_CHANGE || removed.length > BULK_CHANGE) return;
+
+    const animate = !isMotionReduced();
+    if (added.length) {
+      if (animate) flash(fx.current.enter, added, 400);
+      playUiSound("create");
+    }
+    if (removed.length) {
+      if (animate) {
+        const fresh: Ghost[] = [];
+        for (const id of removed) {
+          const box = boxes.current.get(id);
+          if (!box) continue;
+          fresh.push({
+            key: ++ghostKey.current,
+            x: box.x,
+            y: box.y,
+            width: box.w,
+            height: box.h,
+            color: NODE_COLORS[box.type ?? ""] ?? "#888888",
+          });
+        }
+        if (fresh.length) {
+          setGhosts((g) => [...g, ...fresh]);
+          const keys = new Set(fresh.map((g) => g.key));
+          setTimeout(() => setGhosts((g) => g.filter((x) => !keys.has(x.key))), 480);
+        }
+      }
+      removed.forEach((id) => boxes.current.delete(id));
+      playUiSound("delete");
+    }
+    if (newEdges.length && newEdges.length <= BULK_CHANGE) {
+      if (animate) {
+        flash(fx.current.newEdges, newEdges.map((c) => c.id), 950);
+        flash(fx.current.pulse, newEdges.map((c) => c.targetNodeId), 700);
+      }
+      playUiSound("connect");
+    } else if (removedEdges.length && !removed.length) {
+      // Edges that went away with a deleted node are covered by the delete sound.
+      playUiSound("disconnect");
+    }
+  }, [conversation.id, conversation.nodes, conversation.connections, flash]);
+
+  // Synchronize when conversation data updates externally
+  useEffect(() => {
+    setNodes(coreNodesToRF(conversation.nodes, selectedNodeId, fx.current));
+  }, [conversation.nodes, selectedNodeId, setNodes, fxVersion]);
+
+  useEffect(() => {
+    setEdges(coreConnectionsToRF(conversation.connections, fx.current));
+  }, [conversation.connections, setEdges, fxVersion]);
 
   // Center the view on a node requested from outside the canvas (e.g. the warning list).
   useEffect(() => {
@@ -116,15 +282,19 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         const { x, y } = internal.internals.positionAbsolute;
         const width = internal.measured.width ?? 0;
         const height = internal.measured.height ?? 0;
+        const reduced = isMotionReduced();
         setCenter(x + width / 2, y + height / 2, {
           zoom: Math.max(getZoom(), 1),
-          duration: 300,
+          duration: reduced ? 0 : 300,
         });
+        if (!reduced) {
+          flash(fx.current.pulse, [focusNodeId], 700);
+        }
       }
       clearFocusNode();
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusNodeId, nodesInitialized, getInternalNode, setCenter, getZoom, clearFocusNode]);
+  }, [focusNodeId, nodesInitialized, getInternalNode, setCenter, getZoom, clearFocusNode, flash]);
 
   const onNodeDragStop = useCallback(
     (_: unknown, node: Node) => {
@@ -236,28 +406,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         fitView
         proOptions={{ hideAttribution: true }}
         className="bg-[#1a1a1a]"
+        connectionLineStyle={{ stroke: "#6fa3f9", strokeWidth: 2 }}
       >
+        <ViewportPortal>
+          {ghosts.map((g) => (
+            <DeleteGhost key={g.key} ghost={g} />
+          ))}
+        </ViewportPortal>
         <Background variant={BackgroundVariant.Dots} gap={CANVAS_GRID_SIZE} size={1.2} color="#333333" />
         <Controls className="!bg-[#1f1f1f] !border-fw-border !fill-fw-text !shadow-md" />
         <MiniMap
-          nodeColor={(n) => {
-            switch (n.type) {
-              case "start":
-                return "#4ade80";
-              case "dialogue":
-                return "#4f8ef7";
-              case "player_response":
-                return "#a78bfa";
-              case "condition":
-                return "#fbbf24";
-              case "action":
-                return "#f87171";
-              case "end":
-                return "#ef4444";
-              default:
-                return "#666666";
-            }
-          }}
+          nodeColor={(n) => NODE_COLORS[n.type ?? ""] ?? "#666666"}
           className="!bg-[#1f1f1f] !border-fw-border"
           maskColor="rgba(0, 0, 0, 0.6)"
         />
@@ -268,7 +427,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           x={contextMenu.x}
           y={contextMenu.y}
           onAddNode={handleAddNodeFromContext}
-          onFitView={() => fitView({ duration: 300 })}
+          onFitView={() => fitView({ duration: isMotionReduced() ? 0 : 300 })}
           onClose={() => setContextMenu(null)}
         />
       )}
