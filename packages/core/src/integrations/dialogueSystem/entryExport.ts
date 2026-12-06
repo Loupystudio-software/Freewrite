@@ -31,7 +31,7 @@ const FALSE_CONDITION_ACTIONS = ["Block", "Passthrough"] as const;
 /** ConditionPriority value for Normal. */
 const NORMAL_PRIORITY = 2;
 
-interface IdMaps {
+export interface IdMaps {
   conversations: EntryConversation[];
   actor: Map<string, number>;
   variable: Map<string, number>;
@@ -95,7 +95,7 @@ function participants(entry: Entry, conv: EntryConversation): { actor: string | 
   return { actor, conversant };
 }
 
-interface ExportLink {
+export interface ExportLink {
   originConv: number;
   originId: number;
   destConv: number;
@@ -104,7 +104,7 @@ interface ExportLink {
   priority: number;
 }
 
-function exportLinks(project: EntryProject, maps: IdMaps, conv: EntryConversation, warnings: string[]): Map<string, ExportLink[]> {
+export function exportLinks(project: EntryProject, maps: IdMaps, conv: EntryConversation, warnings: string[]): Map<string, ExportLink[]> {
   const bySource = new Map<string, ExportLink[]>();
   const originConv = maps.conv.get(conv.id)!;
   for (const link of conv.links) {

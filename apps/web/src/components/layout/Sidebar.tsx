@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import type { Conversation } from "@freewrite/core";
+import { importEntryProjectFromDS4UAsset, type Conversation } from "@freewrite/core";
 import {
   ChevronRight,
   Folder,
@@ -349,7 +349,16 @@ export function Sidebar({
 
   const handleOpen = async () => {
     try {
-      const { raw, handle } = await openProjectFile();
+      const { raw, handle, name } = await openProjectFile();
+      if (name.toLowerCase().endsWith(".asset")) {
+        // A DS4U database opens as a new, unsaved Freewrite project; it goes
+        // back to Unity with Unity DS4U > Download .asset.
+        const { project, warnings } = importEntryProjectFromDS4UAsset(raw);
+        useProjectStore.setState({ project, isDirty: true, saveStatus: "unsaved", lastSaved: null, fileHandle: null, migrationWarnings: [] });
+        useProjectStore.getState().revalidate();
+        if (warnings.length) toast(`Opened with ${warnings.length} warning(s): ${warnings[0]}`, "warning");
+        return;
+      }
       loadProject(raw);
       if (handle) setFileHandle(handle);
     } catch (e) {
@@ -391,7 +400,7 @@ export function Sidebar({
           <button
             onClick={handleOpen}
             className="p-1 text-fw-muted hover:text-fw-text transition-colors"
-            title="Open Project"
+            title="Open a project (.json) or a Dialogue System database (.asset)"
           >
             <FolderOpen size={14} />
           </button>

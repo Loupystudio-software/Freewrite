@@ -4,6 +4,8 @@ import {
   importEntryProjectFromDialogueSystemCSV,
   exportEntryProjectToChatMapperXML,
   importEntryProjectFromChatMapperXML,
+  exportEntryProjectToDS4UAsset,
+  importEntryProjectFromDS4UAsset,
   type EntryExportResult,
   validateProject,
   type Project,
@@ -19,6 +21,7 @@ import {
   CheckCircle,
   AlertTriangle,
   FolderArchive,
+  Database,
 } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { toast } from "../../stores/feedbackStore";
@@ -47,7 +50,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
   const [importedPreview, setImportedPreview] = useState<{
     project: Project;
     warnings: string[];
-    sourceType: "CSV" | "XML";
+    sourceType: "CSV" | "XML" | "Unity .asset";
   } | null>(null);
   const [importError, setImportError] = useState("");
 
@@ -57,6 +60,14 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
     const fileName = `${project.project.name.replace(/\s+/g, "_")}_DS4U.csv`;
     downloadProjectFile(csv, fileName);
   };
+
+  const handleExportAsset = () => {
+    if (!project) return;
+    const { content, warnings, fileName } = exportEntryProjectToDS4UAsset(project);
+    if (warnings.length) toast(`Exported with ${warnings.length} warning(s): ${warnings[0]}`, "warning");
+    downloadProjectFile(content, fileName);
+  };
+  const fromAsset = project?.metadata.exportSettings?.source === "DS4U_Asset";
 
   const handleExportXML = () => {
     if (!project) return;
@@ -70,13 +81,22 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
     if (!file) return;
 
     setImportError("");
-    const isXml = file.name.endsWith(".xml");
+    const lower = file.name.toLowerCase();
+    const isXml = lower.endsWith(".xml");
+    const isAsset = lower.endsWith(".asset");
 
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
         const text = evt.target?.result as string;
-        if (isXml) {
+        if (isAsset) {
+          const res = importEntryProjectFromDS4UAsset(text);
+          setImportedPreview({
+            project: res.project,
+            warnings: res.warnings,
+            sourceType: "Unity .asset",
+          });
+        } else if (isXml) {
           const res = importEntryProjectFromChatMapperXML(text);
           setImportedPreview({
             project: res.project,
@@ -159,9 +179,32 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
           {tab === "export" ? (
             <div className="space-y-4">
               <p className="text-fw-muted text-[11px] leading-relaxed">
-                Export your Freewrite project into Pixel Crushers' official interchange formats.
+                Export your Freewrite project as a native Dialogue System database, or in Pixel Crushers' interchange formats.
                 Writes every dialogue entry field: actors, group entries, conditions, scripts, sequences, link priorities, links between conversations and canvas positions. Notes stay in Freewrite.
               </p>
+
+              {/* Native database card */}
+              <div className="p-3 bg-fw-bg rounded border border-fw-accent/60 flex flex-col space-y-3">
+                <div>
+                  <div className="flex items-center gap-1.5 font-semibold text-fw-text mb-1">
+                    <Database size={15} className="text-fw-accent" />
+                    <span>Dialogue Database (.asset)</span>
+                  </div>
+                  <p className="text-[10px] text-fw-muted leading-relaxed">
+                    {fromAsset
+                      ? "Writes your database back with everything Freewrite kept from it (portraits, node colors, events, localized fields, template). Replace the original file in your Unity project: its .meta stays, so scenes keep their reference."
+                      : "A native DS4U database, no import step. Drop it in your Unity project's Assets folder (Unity 6 / Dialogue System 2.x, text serialization)."}
+                  </p>
+                </div>
+                <button
+                  onClick={handleExportAsset}
+                  disabled={!project}
+                  className="flex items-center justify-center gap-1.5 w-full py-1.5 bg-fw-accent hover:bg-fw-accent-hover text-white rounded font-medium text-xs transition-colors"
+                >
+                  <Download size={13} />
+                  <span>Download .asset</span>
+                </button>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* CSV Export Card */}
@@ -182,7 +225,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
                   <button
                     onClick={handleExportCSV}
                     disabled={!project}
-                    className="flex items-center justify-center gap-1.5 w-full py-1.5 bg-fw-accent hover:bg-fw-accent-hover text-white rounded font-medium text-xs transition-colors"
+                    className="flex items-center justify-center gap-1.5 w-full py-1.5 bg-fw-panel hover:bg-fw-bg border border-fw-border hover:border-fw-text text-fw-text rounded font-medium text-xs transition-colors"
                   >
                     <Download size={13} />
                     <span>Download .CSV</span>
@@ -219,7 +262,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
             /* Import Tab */
             <div className="space-y-4">
               <p className="text-fw-muted text-[11px] leading-relaxed">
-                Import an existing dialogue database from Unity (CSV or Chat Mapper XML).
+                Open a Dialogue System database: the .asset file itself, or a CSV or Chat Mapper XML export.
                 Actors, variables, conversations, dialogue entries and links are rebuilt with their canvas positions.
               </p>
 
@@ -228,14 +271,14 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
                   <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-fw-border hover:border-fw-accent rounded cursor-pointer bg-fw-bg transition-colors group">
                     <Upload size={22} className="text-fw-muted group-hover:text-fw-accent mb-2" />
                     <span className="text-xs font-medium text-fw-text mb-0.5">
-                      Click to choose or drop a .csv or .xml file
+                      Click to choose or drop an .asset, .csv or .xml file
                     </span>
                     <span className="text-[10px] text-fw-muted">
-                      Pixel Crushers CSV or Chat Mapper XML
+                      DS4U database (.asset), Pixel Crushers CSV or Chat Mapper XML
                     </span>
                     <input
                       type="file"
-                      accept=".csv,.xml"
+                      accept=".asset,.csv,.xml"
                       onChange={handleFileUpload}
                       className="hidden"
                     />

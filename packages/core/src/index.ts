@@ -24,6 +24,8 @@ export * from "./migration/toEntryModel.js";
 export * from "./simulation/entryEngine.js";
 export * from "./integrations/dialogueSystem/entryExport.js";
 export * from "./integrations/dialogueSystem/entryImport.js";
+export * from "./integrations/dialogueSystem/assetDatabase.js";
+export * from "./integrations/dialogueSystem/unityYaml.js";
 export * from "./models/sequencerSettings.js";
 export * from "./sequence/commands.js";
 export * from "./sequence/packs.js";

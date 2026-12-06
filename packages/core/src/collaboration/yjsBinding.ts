@@ -38,6 +38,8 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     rootMetaMap.set("schemaVersion", project.schemaVersion);
     rootMetaMap.set("applicationVersion", project.metadata.applicationVersion);
     rootMetaMap.set("lua", project.lua ?? { customFunctions: [], enabledPacks: [] });
+    // Export settings carry what a DS4U .asset import keeps for the export.
+    rootMetaMap.set("exportSettings", project.metadata.exportSettings ?? {});
     rootMetaMap.set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
 
     // Actors map
@@ -302,7 +304,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     sequencer: (rootMetaMap.get("sequencer") as Project["sequencer"]) || { enabledPacks: [], customCommands: [], shortcuts: [] },
     metadata: {
       applicationVersion: (rootMetaMap.get("applicationVersion") as string) || "0.1.0",
-      exportSettings: {},
+      exportSettings: (rootMetaMap.get("exportSettings") as Record<string, unknown>) || {},
     },
   };
 }
@@ -444,6 +446,7 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
     projectMap.set("createdAt", project.project.createdAt);
     projectMap.set("updatedAt", project.project.updatedAt);
     doc.getMap("metadata").set("lua", project.lua ?? { customFunctions: [], enabledPacks: [] });
+    doc.getMap("metadata").set("exportSettings", project.metadata.exportSettings ?? {});
     doc.getMap("metadata").set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
 
     const actorsMap = doc.getMap<Actor>("actors");
