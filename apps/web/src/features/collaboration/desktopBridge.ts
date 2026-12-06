@@ -54,6 +54,12 @@ export interface FreewriteDesktop {
   /** Native file picker; null when cancelled. */
   pickFile?: (kind: "cert" | "key") => Promise<string | null>;
   onCertificateError?: (callback: (event: CertificateErrorEvent) => void) => () => void;
+  /** Tells the window whether closing it would lose work. */
+  setUnsavedChanges?: (dirty: boolean) => void;
+  /** Fired when the user closes the window while it has unsaved changes. */
+  onCloseRequested?: (callback: () => void) => () => void;
+  /** Lets the window close (or the app quit) after onCloseRequested. */
+  confirmClose?: () => void;
 }
 
 declare global {

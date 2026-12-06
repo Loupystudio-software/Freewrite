@@ -22,6 +22,10 @@ import { useLocationStore } from "../../stores/locationStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
 import { ToastStack } from "../feedback/ToastStack";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
+import { chooseAction } from "../../stores/feedbackStore";
+
+/** Set once the user chose to close the desktop window, so beforeunload lets it go. */
+let closeConfirmed = false;
 import { useAppFeedback } from "../../features/feedback/useAppFeedback";
 
 export function AppShell() {
@@ -88,7 +92,7 @@ export function AppShell() {
   // Warn before leaving with unsaved changes
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (isDirty) {
+      if (isDirty && !closeConfirmed) {
         e.preventDefault();
         e.returnValue = "";
       }
@@ -96,6 +100,56 @@ export function AppShell() {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
+
+  // Desktop app: report unsaved changes to the window, and when the user closes it
+  // with unsaved work, offer Save / Quit without saving / Cancel.
+  useEffect(() => {
+    window.freewriteDesktop?.setUnsavedChanges?.(isDirty);
+  }, [isDirty]);
+
+  useEffect(() => {
+    const desktop = window.freewriteDesktop;
+    if (!desktop?.onCloseRequested || !desktop.confirmClose) return;
+    let asking = false;
+    const close = () => {
+      closeConfirmed = true;
+      desktop.confirmClose?.();
+    };
+    return desktop.onCloseRequested(async () => {
+      if (asking) return;
+      const store = useProjectStore.getState();
+      if (!store.isDirty) {
+        close();
+        return;
+      }
+      asking = true;
+      try {
+        const name = store.project?.project.name;
+        const choice = await chooseAction({
+          title: "Save changes before closing?",
+          message: name
+            ? `"${name}" has changes that haven't been saved. They will be lost if you quit without saving.`
+            : "This project has changes that haven't been saved. They will be lost if you quit without saving.",
+          confirmLabel: "Save",
+          alternateLabel: "Quit without saving",
+          alternateDanger: true,
+        });
+        if (choice === "alternate") {
+          close();
+        } else if (choice === "confirm") {
+          try {
+            await useProjectStore.getState().saveToHandle();
+          } catch {
+            return; // useAppFeedback reports the failure; keep the window open.
+          }
+          // Still dirty when the save picker was cancelled: stay open.
+          if (!useProjectStore.getState().isDirty) close();
+        }
+      } finally {
+        asking = false;
+      }
+    });
+  }, []);
 
   return (
     <div className="fw-app h-screen flex flex-col bg-fw-bg text-fw-text overflow-hidden select-none">

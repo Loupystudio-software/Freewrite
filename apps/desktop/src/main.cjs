@@ -405,12 +405,65 @@ function createWindow() {
     );
   }
 
+  guardUnsavedChanges(win);
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("http://") || url.startsWith("https://")) {
       shell.openExternal(url);
       return { action: "deny" };
     }
     return { action: "allow" };
+  });
+}
+
+// Unsaved changes: the page reports its dirty state; while it has unsaved work,
+// closing the window asks the page instead (Save / Quit without saving / Cancel).
+// The page answers with app:confirm-close once the window may really close.
+const unsavedWindows = new WeakSet();
+const closeAllowed = new WeakSet();
+// Windows whose pending close came from quitting the app, not just closing it.
+const quitPending = new WeakSet();
+
+function needsCloseConfirmation(win) {
+  return !win.isDestroyed() && unsavedWindows.has(win) && !closeAllowed.has(win);
+}
+
+function askToClose(win, forQuit) {
+  if (forQuit) quitPending.add(win);
+  else quitPending.delete(win);
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  win.webContents.send("app:close-requested");
+}
+
+ipcMain.on("app:unsaved-changes", (event, dirty) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return;
+  if (dirty) unsavedWindows.add(win);
+  else unsavedWindows.delete(win);
+});
+
+ipcMain.on("app:confirm-close", (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed()) return;
+  closeAllowed.add(win);
+  if (quitPending.has(win)) app.quit();
+  else win.close();
+});
+
+function guardUnsavedChanges(win) {
+  win.on("close", (event) => {
+    if (!needsCloseConfirmation(win)) return;
+    event.preventDefault();
+    askToClose(win, false);
+  });
+  // A crashed page can't answer, so don't hold the window for it.
+  // (A reloaded page reports its own state again when it starts.)
+  win.webContents.on("render-process-gone", () => unsavedWindows.delete(win));
+  // The page's beforeunload guard would otherwise cancel the close silently.
+  win.webContents.on("will-prevent-unload", (event) => {
+    if (closeAllowed.has(win)) event.preventDefault();
   });
 }
 
@@ -429,6 +482,13 @@ app.whenReady().then(() => {
 // Capped, so an unresponsive router can't hold the app open.
 let quitting = false;
 app.on("before-quit", (event) => {
+  // Ask about unsaved changes first, so cancelling leaves a hosted session running.
+  const unsaved = BrowserWindow.getAllWindows().find(needsCloseConfirmation);
+  if (unsaved) {
+    event.preventDefault();
+    askToClose(unsaved, true);
+    return;
+  }
   if (quitting || (!collabServer && !portMapper.hasMapping())) return;
   event.preventDefault();
   quitting = true;
