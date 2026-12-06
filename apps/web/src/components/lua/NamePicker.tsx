@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 export interface NameOption {
   /** Value stored in the row (for variables, the DS4U table index). */
@@ -16,10 +16,10 @@ interface MenuNode {
   children: MenuNode[];
 }
 
-function buildTree(options: NameOption[]): MenuNode {
+function buildTree(options: NameOption[], nested: boolean): MenuNode {
   const root: MenuNode = { segment: "", path: "", children: [] };
   for (const opt of options) {
-    const parts = opt.label.split(".").filter(Boolean);
+    const parts = nested ? opt.label.split(".").filter(Boolean) : [];
     if (parts.length === 0) parts.push(opt.label || opt.value);
     let node = root;
     for (let i = 0; i < parts.length - 1; i++) {
@@ -53,6 +53,17 @@ interface NamePickerProps {
   placeholder?: string;
   ariaLabel: string;
   className?: string;
+  /** Split dotted labels into submenus (variables, functions). */
+  nested?: boolean;
+  /** Show only the last dotted segment on the button (functions). */
+  leafLabel?: boolean;
+  /** Offers a "New …" entry that creates an option from typed text. */
+  create?: {
+    label: string;
+    /** Extra control shown next to the name input, e.g. a type select. */
+    extra?: React.ReactNode;
+    onCreate: (name: string) => string | null;
+  };
 }
 
 /**
@@ -60,18 +71,33 @@ interface NamePickerProps {
  * "Global.Temperature" shows up as "Global ›" then "Temperature". Submenus
  * drill down in place so the menu fits the narrow inspector.
  */
-export function NamePicker({ value, options, onChange, placeholder = "Choose…", ariaLabel, className = "" }: NamePickerProps) {
+export function NamePicker({
+  value,
+  options,
+  onChange,
+  placeholder = "Choose…",
+  ariaLabel,
+  className = "",
+  nested = false,
+  leafLabel = false,
+  create,
+}: NamePickerProps) {
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState("");
   const [rect, setRect] = useState<DOMRect | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const tree = useMemo(() => buildTree(options), [options]);
+  const [creating, setCreating] = useState<string | null>(null);
+  const [createError, setCreateError] = useState("");
+  const tree = useMemo(
+    () => buildTree(options, nested),
+    [options, nested]
+  );
   const current = options.find((o) => o.value === value);
 
   const openMenu = () => {
     const label = current?.label ?? "";
-    const parent = label.includes(".") ? label.slice(0, label.lastIndexOf(".")) : "";
+    const parent = nested && label.includes(".") ? label.slice(0, label.lastIndexOf(".")) : "";
     setPath(parent);
     setRect(buttonRef.current?.getBoundingClientRect() ?? null);
     setOpen(true);
@@ -80,6 +106,10 @@ export function NamePicker({ value, options, onChange, placeholder = "Choose…"
   useLayoutEffect(() => {
     if (open) menuRef.current?.querySelector<HTMLElement>("[data-current], button")?.focus();
   }, [open, path]);
+
+  useEffect(() => {
+    if (!open) setCreating(null);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -106,10 +136,13 @@ export function NamePicker({ value, options, onChange, placeholder = "Choose…"
   const level = findNode(tree, path);
 
   const onMenuKey = (e: React.KeyboardEvent) => {
+    const inField = (e.target as HTMLElement).closest("input, select");
+    if (inField && e.key !== "Escape") return;
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>("button") ?? []);
     const idx = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
       e.preventDefault();
+      setCreating(null);
       setOpen(false);
       buttonRef.current?.focus();
     } else if (e.key === "ArrowDown") {
@@ -141,7 +174,7 @@ export function NamePicker({ value, options, onChange, placeholder = "Choose…"
         className={`flex items-center justify-between gap-1 min-w-0 bg-fw-bg border border-fw-border rounded px-1.5 py-0.5 text-[11px] text-left hover:border-fw-accent/60 focus:outline-none focus:border-fw-accent ${className}`}
       >
         <span className={`truncate ${current || value ? "text-fw-text" : "text-fw-muted"}`}>
-          {current?.label ?? (value || placeholder)}
+          {(leafLabel && current ? current.label.split(".").pop() : current?.label) ?? (value || placeholder)}
         </span>
         <ChevronDown size={11} className="shrink-0 text-fw-muted" />
       </button>
@@ -210,6 +243,64 @@ export function NamePicker({ value, options, onChange, placeholder = "Choose…"
                 </button>
               )
             )}
+            {create &&
+              (creating === null ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setCreating(path ? `${path}.` : "");
+                    setCreateError("");
+                  }}
+                  className="w-full flex items-center gap-1 px-2 py-1 mt-1 border-t border-fw-border text-fw-accent hover:bg-fw-surface focus:bg-fw-surface focus:outline-none"
+                >
+                  <Plus size={11} /> {create.label}
+                </button>
+              ) : (
+                <form
+                  className="fw-lua-row-in mt-1 border-t border-fw-border px-1.5 pt-1.5 pb-0.5 space-y-1"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const created = create.onCreate(creating.trim());
+                    if (!created) {
+                      setCreateError("That name is empty or already used.");
+                      return;
+                    }
+                    onChange(created);
+                    setCreating(null);
+                    setOpen(false);
+                    buttonRef.current?.focus();
+                  }}
+                >
+                  <div className="flex items-center gap-1">
+                    <input
+                      autoFocus
+                      aria-label={create.label}
+                      value={creating}
+                      placeholder="Name (dots make groups)"
+                      onChange={(e) => {
+                        setCreating(e.target.value);
+                        setCreateError("");
+                      }}
+                      className="min-w-0 flex-1 bg-fw-bg border border-fw-border rounded px-1.5 py-0.5 text-[11px] text-fw-text focus:outline-none focus:border-fw-accent"
+                    />
+                    {create.extra}
+                  </div>
+                  {createError && <div className="text-[10px] text-fw-error">{createError}</div>}
+                  <div className="flex justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setCreating(null)}
+                      className="px-1.5 py-0.5 rounded border border-fw-border bg-fw-bg text-fw-text hover:bg-fw-surface"
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" className="px-1.5 py-0.5 rounded bg-fw-accent text-white hover:bg-fw-accent-hover">
+                      Create
+                    </button>
+                  </div>
+                </form>
+              ))}
           </div>,
           document.body
         )}

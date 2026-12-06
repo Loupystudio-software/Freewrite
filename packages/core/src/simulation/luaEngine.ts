@@ -2,6 +2,9 @@ import { lua, lauxlib, lualib, to_luastring, to_jsstring } from "fengari";
 import type { Project } from "../models/project.js";
 import type { Actor } from "../models/actor.js";
 import type { Item } from "../models/item.js";
+import type { Location } from "../models/location.js";
+import type { CustomField } from "../models/customField.js";
+import type { AnyDialogueNode } from "../models/node.js";
 import { luaIndex } from "../lua/wizard.js";
 
 export interface LuaAlert {
@@ -18,6 +21,30 @@ export interface LuaScriptResult {
   success: boolean;
   error?: string;
   alerts: string[];
+}
+
+function fieldValue(f: CustomField): boolean | number | string {
+  if (f.type === "Number") return Number(f.value) || 0;
+  if (f.type === "Boolean") return f.value === "true" || f.value === "True";
+  return f.value;
+}
+
+/** DS4U dialogue entry fields, readable with GetEntryText/Bool/Number. */
+function entryFields(node: AnyDialogueNode): Record<string, boolean | number | string> {
+  const out: Record<string, boolean | number | string> = {};
+  const put = (title: string, value: boolean | number | string) => {
+    out[title] = value;
+    out[luaIndex(title)] = value;
+  };
+  if (node.type === "dialogue" || node.type === "player_response") {
+    put("Dialogue Text", node.type === "dialogue" ? node.dialogueText : node.responseText);
+    put("Menu Text", node.menuText);
+    put("Sequence", node.sequence);
+    put("Conditions", node.conditionsString);
+    put("Script", node.script);
+    for (const f of node.fields ?? []) put(f.title, fieldValue(f));
+  }
+  return out;
 }
 
 export class DS4ULuaRuntime {
@@ -153,23 +180,116 @@ export class DS4ULuaRuntime {
         SetQuestEntry(questName, entryIndex, state)
       end
 
-      function RandomElement(listOrCsv)
-        if type(listOrCsv) == "string" then
+      -- DS4U: picks one element from a "|"-separated string (or a table).
+      function RandomElement(list)
+        if type(list) == "string" then
           local elements = {}
-          for item in string.gmatch(listOrCsv, "([^,]+)") do
-            local trimmed = string.match(item, "^%s*(.-)%s*$")
-            table.insert(elements, trimmed)
+          for item in string.gmatch(list .. "|", "([^|]*)|") do
+            table.insert(elements, item)
           end
           if #elements > 0 then
             return elements[math.random(#elements)]
           end
           return ""
-        elseif type(listOrCsv) == "table" then
-          if #listOrCsv > 0 then
-            return listOrCsv[math.random(#listOrCsv)]
+        elseif type(list) == "table" then
+          if #list > 0 then
+            return list[math.random(#list)]
           end
         end
         return ""
+      end
+
+      -- DS4U built-ins -------------------------------------------------
+
+      Location = {}
+      Dialog = {}
+      __fw_names = { Actor = {}, Item = {} }
+      __fw_randomize = nil
+
+      function Conditional(condition, value)
+        if condition then return value end
+        return ""
+      end
+
+      function HideAlert()
+        __fw_alerts = {}
+        rawset(Variable, "Alert", "")
+      end
+
+      function UpdateTracker() end
+      function UpdateQuestIndicators(questName) end
+
+      function ActorIDToName(id)
+        return __fw_names.Actor[id] or __fw_names.Actor[tonumber(id) or id] or ""
+      end
+      function ItemIDToName(id)
+        return __fw_names.Item[id] or __fw_names.Item[tonumber(id) or id] or ""
+      end
+      QuestIDToName = ItemIDToName
+
+      function ChangeActorName(actorName, newDisplayName)
+        local a = Actor[actorName] or Actor[__fw_index(actorName)]
+        if not a then
+          a = { Name = actorName }
+          Actor[__fw_index(actorName)] = a
+        end
+        a.Display_Name = newDisplayName
+      end
+
+      function RandomizeNextEntry() __fw_randomize = "any" end
+      function RandomizeNextEntryNoDuplicate() __fw_randomize = "noDuplicate" end
+
+      -- Dialogue entry fields of the active conversation (Dialog[]).
+      local function __fw_entry_field(entryID, fieldName)
+        local e = Dialog[entryID] or Dialog[tonumber(entryID) or entryID]
+        if not e or not e.Fields then return nil end
+        local v = e.Fields[fieldName]
+        if v == nil then v = e.Fields[__fw_index(fieldName)] end
+        return v
+      end
+      function GetEntryText(entryID, fieldName)
+        local v = __fw_entry_field(entryID, fieldName)
+        if v == nil then return "" end
+        return tostring(v)
+      end
+      function GetEntryBool(entryID, fieldName)
+        local v = __fw_entry_field(entryID, fieldName)
+        return v == true or v == "true" or v == "True"
+      end
+      function GetEntryNumber(entryID, fieldName)
+        return tonumber(__fw_entry_field(entryID, fieldName)) or 0
+      end
+
+      -- Chat Mapper status and relationship functions. Assets are table
+      -- entries such as Actor["Player"]; names work too.
+      __fw_status = {}
+      __fw_relationships = {}
+      local function __fw_asset_key(asset)
+        if type(asset) == "table" then return tostring(asset.Name or asset) end
+        return tostring(asset)
+      end
+      function SetStatus(asset1, asset2, value)
+        local k = __fw_asset_key(asset1) .. "|" .. __fw_asset_key(asset2)
+        __fw_status[k] = value
+      end
+      function GetStatus(asset1, asset2)
+        local k = __fw_asset_key(asset1) .. "|" .. __fw_asset_key(asset2)
+        return __fw_status[k] or ""
+      end
+      local function __fw_rel_key(a1, a2, relType)
+        return __fw_asset_key(a1) .. "|" .. __fw_asset_key(a2) .. "|" .. tostring(relType)
+      end
+      function SetRelationship(actor1, actor2, relType, value)
+        __fw_relationships[__fw_rel_key(actor1, actor2, relType)] = tonumber(value) or 0
+      end
+      function GetRelationship(actor1, actor2, relType)
+        return __fw_relationships[__fw_rel_key(actor1, actor2, relType)] or 0
+      end
+      function IncRelationship(actor1, actor2, relType, amount)
+        SetRelationship(actor1, actor2, relType, GetRelationship(actor1, actor2, relType) + (tonumber(amount) or 0))
+      end
+      function DecRelationship(actor1, actor2, relType, amount)
+        SetRelationship(actor1, actor2, relType, GetRelationship(actor1, actor2, relType) - (tonumber(amount) or 0))
       end
     `;
 
@@ -196,6 +316,11 @@ export class DS4ULuaRuntime {
       }
     }
 
+    // 4b. Populate Locations
+    for (const loc of project?.locations ?? []) {
+      this.setLocation(loc);
+    }
+
     // 5. Populate Conversations for SimStatus
     if (project?.conversations) {
       for (const conv of project.conversations) {
@@ -211,7 +336,8 @@ export class DS4ULuaRuntime {
           const nId = node.externalId ?? node.id;
           const nodeInit = `
             Conversation[${JSON.stringify(cId)}].Dialog[${JSON.stringify(nId)}] = {
-              SimStatus = "Untouched"
+              SimStatus = "Untouched",
+              Fields = ${this.jsObjectToLuaTable(entryFields(node))}
             }
           `;
           this.runRawScript(nodeInit);
@@ -220,14 +346,68 @@ export class DS4ULuaRuntime {
     }
   }
 
-  public setConversationContext(actorName?: string | null, conversantName?: string | null): void {
+  /**
+   * Sets DS4U's participant variables: Actor/Conversant are the conversation's
+   * participants, Speaker is the current entry's speaker. *Index variables
+   * hold the participant's key in the Actor[] table.
+   */
+  public setConversationContext(
+    actorName?: string | null,
+    conversantName?: string | null,
+    speakerName?: string | null
+  ): void {
     const act = actorName || "";
     const conv = conversantName || "";
+    const speaker = speakerName ?? act;
     this.runRawScript(`
       Variable["Actor"] = ${JSON.stringify(act)}
       Variable["Conversant"] = ${JSON.stringify(conv)}
-      Variable["ActorIndex"] = ${JSON.stringify(act)}
-      Variable["ConversantIndex"] = ${JSON.stringify(conv)}
+      Variable["ActorIndex"] = ${JSON.stringify(luaIndex(act))}
+      Variable["ConversantIndex"] = ${JSON.stringify(luaIndex(conv))}
+      Variable["Speaker"] = ${JSON.stringify(speaker)}
+    `);
+  }
+
+  /** Points DS4U's Dialog[] shortcut at the given conversation's entries. */
+  public setActiveConversation(convId: number | string): void {
+    this.runRawScript(`
+      if not Conversation[${JSON.stringify(convId)}] then
+        Conversation[${JSON.stringify(convId)}] = { Dialog = {} }
+      end
+      Dialog = Conversation[${JSON.stringify(convId)}].Dialog
+    `);
+  }
+
+  /** Display name set by ChangeActorName(), if any. */
+  public getActorDisplayName(actorName: string): string | undefined {
+    const res = this.runLua(
+      `(Actor[${JSON.stringify(actorName)}] or Actor[${JSON.stringify(luaIndex(actorName))}] or {}).Display_Name`
+    );
+    return res.success && typeof res.result === "string" && res.result ? res.result : undefined;
+  }
+
+  /**
+   * Returns and clears a RandomizeNextEntry() request made by the last script:
+   * "any", "noDuplicate", or undefined.
+   */
+  public takeRandomizeRequest(): "any" | "noDuplicate" | undefined {
+    const res = this.runLua("__fw_randomize");
+    this.runRawScript("__fw_randomize = nil");
+    return res.result === "any" || res.result === "noDuplicate" ? res.result : undefined;
+  }
+
+  public setLocation(location: Location): void {
+    const fieldsTable: Record<string, any> = {
+      Name: location.name,
+      Description: location.description,
+    };
+    for (const f of location.fields ?? []) {
+      fieldsTable[luaIndex(f.title)] = fieldValue(f);
+    }
+    const key = JSON.stringify(location.name);
+    this.runRawScript(`
+      Location[${key}] = ${this.jsObjectToLuaTable(fieldsTable)}
+      Location[__fw_index(${key})] = Location[${key}]
     `);
   }
 
@@ -268,7 +448,9 @@ export class DS4ULuaRuntime {
     const script = `
       Actor[${JSON.stringify(actor.name)}] = ${this.jsObjectToLuaTable(fieldsTable)}
       Actor[__fw_index(${JSON.stringify(actor.name)})] = Actor[${JSON.stringify(actor.name)}]
+      __fw_names.Actor[${JSON.stringify(actor.id)}] = ${JSON.stringify(actor.name)}
       if ${actor.externalId !== null && actor.externalId !== undefined} then
+        __fw_names.Actor[${actor.externalId ?? 0}] = ${JSON.stringify(actor.name)}
         Actor[${actor.externalId}] = Actor[${JSON.stringify(actor.name)}]
       end
     `;
@@ -302,6 +484,8 @@ export class DS4ULuaRuntime {
       Quest[${JSON.stringify(item.name)}] = Item[${JSON.stringify(item.name)}]
       Item[__fw_index(${JSON.stringify(item.name)})] = Item[${JSON.stringify(item.name)}]
       Quest[__fw_index(${JSON.stringify(item.name)})] = Item[${JSON.stringify(item.name)}]
+      __fw_names.Item[${JSON.stringify(item.id)}] = ${JSON.stringify(item.name)}
+      ${item.externalId != null ? `__fw_names.Item[${item.externalId}] = ${JSON.stringify(item.name)}` : ""}
     `;
     this.runRawScript(script);
   }
@@ -391,6 +575,12 @@ export class DS4ULuaRuntime {
     }
 
     const alerts = this.extractAlerts();
+    // DS4U: setting Variable["Alert"] shows an alert, then the variable is cleared.
+    const alertVar = this.runLua('rawget(Variable, "Alert")');
+    if (typeof alertVar.result === "string" && alertVar.result) {
+      alerts.push(alertVar.result);
+      this.runRawScript('rawset(Variable, "Alert", "")');
+    }
     return { success: true, alerts };
   }
 

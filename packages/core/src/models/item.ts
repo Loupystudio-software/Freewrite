@@ -7,6 +7,8 @@ export const ItemQuestStateEnum = z.enum([
   "success",
   "failure",
   "abandoned",
+  "grantable",
+  "returnToNPC",
 ]);
 export type ItemQuestState = z.infer<typeof ItemQuestStateEnum>;
 
