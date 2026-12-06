@@ -12,7 +12,8 @@
     "build:exe": "pnpm build && pnpm --filter @freewrite/desktop pack:win",
     "typecheck": "pnpm -r typecheck",
     "test:collab": "node ./scripts/test-collaboration.cjs",
-    "test:lua": "pnpm --filter @freewrite/core build && node ./scripts/test-lua-engine.cjs && node ./scripts/test-lua-wizard.cjs && node ./scripts/test-lua-builtins.cjs && node ./scripts/test-lua-extensions.cjs"
+    "test:lua": "pnpm --filter @freewrite/core build && node ./scripts/test-lua-engine.cjs && node ./scripts/test-lua-wizard.cjs && node ./scripts/test-lua-builtins.cjs && node ./scripts/test-lua-extensions.cjs",
+    "test:entries": "pnpm --filter @freewrite/core build && node ./scripts/test-entry-migration.cjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",
