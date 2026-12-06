@@ -44,6 +44,8 @@ declare global {
       startServer?: (port: number) => Promise<DesktopServerStatus>;
       stopServer?: () => Promise<DesktopServerStatus>;
       getServerStatus?: () => Promise<DesktopServerStatus>;
+      /** Public ws:// address while hosting, or null when it can't be found. */
+      getPublicUrl?: () => Promise<string | null>;
     };
   }
 }
@@ -79,6 +81,7 @@ export function CollaborationModal({ onClose }: Props) {
     urls: [],
   });
   const [hostError, setHostError] = useState<string | null>(null);
+  const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [roomPassword, setRoomPassword] = useState("");
   const room = useRoomInfo();
@@ -111,6 +114,22 @@ export function CollaborationModal({ onClose }: Props) {
       unsubCollab();
     };
   }, [isDesktop]);
+
+  // Public address is looked up only while hosting, and stays hidden on failure.
+  useEffect(() => {
+    setPublicUrl(null);
+    if (!hostStatus.running || !window.freewriteDesktop?.getPublicUrl) return;
+    let cancelled = false;
+    window.freewriteDesktop
+      .getPublicUrl()
+      .then((url) => {
+        if (!cancelled) setPublicUrl(url ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hostStatus.running, hostStatus.port]);
 
   const handleNameChange = (val: string) => {
     setUserName(val);
@@ -366,6 +385,25 @@ export function CollaborationModal({ onClose }: Props) {
                     </button>
                   </div>
                 ))}
+                {publicUrl && (
+                  <div title="Public address: teammates outside your network can join only if this port is forwarded on your router.">
+                    <div className="flex items-center justify-between bg-fw-panel border border-fw-border/60 rounded px-2 py-1 font-mono text-[11px]">
+                      <span className="text-emerald-300 truncate">{publicUrl}</span>
+                      <button
+                        onClick={() => handleCopy(publicUrl)}
+                        className="text-fw-muted hover:text-white ml-2 shrink-0"
+                        title="Copy URL"
+                      >
+                        {copiedUrl === publicUrl ? <Check size={12} /> : <Copy size={12} />}
+                      </button>
+                    </div>
+                    <div className="text-[10px] text-fw-muted pt-0.5">
+                      Public address, works over the internet once port{" "}
+                      <span className="font-mono text-fw-text">{hostStatus.port}</span> is
+                      forwarded on your router.
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

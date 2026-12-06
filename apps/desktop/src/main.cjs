@@ -2,6 +2,7 @@ const { app, BrowserWindow, shell, ipcMain } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
+const https = require("https");
 const { Server } = require("@hocuspocus/server");
 const Y = require("yjs");
 // Roles, room password, file locks and host-only session settings. Bundled from
@@ -26,6 +27,82 @@ function getLocalUrls(port) {
     }
   }
   return urls;
+}
+
+// Public IP lookup for the Host menu. Uses ipify (https://www.ipify.org): open
+// source, no account or key, and states that it keeps no visitor logs. It only
+// runs while this app is hosting, never at startup, and any failure (offline,
+// blocked, timeout, odd answer) just means no public address is shown.
+const PUBLIC_IP_ENDPOINT = "https://api.ipify.org";
+const PUBLIC_IP_TIMEOUT_MS = 4000;
+const PUBLIC_IP_CACHE_MS = 10 * 60 * 1000;
+let publicIpCache = { ip: null, at: 0 };
+let publicIpPending = null;
+
+function isPublicIPv4(ip) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  if (m.slice(1).some((n) => Number(n) > 255)) return false;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false; // carrier-grade NAT
+  return true;
+}
+
+function fetchPublicIp() {
+  return new Promise((resolve) => {
+    const req = https.get(
+      PUBLIC_IP_ENDPOINT,
+      { family: 4, timeout: PUBLIC_IP_TIMEOUT_MS, headers: { "User-Agent": "Freewrite" } },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          resolve(null);
+          return;
+        }
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          body += chunk;
+          if (body.length > 64) req.destroy();
+        });
+        res.on("end", () => {
+          const ip = body.trim();
+          resolve(isPublicIPv4(ip) ? ip : null);
+        });
+        res.on("error", () => resolve(null));
+      }
+    );
+    req.on("timeout", () => req.destroy());
+    req.on("error", () => resolve(null));
+  });
+}
+
+async function getPublicIp() {
+  if (publicIpCache.ip && Date.now() - publicIpCache.at < PUBLIC_IP_CACHE_MS) {
+    return publicIpCache.ip;
+  }
+  if (!publicIpPending) {
+    publicIpPending = fetchPublicIp()
+      .catch(() => null)
+      .then((ip) => {
+        publicIpCache = { ip, at: ip ? Date.now() : 0 };
+        publicIpPending = null;
+        return ip;
+      });
+  }
+  return publicIpPending;
+}
+
+async function getPublicUrl(port) {
+  const ip = await getPublicIp();
+  if (!ip) return null;
+  // Already reachable directly (no NAT): the LAN list shows it.
+  if (getLocalUrls(port).includes(`ws://${ip}:${port}`)) return null;
+  return `ws://${ip}:${port}`;
 }
 
 async function startCollabServer(requestedPort) {
@@ -108,6 +185,15 @@ ipcMain.handle("collab:start-server", async (_event, port) => {
 
 ipcMain.handle("collab:stop-server", async () => {
   return await stopCollabServer();
+});
+
+ipcMain.handle("collab:public-url", async () => {
+  if (!collabServer) return null;
+  try {
+    return await getPublicUrl(collabPort);
+  } catch {
+    return null;
+  }
 });
 
 ipcMain.handle("collab:server-status", () => {
