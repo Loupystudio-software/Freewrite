@@ -3,6 +3,8 @@ import { ArrowRight, Info, Trash2 } from "lucide-react";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { entryLabel } from "./NodeInspector";
+import { NamePicker } from "../lua/NamePicker";
+import { CONVERSATION_SEPARATOR } from "../../features/naming/pathTree";
 
 const PRIORITY_NAMES: Record<LinkPriority, string> = {
   Low: "Low",
@@ -60,23 +62,24 @@ export function ConnectionInspector({ connection, conversation }: { connection: 
 
       <div>
         <label className="text-fw-muted block mb-1">Leads to conversation</label>
-        <select
+        <NamePicker
+          ariaLabel="Leads to conversation"
           value={destConvId}
-          onChange={(e) => {
-            const conv = project?.conversations.find((c) => c.id === e.target.value);
+          nested
+          separator={CONVERSATION_SEPARATOR}
+          options={(project?.conversations ?? []).map((c) => ({
+            value: c.id,
+            label: c.id === conversation.id ? `${c.title} (this one)` : c.title,
+            disabled: !c.entries.some((x) => x.kind !== "start"),
+          }))}
+          onChange={(id) => {
+            const conv = project?.conversations.find((c) => c.id === id);
             const first = conv?.entries.find((x) => x.kind !== "start");
             if (!conv || !first) return;
             updateConnection(connection.id, { destConversationId: conv.id, destEntryId: first.id });
           }}
-          className={input}
-        >
-          {project?.conversations.map((c) => (
-            <option key={c.id} value={c.id} disabled={!c.entries.some((x) => x.kind !== "start")}>
-              {c.title}
-              {c.id === conversation.id ? " (this one)" : ""}
-            </option>
-          ))}
-        </select>
+          className="w-full !text-xs !py-1 !px-2"
+        />
       </div>
 
       <div>

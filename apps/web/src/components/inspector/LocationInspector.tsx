@@ -11,6 +11,8 @@ import { useLocationStore } from "../../stores/locationStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { DEFAULT_MAP_BACKGROUNDS } from "../../features/theme/themes";
+import { NamePicker } from "../lua/NamePicker";
+import { CONVERSATION_SEPARATOR } from "../../features/naming/pathTree";
 
 interface LocationInspectorProps {
   location: Location;
@@ -179,7 +181,21 @@ export function LocationInspector({
             <option value="document">Narrative Document</option>
           </select>
 
-          {el.linkedEntityType !== "none" && (
+          {el.linkedEntityType === "conversation" && (
+            <NamePicker
+              ariaLabel="Linked conversation"
+              value={el.linkedEntityId || ""}
+              nested
+              separator={CONVERSATION_SEPARATOR}
+              options={[
+                { value: "", label: "-- Select Target --" },
+                ...project.conversations.map((c) => ({ value: c.id, label: c.title })),
+              ]}
+              onChange={(id) => updateElement(location.id, el.id, { linkedEntityId: id || null })}
+              className="w-full !text-xs !py-1 !px-2 !rounded-sm"
+            />
+          )}
+          {el.linkedEntityType !== "none" && el.linkedEntityType !== "conversation" && (
             <select
               value={el.linkedEntityId || ""}
               onChange={(e) =>
@@ -198,12 +214,6 @@ export function LocationInspector({
                       {l.name}
                     </option>
                   ))}
-              {el.linkedEntityType === "conversation" &&
-                project.conversations.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
               {el.linkedEntityType === "actor" &&
                 project.actors.map((a) => (
                   <option key={a.id} value={a.id}>

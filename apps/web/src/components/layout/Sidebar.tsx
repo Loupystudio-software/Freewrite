@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import type { Conversation } from "@freewrite/core";
 import {
   ChevronRight,
+  Folder,
   FolderOpen,
   FilePlus,
   Plus,
@@ -29,6 +31,92 @@ import {
 } from "../../features/presence/presence";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { safeColor } from "../../features/cursors/cursorSkins";
+import {
+  buildPathTree,
+  CONVERSATION_SEPARATOR,
+  leavesOf,
+  splitPath,
+  type PathNode,
+} from "../../features/naming/pathTree";
+
+/** Pixels each conversation group level is indented by. */
+const INDENT = 12;
+
+/**
+ * Conversations whose titles hold "/" nest in folders, like DS4U's
+ * conversation picker: "PHONE/LoveLetter" sits in a "PHONE" folder.
+ */
+function ConversationTree({
+  node,
+  depth,
+  collapsed,
+  onToggleGroup,
+  renderLeaf,
+  renderGroupExtras,
+}: {
+  node: PathNode<Conversation>;
+  depth: number;
+  collapsed: ReadonlySet<string>;
+  onToggleGroup: (path: string) => void;
+  renderLeaf: (conv: Conversation, segment: string, depth: number) => React.ReactNode;
+  renderGroupExtras: (convs: Conversation[]) => React.ReactNode;
+}) {
+  return (
+    <ul className="space-y-0.5" role={depth === 0 ? "tree" : "group"}>
+      {node.children.map((child) => {
+        if (child.item) return renderLeaf(child.item, child.segment, depth);
+        const open = !collapsed.has(child.path);
+        const convs = leavesOf(child);
+        return (
+          <li key={`group:${child.path}`} role="treeitem" aria-expanded={open} data-testid="conversation-group">
+            <button
+              type="button"
+              data-sound="off"
+              onClick={() => onToggleGroup(child.path)}
+              style={{ paddingLeft: 4 + depth * INDENT }}
+              className="w-full flex items-center gap-1 pr-2 py-1.5 rounded-sm text-xs text-fw-text hover:bg-fw-bg transition-colors text-left"
+              title={`${child.path} (${convs.length} conversation${convs.length === 1 ? "" : "s"})`}
+            >
+              <ChevronRight
+                size={11}
+                className={`shrink-0 text-fw-muted transition-transform duration-200 ${open ? "rotate-90" : ""}`}
+              />
+              {open ? (
+                <FolderOpen size={13} className="shrink-0 opacity-70" />
+              ) : (
+                <Folder size={13} className="shrink-0 opacity-70" />
+              )}
+              <span className="truncate">{child.segment}</span>
+              {!open && (
+                <>
+                  <span className="text-[10px] text-fw-muted/80">{convs.length}</span>
+                  {renderGroupExtras(convs)}
+                </>
+              )}
+            </button>
+            <div
+              className={`grid transition-[grid-template-rows,opacity,visibility] duration-200 ease-out ${
+                open ? "grid-rows-[1fr] opacity-100 visible" : "grid-rows-[0fr] opacity-0 invisible"
+              }`}
+              aria-hidden={!open}
+            >
+              <div className="overflow-hidden min-h-0 pt-0.5">
+                <ConversationTree
+                  node={child}
+                  depth={depth + 1}
+                  collapsed={collapsed}
+                  onToggleGroup={onToggleGroup}
+                  renderLeaf={renderLeaf}
+                  renderGroupExtras={renderGroupExtras}
+                />
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** Dot in a collaborator's color while their work makes this item rumble. */
 function RumbleDot({ rumble }: { rumble: Rumble | undefined }) {
@@ -223,6 +311,37 @@ export function Sidebar({
     documents: true,
     locations: true,
   });
+  // Conversation groups ("PHONE" for "PHONE/LoveLetter") start unfolded too.
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleGroup = (path: string) => {
+    const folding = !collapsedGroups.has(path);
+    playFoldSound(!folding);
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (folding) next.add(path);
+      else next.delete(path);
+      return next;
+    });
+  };
+  const conversations = project?.conversations;
+  const conversationTree = useMemo(
+    () => buildPathTree(conversations ?? [], (c) => c.title, CONVERSATION_SEPARATOR),
+    [conversations]
+  );
+  // Opening a conversation from elsewhere (a jump link, the issues bar)
+  // unfolds the groups around it so the highlighted row is visible.
+  const activeTitle = conversations?.find((c) => c.id === activeConversationId)?.title;
+  useEffect(() => {
+    if (!activeTitle) return;
+    const parts = splitPath(activeTitle, CONVERSATION_SEPARATOR).slice(0, -1);
+    const ancestors = parts.map((_, i) => parts.slice(0, i + 1).join(CONVERSATION_SEPARATOR));
+    setCollapsedGroups((prev) => {
+      if (!ancestors.some((a) => prev.has(a))) return prev;
+      const next = new Set(prev);
+      for (const a of ancestors) next.delete(a);
+      return next;
+    });
+  }, [activeConversationId, activeTitle]);
   const toggleSection = (key: keyof typeof openSections) => {
     playFoldSound(!openSections[key]);
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -315,8 +434,12 @@ export function Sidebar({
                 )}
               </div>
             ) : (
-              <ul className="space-y-0.5">
-                {project.conversations.map((conv) => {
+              <ConversationTree
+                node={conversationTree}
+                depth={0}
+                collapsed={collapsedGroups}
+                onToggleGroup={toggleGroup}
+                renderLeaf={(conv, segment, depth) => {
                   const isActive =
                     viewMode === "canvas" && conv.id === activeConversationId;
                   return (
@@ -324,7 +447,8 @@ export function Sidebar({
                       key={conv.id}
                       onClick={() => openConversation(conv.id)}
                       {...hoverProps(conv.id)}
-                      className={`${rumbles[conv.id] ? "fw-rumble " : ""}group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${isActive
+                      style={{ paddingLeft: 8 + depth * INDENT }}
+                      className={`${rumbles[conv.id] ? "fw-rumble " : ""}group flex items-center justify-between pr-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${isActive
                         ? "bg-fw-bg text-fw-accent font-medium border-l-2 border-fw-accent"
                         : "text-fw-text hover:bg-fw-bg"
                         }`}
@@ -332,7 +456,7 @@ export function Sidebar({
                     >
                       <div className="flex items-center gap-1.5 truncate">
                         <MessageSquare size={13} className="shrink-0 opacity-70" />
-                        <span className="truncate">{conv.title}</span>
+                        <span className="truncate">{segment}</span>
                         {badge(conv.id)}
                         <RumbleDot rumble={rumbles[conv.id]} />
                       </div>
@@ -343,8 +467,20 @@ export function Sidebar({
                       />
                     </li>
                   );
-                })}
-              </ul>
+                }}
+                renderGroupExtras={(convs) => {
+                  // A folded group still shows who works inside it.
+                  const seen = new Map<string, FileOccupant>();
+                  for (const c of convs) for (const p of occupants[c.id] ?? []) seen.set(String(p.clientId), p);
+                  const rumble = convs.map((c) => rumbles[c.id]).find(Boolean);
+                  return (
+                    <>
+                      {showBadges && <FileBadge people={[...seen.values()]} />}
+                      <RumbleDot rumble={rumble} />
+                    </>
+                  );
+                }}
+              />
             )}
           </SidebarSection>
         )}

@@ -1,50 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { buildPathTree, findGroup, parentPath, type PathNode } from "../../features/naming/pathTree";
 
 export interface NameOption {
   /** Value stored in the row (for variables, the DS4U table index). */
   value: string;
-  /** Display name; "." splits it into submenus (Global.Temperature). */
+  /** Display name; the separator splits it into submenus (Global.Temperature). */
   label: string;
+  /** Shown but can't be picked. */
+  disabled?: boolean;
 }
 
-interface MenuNode {
-  segment: string;
-  path: string;
-  option?: NameOption;
-  children: MenuNode[];
-}
-
-function buildTree(options: NameOption[], nested: boolean): MenuNode {
-  const root: MenuNode = { segment: "", path: "", children: [] };
-  for (const opt of options) {
-    const parts = nested ? opt.label.split(".").filter(Boolean) : [];
-    if (parts.length === 0) parts.push(opt.label || opt.value);
-    let node = root;
-    for (let i = 0; i < parts.length - 1; i++) {
-      let group = node.children.find((c) => c.segment === parts[i] && !c.option);
-      if (!group) {
-        group = { segment: parts[i], path: parts.slice(0, i + 1).join("."), children: [] };
-        node.children.push(group);
-      }
-      node = group;
-    }
-    node.children.push({ segment: parts[parts.length - 1], path: opt.label, option: opt, children: [] });
-  }
-  return root;
-}
-
-function findNode(root: MenuNode, path: string): MenuNode {
-  if (!path) return root;
-  let node = root;
-  for (const part of path.split(".")) {
-    const next = node.children.find((c) => c.segment === part && !c.option);
-    if (!next) return root;
-    node = next;
-  }
-  return node;
-}
+type MenuNode = PathNode<NameOption>;
 
 interface NamePickerProps {
   value: string;
@@ -53,8 +21,10 @@ interface NamePickerProps {
   placeholder?: string;
   ariaLabel: string;
   className?: string;
-  /** Split dotted labels into submenus (variables, functions). */
+  /** Split labels into submenus on the separator (variables, functions, conversations). */
   nested?: boolean;
+  /** What splits labels into submenus: "." (Lua names, default) or "/" (conversations). */
+  separator?: string;
   /** Show only the last dotted segment on the button (functions). */
   leafLabel?: boolean;
   /** Offers a "New …" entry that creates an option from typed text. */
@@ -79,6 +49,7 @@ export function NamePicker({
   ariaLabel,
   className = "",
   nested = false,
+  separator = ".",
   leafLabel = false,
   create,
 }: NamePickerProps) {
@@ -90,15 +61,13 @@ export function NamePicker({
   const [creating, setCreating] = useState<string | null>(null);
   const [createError, setCreateError] = useState("");
   const tree = useMemo(
-    () => buildTree(options, nested),
-    [options, nested]
+    () => buildPathTree(options, (o) => o.label || o.value, separator, nested),
+    [options, nested, separator]
   );
   const current = options.find((o) => o.value === value);
 
   const openMenu = () => {
-    const label = current?.label ?? "";
-    const parent = nested && label.includes(".") ? label.slice(0, label.lastIndexOf(".")) : "";
-    setPath(parent);
+    setPath(nested && current ? parentPath(current.label, separator) : "");
     setRect(buttonRef.current?.getBoundingClientRect() ?? null);
     setOpen(true);
   };
@@ -133,12 +102,13 @@ export function NamePicker({
     };
   }, [open]);
 
-  const level = findNode(tree, path);
+  const level = findGroup(tree, path, separator);
+  const up = () => setPath(parentPath(path, separator));
 
   const onMenuKey = (e: React.KeyboardEvent) => {
     const inField = (e.target as HTMLElement).closest("input, select");
     if (inField && e.key !== "Escape") return;
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>("button") ?? []);
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? []);
     const idx = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
       e.preventDefault();
@@ -153,7 +123,7 @@ export function NamePicker({
       items[(idx - 1 + items.length) % items.length]?.focus();
     } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && path) {
       e.preventDefault();
-      setPath(path.includes(".") ? path.slice(0, path.lastIndexOf(".")) : "");
+      up();
     }
   };
 
@@ -174,7 +144,7 @@ export function NamePicker({
         className={`flex items-center justify-between gap-1 min-w-0 bg-fw-bg border border-fw-border rounded px-1.5 py-0.5 text-[11px] text-left hover:border-fw-accent/60 focus:outline-none focus:border-fw-accent ${className}`}
       >
         <span className={`truncate ${current || value ? "text-fw-text" : "text-fw-muted"}`}>
-          {(leafLabel && current ? current.label.split(".").pop() : current?.label) ?? (value || placeholder)}
+          {(leafLabel && current ? current.label.split(separator).pop() : current?.label) ?? (value || placeholder)}
         </span>
         <ChevronDown size={11} className="shrink-0 text-fw-muted" />
       </button>
@@ -198,7 +168,7 @@ export function NamePicker({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => setPath(path.includes(".") ? path.slice(0, path.lastIndexOf(".")) : "")}
+                onClick={up}
                 className="w-full flex items-center gap-1 px-2 py-1 text-fw-muted hover:bg-fw-surface focus:bg-fw-surface focus:outline-none border-b border-fw-border mb-1"
               >
                 <ChevronLeft size={11} /> {path}
@@ -206,7 +176,7 @@ export function NamePicker({
             )}
             {level.children.length === 0 && <div className="px-2 py-1 text-fw-muted italic">Nothing defined yet</div>}
             {level.children.map((node) =>
-              !node.option ? (
+              !node.item ? (
                 <button
                   key={`g:${node.path}`}
                   type="button"
@@ -226,17 +196,18 @@ export function NamePicker({
                 </button>
               ) : (
                 <button
-                  key={`o:${node.option!.value}`}
+                  key={`o:${node.item!.value}`}
                   type="button"
                   role="menuitem"
-                  data-current={node.option!.value === value ? "" : undefined}
+                  data-current={node.item!.value === value ? "" : undefined}
+                  disabled={node.item!.disabled}
                   onClick={() => {
-                    onChange(node.option!.value);
+                    onChange(node.item!.value);
                     setOpen(false);
                     buttonRef.current?.focus();
                   }}
-                  className={`w-full text-left px-2 py-1 truncate hover:bg-fw-surface focus:bg-fw-surface focus:outline-none ${
-                    node.option!.value === value ? "text-fw-accent font-semibold" : "text-fw-text"
+                  className={`w-full text-left px-2 py-1 truncate hover:bg-fw-surface focus:bg-fw-surface focus:outline-none disabled:opacity-40 disabled:pointer-events-none ${
+                    node.item!.value === value ? "text-fw-accent font-semibold" : "text-fw-text"
                   }`}
                 >
                   {node.segment}
@@ -249,7 +220,7 @@ export function NamePicker({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setCreating(path ? `${path}.` : "");
+                    setCreating(path ? `${path}${separator}` : "");
                     setCreateError("");
                   }}
                   className="w-full flex items-center gap-1 px-2 py-1 mt-1 border-t border-fw-border text-fw-accent hover:bg-fw-surface focus:bg-fw-surface focus:outline-none"
@@ -277,7 +248,7 @@ export function NamePicker({
                       autoFocus
                       aria-label={create.label}
                       value={creating}
-                      placeholder="Name (dots make groups)"
+                      placeholder={separator === "." ? "Name (dots make groups)" : `Name (${separator} makes groups)`}
                       onChange={(e) => {
                         setCreating(e.target.value);
                         setCreateError("");
