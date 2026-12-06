@@ -11,12 +11,19 @@ export interface Toast {
   leaving: boolean;
 }
 
+/** Which button closed a confirmation: the main one, the optional second one, or Cancel. */
+export type ConfirmChoice = "confirm" | "alternate" | "cancel";
+
 export interface ConfirmRequest {
   title: string;
   message: string;
   confirmLabel: string;
+  /** A second action shown between Cancel and the main button, e.g. "Quit without saving". */
+  alternateLabel?: string;
   danger: boolean;
-  resolve: (ok: boolean) => void;
+  /** Paints the second action red rather than the main one. */
+  alternateDanger: boolean;
+  resolve: (choice: ConfirmChoice) => void;
 }
 
 interface FeedbackState {
@@ -69,24 +76,41 @@ export function toast(
 }
 
 /** An in-app replacement for window.confirm. Resolves true when the user confirms. */
-export function confirmAction(options: {
+export async function confirmAction(options: {
   title: string;
   message: string;
   confirmLabel?: string;
   danger?: boolean;
 }): Promise<boolean> {
+  return (await chooseAction(options)) === "confirm";
+}
+
+/**
+ * Like confirmAction, with an optional second action (alternateLabel).
+ * Resolves with the button the user picked; Escape and clicking outside cancel.
+ */
+export function chooseAction(options: {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  alternateLabel?: string;
+  danger?: boolean;
+  alternateDanger?: boolean;
+}): Promise<ConfirmChoice> {
   // Only one confirmation can be open; a new one cancels the previous.
-  useFeedbackStore.getState().confirm?.resolve(false);
+  useFeedbackStore.getState().confirm?.resolve("cancel");
   return new Promise((resolve) => {
     useFeedbackStore.setState({
       confirm: {
         title: options.title,
         message: options.message,
         confirmLabel: options.confirmLabel ?? "Confirm",
+        alternateLabel: options.alternateLabel,
         danger: options.danger ?? false,
-        resolve: (ok) => {
+        alternateDanger: options.alternateDanger ?? false,
+        resolve: (choice) => {
           useFeedbackStore.setState({ confirm: null });
-          resolve(ok);
+          resolve(choice);
         },
       },
     });

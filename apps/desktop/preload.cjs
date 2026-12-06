@@ -19,4 +19,7 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   checkCertificate: (certPath, keyPath) => ipcRenderer.invoke("collab:check-certificate", certPath, keyPath),
   pickFile: (kind) => ipcRenderer.invoke("collab:pick-file", kind),
   onCertificateError: subscribe("collab:certificate-error"),
+  setUnsavedChanges: (dirty) => ipcRenderer.send("app:unsaved-changes", Boolean(dirty)),
+  onCloseRequested: subscribe("app:close-requested"),
+  confirmClose: () => ipcRenderer.send("app:confirm-close"),
 });
