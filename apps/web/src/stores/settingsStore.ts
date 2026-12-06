@@ -35,6 +35,7 @@ const FILE_BADGES_KEY = "fw_file_badges";
 const SERVER_URL_KEY = "fw_collab_server_url";
 /** Shared with the Collaborate dialog, which reads and writes the same key. */
 export const HOST_PORT_KEY = "fw_collab_port";
+const HOST_UPNP_KEY = "fw_host_upnp";
 
 /**
  * Which line of a dialogue node double-click editing on the canvas changes:
@@ -190,6 +191,9 @@ interface SettingsStoreState {
   setDefaultServerUrl: (value: string) => void;
   hostPort: number;
   setHostPort: (value: number) => void;
+  /** Ask the router to forward the host port (UPnP) while hosting. Off by default. */
+  hostUpnp: boolean;
+  setHostUpnp: (value: boolean) => void;
 }
 
 export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
@@ -376,5 +380,10 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     const p = Math.max(1, Math.min(65535, Math.round(value) || DEFAULT_HOST_PORT));
     write(HOST_PORT_KEY, String(p));
     set({ hostPort: p });
+  },
+  hostUpnp: readBool(HOST_UPNP_KEY, false),
+  setHostUpnp: (value) => {
+    write(HOST_UPNP_KEY, String(value));
+    set({ hostUpnp: value });
   },
 }));

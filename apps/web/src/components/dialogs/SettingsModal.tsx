@@ -672,7 +672,8 @@ function CursorRateRow() {
 }
 
 function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void }) {
-  const { defaultServerUrl, setDefaultServerUrl, hostPort, setHostPort } = useSettingsStore();
+  const { defaultServerUrl, setDefaultServerUrl, hostPort, setHostPort, hostUpnp, setHostUpnp } =
+    useSettingsStore();
   const [url, setUrl] = useState(defaultServerUrl);
   const [port, setPort] = useState(String(hostPort));
   const isDesktop = Boolean(window.freewriteDesktop?.isDesktop);
@@ -730,6 +731,15 @@ function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void })
             className={`${inputClass} w-24 font-mono`}
           />
         </Row>
+        {isDesktop && (
+          <Row
+            label="Automatic port forwarding (UPnP)"
+            hint="While you host, asks your router to open the host port to the internet, and closes it when you stop. Never changes a forward that points to another device."
+            htmlFor="set-upnp"
+          >
+            <Toggle id="set-upnp" checked={hostUpnp} onChange={setHostUpnp} />
+          </Row>
+        )}
         <Row label="Start, stop and share the server" hint="Live controls are in the Collaborate dialog.">
           <button
             onClick={onOpenCollaboration}

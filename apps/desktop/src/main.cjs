@@ -3,30 +3,27 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const https = require("https");
+const http = require("http");
+const crypto = require("crypto");
 const { Server } = require("@hocuspocus/server");
 const Y = require("yjs");
 // Roles, room password, file locks and host-only session settings. Bundled from
 // the standalone server's source by esbuild (see the "build" script).
 const { createRoomPolicy } = require("../../server/src/roomPolicy.ts");
+const { createPortMapper } = require("./portMapper.cjs");
 
 // Replaced at build time by build.cjs (scripts/version.cjs).
 const FREEWRITE_VERSION = typeof __FREEWRITE_VERSION__ === "string" ? __FREEWRITE_VERSION__ : "unknown";
 
 let collabServer = null;
 let collabPort = 1234;
+// Answered at PROBE_PATH so the port mapper can tell its own server apart from
+// anything else that happens to answer on the public address.
+let probeToken = null;
+const PROBE_PATH = "/.well-known/freewrite-probe";
 
 function getLocalUrls(port) {
-  const urls = [`ws://localhost:${port}`];
-  const interfaces = os.networkInterfaces();
-  for (const ifaceList of Object.values(interfaces)) {
-    if (!ifaceList) continue;
-    for (const iface of ifaceList) {
-      if (iface.family === "IPv4" && !iface.internal) {
-        urls.push(`ws://${iface.address}:${port}`);
-      }
-    }
-  }
-  return urls;
+  return [`ws://localhost:${port}`, ...localIPv4Addresses().map((ip) => `ws://${ip}:${port}`)];
 }
 
 // Public IP lookup for the Host menu. Uses ipify (https://www.ipify.org): open
@@ -97,15 +94,61 @@ async function getPublicIp() {
   return publicIpPending;
 }
 
+function localIPv4Addresses() {
+  const out = [];
+  for (const ifaceList of Object.values(os.networkInterfaces())) {
+    for (const iface of ifaceList || []) {
+      if (iface.family === "IPv4" && !iface.internal) out.push(iface.address);
+    }
+  }
+  return out;
+}
+
+// True when http://ip:port reaches this app's server (through the router's
+// public side, which needs the router to support hairpinning).
+function probeServer(ip, port) {
+  const token = probeToken;
+  if (!token) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const req = http.get(
+      { host: ip, port, path: PROBE_PATH, timeout: 2500, headers: { "User-Agent": "Freewrite" } },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          body += chunk;
+          if (body.length > 256) req.destroy();
+        });
+        res.on("end", () => resolve(res.statusCode === 200 && body.trim() === token));
+        res.on("error", () => resolve(false));
+      }
+    );
+    req.on("timeout", () => req.destroy());
+    req.on("error", () => resolve(false));
+  });
+}
+
+const portMapper = createPortMapper({
+  getPublicIp: () => getPublicIp(),
+  probe: probeServer,
+  localAddresses: localIPv4Addresses,
+  onChange: (status) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send("collab:port-mapping", status);
+    }
+  },
+});
+
 async function getPublicUrl(port) {
-  const ip = await getPublicIp();
+  const mapped = portMapper.status();
+  const ip = (await getPublicIp()) || (mapped.port === port ? mapped.externalIp : null);
   if (!ip) return null;
   // Already reachable directly (no NAT): the LAN list shows it.
   if (getLocalUrls(port).includes(`ws://${ip}:${port}`)) return null;
   return `ws://${ip}:${port}`;
 }
 
-async function startCollabServer(requestedPort) {
+async function startCollabServer(requestedPort, options = {}) {
   const port = Number(requestedPort) || 1234;
   if (port < 1 || port > 65535) {
     throw new Error("Port must be between 1 and 65535.");
@@ -123,6 +166,14 @@ async function startCollabServer(requestedPort) {
   const server = Server.configure({
     port,
     ...createRoomPolicy(Y, { version: FREEWRITE_VERSION }),
+    async onRequest({ request, response }) {
+      if (request.url === PROBE_PATH && probeToken) {
+        response.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
+        response.end(probeToken);
+        // Rejecting with nothing stops Hocuspocus's default "OK" answer.
+        throw null;
+      }
+    },
     async onLoadDocument(data) {
       const safeName = data.documentName.replace(/[^a-zA-Z0-9_-]/g, "_");
       const filePath = path.join(dataDir, `${safeName}.ydoc`);
@@ -148,9 +199,12 @@ async function startCollabServer(requestedPort) {
     },
   });
 
+  probeToken = crypto.randomBytes(16).toString("hex");
   await server.listen();
   collabServer = server;
   collabPort = port;
+  // Runs in the background; progress arrives as "collab:port-mapping" events.
+  portMapper.start(port, { enabled: Boolean(options.upnp) });
   return {
     running: true,
     port: collabPort,
@@ -159,6 +213,8 @@ async function startCollabServer(requestedPort) {
 }
 
 async function stopCollabServer() {
+  await portMapper.stop().catch(() => {});
+  probeToken = null;
   if (collabServer) {
     try {
       await collabServer.destroy();
@@ -170,9 +226,9 @@ async function stopCollabServer() {
   return { running: false, port: collabPort, urls: [] };
 }
 
-ipcMain.handle("collab:start-server", async (_event, port) => {
+ipcMain.handle("collab:start-server", async (_event, port, options) => {
   try {
-    return await startCollabServer(port);
+    return await startCollabServer(port, options && typeof options === "object" ? options : {});
   } catch (err) {
     return {
       running: false,
@@ -194,6 +250,15 @@ ipcMain.handle("collab:public-url", async () => {
   } catch {
     return null;
   }
+});
+
+ipcMain.handle("collab:port-mapping-status", () => portMapper.status());
+
+// Re-runs the check, e.g. after the host turns UPnP on or fixes the router.
+ipcMain.handle("collab:retry-port-mapping", (_event, options) => {
+  if (!collabServer) return portMapper.status();
+  portMapper.start(collabPort, { enabled: Boolean(options && options.upnp) });
+  return portMapper.status();
 });
 
 ipcMain.handle("collab:server-status", () => {
@@ -264,8 +329,16 @@ app.whenReady().then(() => {
   });
 });
 
-app.on("will-quit", () => {
-  stopCollabServer().catch(() => {});
+// Remove the router forward before quitting, so the router is left as it was.
+// Capped, so an unresponsive router can't hold the app open.
+let quitting = false;
+app.on("before-quit", (event) => {
+  if (quitting || (!collabServer && !portMapper.hasMapping())) return;
+  event.preventDefault();
+  quitting = true;
+  Promise.race([stopCollabServer(), new Promise((r) => setTimeout(r, 4000))])
+    .catch(() => {})
+    .finally(() => app.quit());
 });
 
 app.on("window-all-closed", () => {

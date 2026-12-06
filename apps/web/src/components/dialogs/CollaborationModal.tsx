@@ -28,6 +28,7 @@ import {
   type Role,
 } from "../../features/collaboration/roles";
 import { RoomAccess } from "./RoomAccess";
+import { PortForwardStatus, type PortMappingStatus } from "./PortForwardStatus";
 
 interface DesktopServerStatus {
   running: boolean;
@@ -41,11 +42,15 @@ declare global {
     freewriteDesktop?: {
       isDesktop: boolean;
       platform: string;
-      startServer?: (port: number) => Promise<DesktopServerStatus>;
+      startServer?: (port: number, options?: { upnp?: boolean }) => Promise<DesktopServerStatus>;
       stopServer?: () => Promise<DesktopServerStatus>;
       getServerStatus?: () => Promise<DesktopServerStatus>;
       /** Public ws:// address while hosting, or null when it can't be found. */
       getPublicUrl?: () => Promise<string | null>;
+      /** Port forwarding (UPnP) state while hosting; pushed through onPortMapping. */
+      getPortMapping?: () => Promise<PortMappingStatus>;
+      retryPortMapping?: (options: { upnp: boolean }) => Promise<PortMappingStatus>;
+      onPortMapping?: (callback: (status: PortMappingStatus) => void) => () => void;
     };
   }
 }
@@ -70,6 +75,9 @@ export function CollaborationModal({ onClose }: Props) {
       "my-project"
   );
   const setHostPort = useSettingsStore((s) => s.setHostPort);
+  const hostUpnp = useSettingsStore((s) => s.hostUpnp);
+  const setHostUpnp = useSettingsStore((s) => s.setHostUpnp);
+  const [portMapping, setPortMapping] = useState<PortMappingStatus | null>(null);
   const [port, setPort] = useState<number>(() => useSettingsStore.getState().hostPort);
   const [serverUrl, setServerUrl] = useState(() => {
     const { defaultServerUrl, hostPort } = useSettingsStore.getState();
@@ -109,9 +117,14 @@ export function CollaborationModal({ onClose }: Props) {
       });
     }
 
+    const desktop = window.freewriteDesktop;
+    const unsubMapping = desktop?.onPortMapping?.(setPortMapping);
+    desktop?.getPortMapping?.().then(setPortMapping).catch(() => {});
+
     return () => {
       unsubStatus();
       unsubCollab();
+      unsubMapping?.();
     };
   }, [isDesktop]);
 
@@ -129,7 +142,7 @@ export function CollaborationModal({ onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [hostStatus.running, hostStatus.port]);
+  }, [hostStatus.running, hostStatus.port, portMapping?.externalIp]);
 
   const handleNameChange = (val: string) => {
     setUserName(val);
@@ -158,7 +171,7 @@ export function CollaborationModal({ onClose }: Props) {
     setIsBusy(true);
     setHostError(null);
     try {
-      const res = await window.freewriteDesktop.startServer(port);
+      const res = await window.freewriteDesktop.startServer(port, { upnp: hostUpnp });
       setHostStatus(res);
       if (res.error) {
         setHostError(res.error);
@@ -172,6 +185,14 @@ export function CollaborationModal({ onClose }: Props) {
     } finally {
       setIsBusy(false);
     }
+  };
+
+  const handleRetryMapping = async (enableUpnp: boolean) => {
+    const desktop = window.freewriteDesktop;
+    if (!desktop?.retryPortMapping) return;
+    if (enableUpnp) setHostUpnp(true);
+    const res = await desktop.retryPortMapping({ upnp: enableUpnp || hostUpnp }).catch(() => null);
+    if (res) setPortMapping(res);
   };
 
   const handleStopHost = async () => {
@@ -357,6 +378,21 @@ export function CollaborationModal({ onClose }: Props) {
               )}
             </div>
 
+            {isDesktop && !hostStatus.running && (
+              <label
+                className="flex items-center gap-1.5 text-[11px] text-fw-muted cursor-pointer select-none w-fit"
+                title="While you host, asks your router to open this port to the internet, and closes it when you stop. Never changes a forward that points to another device."
+              >
+                <input
+                  type="checkbox"
+                  checked={hostUpnp}
+                  onChange={(e) => setHostUpnp(e.target.checked)}
+                  className="accent-emerald-500"
+                />
+                Forward the port on my router automatically (UPnP)
+              </label>
+            )}
+
             {hostError && (
               <div className="text-[11px] text-red-400 bg-red-950/30 border border-red-800/50 rounded px-2 py-1">
                 Failed to start server: {hostError}
@@ -366,9 +402,7 @@ export function CollaborationModal({ onClose }: Props) {
             {hostStatus.running && hostStatus.urls.length > 0 && (
               <div className="space-y-1 pt-1">
                 <div className="text-[10px] text-fw-muted">
-                  Share one of these WebSocket URLs with teammates (forward port{" "}
-                  <span className="font-mono text-fw-text">{hostStatus.port}</span>{" "}
-                  for internet play):
+                  Share one of these WebSocket URLs with teammates:
                 </div>
                 {hostStatus.urls.map((u) => (
                   <div
@@ -386,7 +420,7 @@ export function CollaborationModal({ onClose }: Props) {
                   </div>
                 ))}
                 {publicUrl && (
-                  <div title="Public address: teammates outside your network can join only if this port is forwarded on your router.">
+                  <div title="Public address, for teammates outside your network.">
                     <div className="flex items-center justify-between bg-fw-panel border border-fw-border/60 rounded px-2 py-1 font-mono text-[11px]">
                       <span className="text-emerald-300 truncate">{publicUrl}</span>
                       <button
@@ -397,13 +431,15 @@ export function CollaborationModal({ onClose }: Props) {
                         {copiedUrl === publicUrl ? <Check size={12} /> : <Copy size={12} />}
                       </button>
                     </div>
-                    <div className="text-[10px] text-fw-muted pt-0.5">
-                      Public address, works over the internet once port{" "}
-                      <span className="font-mono text-fw-text">{hostStatus.port}</span> is
-                      forwarded on your router.
-                    </div>
                   </div>
                 )}
+                <PortForwardStatus
+                  status={portMapping && portMapping.port === hostStatus.port ? portMapping : null}
+                  port={hostStatus.port}
+                  upnpEnabled={hostUpnp}
+                  busy={isBusy}
+                  onRetry={handleRetryMapping}
+                />
               </div>
             )}
           </div>
