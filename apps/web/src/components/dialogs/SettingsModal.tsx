@@ -227,6 +227,18 @@ function LocalTab() {
             onChange={s.setTypingSounds}
           />
         </Row>
+        <Row
+          label="Drag, scroll and menus"
+          hint="Soft sounds when you pick up or drop something, scroll, or choose from a dropdown."
+          htmlFor="set-motion-sounds"
+        >
+          <Toggle
+            id="set-motion-sounds"
+            checked={s.motionSounds}
+            disabled={!s.soundEnabled}
+            onChange={s.setMotionSounds}
+          />
+        </Row>
         <div className="px-3 py-2.5">
           <div className="flex items-center justify-between mb-2">
             <div>
@@ -547,7 +559,7 @@ function CursorSettings() {
           onChange={s.setCursorLabels}
         />
       </Row>
-      <Row label="Cursor colors" hint="Each person's own color, or one calm color for everyone." htmlFor="set-cursor-colors">
+      <Row label="Cursor colors" hint="Each person's own color, a color per role, or one calm color for everyone." htmlFor="set-cursor-colors">
         <select
           id="set-cursor-colors"
           value={s.cursorColorMode}
@@ -555,6 +567,7 @@ function CursorSettings() {
           className={selectClass}
         >
           <option value="user">Their colors</option>
+          <option value="role">By role</option>
           <option value="single">One color</option>
         </select>
       </Row>
@@ -612,6 +625,18 @@ function CursorSettings() {
           checked={s.actionSounds}
           disabled={!s.soundEnabled}
           onChange={s.setActionSounds}
+        />
+      </Row>
+      <Row
+        label="Typing on hover"
+        hint="Hover a file in the sidebar to faintly hear someone typing in it."
+        htmlFor="set-hover-typing"
+      >
+        <Toggle
+          id="set-hover-typing"
+          checked={s.hoverTypingSound}
+          disabled={!s.soundEnabled}
+          onChange={s.setHoverTypingSound}
         />
       </Row>
       <Row

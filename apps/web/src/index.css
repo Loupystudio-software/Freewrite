@@ -294,6 +294,9 @@ button:not(:disabled):active,
 
 :root[data-theme]:not([data-theme="default"]) {
   --fw-canvas-bg: rgb(var(--fw-canvas));
+  /* Location maps left on their default background follow the theme. The
+     default theme leaves this unset, so maps keep their saved color there. */
+  --fw-map-bg: rgb(var(--fw-canvas));
 }
 :root[data-theme-mode="dark"]:not([data-theme="default"]) {
   --fw-deep: color-mix(in srgb, rgb(var(--fw-surface)) 82%, black);
@@ -302,6 +305,7 @@ button:not(:disabled):active,
 /* Light themes tint node cards from the panel color instead of near-black. */
 :root[data-theme-mode="light"] {
   --fw-deep: rgb(var(--fw-surface));
+  --fw-map-grid: rgb(var(--fw-text) / 0.07);
   --fw-minimap-mask: rgb(var(--fw-canvas) / 0.65);
   --fw-node-start: color-mix(in srgb, rgb(var(--c-green-500)) 10%, rgb(var(--fw-panel)));
   --fw-node-dialogue: color-mix(in srgb, rgb(var(--c-blue-500)) 10%, rgb(var(--fw-panel)));

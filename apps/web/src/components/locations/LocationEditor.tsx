@@ -42,6 +42,7 @@ import {
 } from "../../features/presence/presence";
 import { RemoteCursors } from "../presence/RemoteCursors";
 import { OffscreenPings } from "../presence/OffscreenPings";
+import { mapBackground } from "../../features/theme/themes";
 
 interface LocationEditorProps {
   location: Location;
@@ -661,10 +662,10 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           data-fw-trail-bounds
           className="flex-1 relative overflow-hidden"
           style={{
-            backgroundColor: location.backgroundColor || "#14161b",
+            backgroundColor: mapBackground(location.backgroundColor),
             backgroundImage: showGrid
-              ? `linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
-                 linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)`
+              ? `linear-gradient(to right, var(--fw-map-grid, rgba(255,255,255,0.05)) 1px, transparent 1px),
+                 linear-gradient(to bottom, var(--fw-map-grid, rgba(255,255,255,0.05)) 1px, transparent 1px)`
               : undefined,
             backgroundSize: showGrid
               ? `${GRID_SIZE * zoom}px ${GRID_SIZE * zoom}px`
@@ -696,6 +697,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                 return (
                   <div
                     key={el.id}
+                    data-fw-draggable
                     onMouseDown={(e) => handleElementMouseDown(e, el)}
                     style={{
                       position: "absolute",
@@ -747,6 +749,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                 return (
                   <div
                     key={el.id}
+                    data-fw-draggable
                     onMouseDown={(e) => handleElementMouseDown(e, el)}
                     onDoubleClick={(e) => {
                       e.stopPropagation();
@@ -802,6 +805,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                 return (
                   <div
                     key={el.id}
+                    data-fw-draggable
                     onMouseDown={(e) => handleElementMouseDown(e, el)}
                     onDoubleClick={(e) => {
                       e.stopPropagation();
@@ -886,7 +890,8 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                     <g
                       key={el.id}
                       style={{ pointerEvents: "auto", cursor: el.locked ? "default" : "move" }}
-                      onMouseDown={(e) => handleElementMouseDown(e as any, el)}
+                    data-fw-draggable
+                    onMouseDown={(e) => handleElementMouseDown(e as any, el)}
                       onDoubleClick={(e) => {
                         e.stopPropagation();
                         handleElementDoubleClick(el);
@@ -921,7 +926,8 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                     <g
                       key={el.id}
                       style={{ pointerEvents: "auto", cursor: el.locked ? "default" : "move" }}
-                      onMouseDown={(e) => handleElementMouseDown(e as any, el)}
+                    data-fw-draggable
+                    onMouseDown={(e) => handleElementMouseDown(e as any, el)}
                     >
                       <polyline
                         points={ptsStr}

@@ -80,3 +80,15 @@ export function initUiTheme(): void {
     if (state.uiTheme !== prev.uiTheme) apply();
   });
 }
+
+/**
+ * Background colors a location map gets when nobody picked one (the editor's
+ * and the file format's defaults). Maps with these follow the visual theme.
+ */
+export const DEFAULT_MAP_BACKGROUNDS = ["", "#14161b", "#16181d"];
+
+/** CSS background for a location map: the theme's canvas color unless the user chose a color. */
+export function mapBackground(saved: string | undefined): string {
+  const color = saved || "#14161b";
+  return DEFAULT_MAP_BACKGROUNDS.includes(color.toLowerCase()) ? `var(--fw-map-bg, ${color})` : color;
+}
