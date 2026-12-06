@@ -102,13 +102,13 @@ address between customers (UPnP then reports "double NAT").
 
 ## Standalone server
 
-The standalone server (`pnpm server`, `apps/server`) serves `wss://` when both
+The standalone server (`pnpm run server`, `apps/server`) serves `wss://` when both
 of these are set to PEM files:
 
 ```
 FREEWRITE_TLS_CERT=/path/to/fullchain.pem \
 FREEWRITE_TLS_KEY=/path/to/privkey.pem \
-PORT=1234 pnpm server
+PORT=1234 pnpm run server
 ```
 
 It checks the files the same way as the desktop app, and stops with a clear

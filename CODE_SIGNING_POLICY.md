@@ -2,11 +2,11 @@
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-This policy covers the Windows programs Freewrite publishes on its [Releases](https://github.com/Loupystudio-software/Freewrite/releases) page: `freewrite.setup.exe`, `freewrite.portable.exe` and the `Freewrite.exe` inside `freewrite.zip`.
+This policy covers the Windows programs Freewrite publishes on its [Releases](https://github.com/Loupystudio-software/Freewrite/releases) page: `freewrite.setup.exe` and `freewrite.portable.exe`.
 
 ## What gets signed
 
-- Only binaries built from this repository's source code are signed. They are built by the GitHub Actions workflow [`.github/workflows/nightly.yml`](.github/workflows/nightly.yml), which is part of the source code. Nothing built on a personal computer is signed.
+- Only binaries built from this repository's source code are signed. They are built by the GitHub Actions workflow [`.github/workflows/build.yml`](.github/workflows/build.yml), which is part of the source code. Nothing built on a personal computer is signed.
 - Every build carries the product name `Freewrite` and the same version number across all of its files (see [Versions](README.md#versions)).
 - Third-party libraries bundled with Freewrite (such as Electron) keep their own upstream signatures, or are shipped unsigned when upstream does not sign them. We do not sign software we did not build.
 - Every signing request is approved by hand by an approver listed below. Nothing is signed automatically.

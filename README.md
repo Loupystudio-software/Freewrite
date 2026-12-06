@@ -20,7 +20,7 @@ Inspired (& integrated) with: Pixel Crusher's Dialogue System for Unity, Articy:
 
 To try the tool, simply click [here](https://loupystudio-software.github.io/Freewrite/)!
 
-- Alternatively, if you wanna use it locally (or host a collab server), simply download the [latest version](https://github.com/Loupystudio-software/Freewrite/archive/refs/heads/main.zip), and start the app through start.bat or start.sh.
+- Alternatively, if you wanna use it locally (or host a collab server), simply download `freewrite.tar.gz` from the [latest release](https://github.com/Loupystudio-software/Freewrite/releases/latest) (or the [current source](https://github.com/Loupystudio-software/Freewrite/archive/refs/heads/main.zip)), unpack it and start the app through start.bat or start.sh. You need [Node.js](https://nodejs.org/) 20 or later; the first start installs the rest.
 - To collaborate, open port 1234 on the server's router (user who will host the files) and join through the address provided in the shell.
 - The desktop app can open the port for you (Settings > Server > Automatic port forwarding, UPnP), and can host over an encrypted `wss://` connection: see [Secure hosting](docs/secure-hosting.md).
 - As of now, collaboration is not fully supported in the online version, so make sure to download the tool. You may need NPM to run the tool locally.
@@ -36,7 +36,7 @@ Windows builds are signed for free through the open source program of SignPath (
 
 ## Versions
 
-Freewrite versions read `Major.Minor.Week`, plus `nN` for nightly builds: `0.1.49n2` is the second nightly build of week 49 for version 0.1. Major and minor are set in `version.json`; the week is the ISO week of the build. Everyone in a collaboration room should run the same version: the app warns when you join a server that runs another one.
+Freewrite versions read `Major.Minor.Week`, plus `nN` for nightly builds: `0.1.49n2` is the second nightly build of week 49 for version 0.1. A beta is released every week at midnight at the end of Sunday (Paris time) and named after the week that ends, such as `0.1.50`; another release in the same week takes the next letter (`0.1.49b`). Nightlies run every morning at 09:00 Paris time. Major and minor are set in `version.json`; the week is the ISO week of the build. Everyone in a collaboration room should run the same version: the app warns when you join a server that runs another one.
 
 ## Development
 
@@ -51,7 +51,7 @@ pnpm dev
 pnpm build
 ```
 
-Desktop builds: `pnpm build && pnpm --filter @freewrite/desktop pack:win` (or `pack:linux`, `pack:mac`). Releases are built by `.github/workflows/nightly.yml`, which you can also run by hand from the Actions tab.
+Desktop builds: `pnpm build && pnpm --filter @freewrite/desktop pack:win` (or `pack:linux`, `pack:mac`). Releases are built by `.github/workflows/build.yml` and published by `nightly.yml` (pre-releases) and `beta.yml` (weekly releases), which you can also run by hand from the Actions tab.
 
 ## Project
 
