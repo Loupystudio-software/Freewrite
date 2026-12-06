@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass } from "lucide-react";
+import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces } from "lucide-react";
 import { ROLE_LABELS, useMyRole } from "../../features/collaboration/roles";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
@@ -15,6 +15,7 @@ interface Props {
   onOpenActors: () => void;
   onOpenQuests: () => void;
   onOpenVariables: () => void;
+  onOpenLua: () => void;
   onOpenSimulator: () => void;
   onOpenCollaboration: () => void;
   onOpenImportExport: (tab?: "import" | "export") => void;
@@ -25,6 +26,7 @@ export function TopBar({
   onOpenActors,
   onOpenQuests,
   onOpenVariables,
+  onOpenLua,
   onOpenSimulator,
   onOpenCollaboration,
   onOpenImportExport,
@@ -188,6 +190,21 @@ export function TopBar({
             <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
               {project.variables.length}
             </span>
+          </button>
+
+          {/* Lua functions: custom functions and third-party packs */}
+          <button
+            onClick={onOpenLua}
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
+            title="Lua functions: custom functions and third-party packs"
+          >
+            <Braces size={13} className="text-amber-400" />
+            <span>Lua</span>
+            {(project.lua?.customFunctions.length ?? 0) + (project.lua?.enabledPacks.length ?? 0) > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
+                {(project.lua?.customFunctions.length ?? 0) + (project.lua?.enabledPacks.length ?? 0)}
+              </span>
+            )}
           </button>
 
           {/* Test Dialogue Simulator button */}

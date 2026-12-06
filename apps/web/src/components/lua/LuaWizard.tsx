@@ -694,7 +694,7 @@ export function LuaWizard({ kind, label, value, onApply, onRevert }: LuaWizardPr
   const nextKey = useRef(0);
   const keyed = <T,>(rows: T[]): Keyed<T>[] => rows.map((row) => ({ key: nextKey.current++, row }));
 
-  const initial = useMemo(() => (kind === "condition" ? parseConditionLua(value) : { mode: "all" as const, conditions: [] }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const initial = useMemo(() => (kind === "condition" ? parseConditionLua(value, cat.functions) : { mode: "all" as const, conditions: [] }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [mode, setMode] = useState<LuaConditionMode>(initial.mode);
   const [conditions, setConditions] = useState<Keyed<LuaCondition>[]>(() => keyed(initial.conditions));
   const [actions, setActions] = useState<Keyed<LuaAction>[]>(() => keyed(kind === "script" ? parseScriptLua(value) : []));
@@ -719,7 +719,7 @@ export function LuaWizard({ kind, label, value, onApply, onRevert }: LuaWizardPr
     setAppend(on);
     // Append adds new rows after the existing Lua; otherwise the rows are the Lua.
     if (kind === "condition") {
-      const parsed = on ? { mode, conditions: [] } : parseConditionLua(value);
+      const parsed = on ? { mode, conditions: [] } : parseConditionLua(value, cat.functions);
       setMode(parsed.mode);
       setConditions(keyed(parsed.conditions));
     } else {

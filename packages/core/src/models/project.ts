@@ -5,6 +5,7 @@ import { VariableSchema } from "./variable.js";
 import { ItemSchema } from "./item.js";
 import { DocumentSchema } from "./document.js";
 import { LocationSchema } from "./location.js";
+import { LuaSettingsSchema } from "./luaSettings.js";
 
 export const ProjectSchema = z.object({
   format: z.literal("freewrite"),
@@ -23,6 +24,8 @@ export const ProjectSchema = z.object({
   items: z.array(ItemSchema).default([]),
   locations: z.array(LocationSchema).default([]),
   documents: z.array(DocumentSchema).default([]),
+  /** Custom Lua functions and third-party Lua packs (issue #21). */
+  lua: LuaSettingsSchema.default({}),
   metadata: z.object({
     applicationVersion: z.string(),
     exportSettings: z.record(z.unknown()).default({}),

@@ -246,6 +246,7 @@ export function importProjectFromChatMapperXML(xmlText: string): ImportXMLResult
           targetNodeId: targetUuid,
           priority: 0,
           conditions: [],
+          conditionsString: "",
           metadata: {},
         };
         conv.connections.push(conn);
@@ -273,6 +274,7 @@ export function importProjectFromChatMapperXML(xmlText: string): ImportXMLResult
     items: [],
     locations: [],
     documents: [],
+    lua: { customFunctions: [], enabledPacks: [] },
     metadata: {
       applicationVersion: "0.1.0",
       exportSettings: {

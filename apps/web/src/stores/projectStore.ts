@@ -41,6 +41,8 @@ interface ProjectState {
   addVariable: (variable: Variable) => void;
   updateVariable: (id: string, patch: Partial<Variable>) => void;
   removeVariable: (id: string) => void;
+  /** Custom Lua functions and enabled third-party Lua packs. */
+  updateLuaSettings: (patch: Partial<Project["lua"]>) => void;
   addActor: (actor: Actor) => void;
   updateActor: (id: string, patch: Partial<Actor>) => void;
   removeActor: (id: string) => void;
@@ -160,6 +162,14 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     };
     const validationResult = validateProject(updated);
     set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+  },
+
+  updateLuaSettings: (patch) => {
+    const { project } = get();
+    if (!project) return;
+    const current = project.lua ?? { customFunctions: [], enabledPacks: [] };
+    const updated: Project = { ...project, lua: { ...current, ...patch } };
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
   },
 
   updateVariable: (id, patch) => {

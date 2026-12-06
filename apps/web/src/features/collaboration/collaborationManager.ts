@@ -135,7 +135,8 @@ class CollaborationManager {
         state.project.project !== prevState.project.project ||
         state.project.actors !== prevState.project.actors ||
         state.project.variables !== prevState.project.variables ||
-        state.project.items !== prevState.project.items
+        state.project.items !== prevState.project.items ||
+        state.project.lua !== prevState.project.lua
       ) {
         if (this.guard("edit", null)) syncProjectGlobalsToYDoc(this.doc, state.project);
       }

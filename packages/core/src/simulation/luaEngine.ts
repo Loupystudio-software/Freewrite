@@ -6,6 +6,7 @@ import type { Location } from "../models/location.js";
 import type { CustomField } from "../models/customField.js";
 import type { AnyDialogueNode } from "../models/node.js";
 import { luaIndex } from "../lua/wizard.js";
+import { LUA_PACK_SIMULATOR_STATE, projectLuaFunctions, simulatorStub } from "../lua/packs.js";
 
 export interface LuaAlert {
   message: string;
@@ -50,6 +51,12 @@ function entryFields(node: AnyDialogueNode): Record<string, boolean | number | s
 export class DS4ULuaRuntime {
   private L: any;
   private alerts: string[] = [];
+  private functionErrors: string[] = [];
+
+  /** Custom or pack functions whose simulator code failed to load. */
+  public getFunctionErrors(): string[] {
+    return [...this.functionErrors];
+  }
 
   constructor(project?: Project) {
     this.init(project);
@@ -294,6 +301,20 @@ export class DS4ULuaRuntime {
     `;
 
     this.runRawScript(baseScript);
+
+    // 1b. Third-party packs and the project's custom functions.
+    this.functionErrors = [];
+    this.runRawScript(LUA_PACK_SIMULATOR_STATE);
+    for (const fn of projectLuaFunctions(project?.lua)) {
+      const stub = simulatorStub(fn);
+      if (!stub) continue;
+      const status = lauxlib.luaL_dostring(this.L, to_luastring(stub));
+      if (status !== 0) {
+        const err = to_jsstring(lua.lua_tostring(this.L, -1));
+        lua.lua_pop(this.L, 1);
+        this.functionErrors.push(`${fn.name}: ${err}`);
+      }
+    }
 
     // 2. Populate Variables
     if (project?.variables) {

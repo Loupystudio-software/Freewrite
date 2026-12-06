@@ -7,17 +7,21 @@ import { NodeInspector } from "../inspector/NodeInspector";
 import { ConversationInspector } from "../inspector/ConversationInspector";
 import { DocumentInspector } from "../inspector/DocumentInspector";
 import { LocationInspector } from "../inspector/LocationInspector";
+import { ConnectionInspector } from "../inspector/ConnectionInspector";
 import { PresenceAvatars } from "../presence/PresenceAvatars";
 import { useCanEditFile } from "../../features/collaboration/roles";
 
 export function Inspector() {
   const { project, updateProjectMeta } = useProjectStore();
-  const { activeConversationId, selectedNodeId } = useConversationStore();
+  const { activeConversationId, selectedNodeId, selectedConnectionId } = useConversationStore();
   const { activeDocumentId, viewMode } = useDocumentStore();
   const { activeLocationId, selectedElementId } = useLocationStore();
 
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
   const selectedNode = activeConv?.nodes.find((n) => n.id === selectedNodeId);
+  const selectedConnection = selectedNode
+    ? undefined
+    : activeConv?.connections.find((c) => c.id === selectedConnectionId);
   const activeDoc = project?.documents?.find((d) => d.id === activeDocumentId);
   const activeLoc = project?.locations?.find((l) => l.id === activeLocationId);
   const selectedLocElement = activeLoc?.elements?.find(
@@ -75,6 +79,8 @@ export function Inspector() {
             ? "Document"
             : selectedNode
             ? "Node Properties"
+            : selectedConnection
+            ? "Link"
             : activeConv
             ? "Conversation"
             : "Project"}
@@ -92,6 +98,8 @@ export function Inspector() {
             ? `doc:${activeDoc.id}`
             : selectedNode
             ? `node:${selectedNode.id}`
+            : selectedConnection
+            ? `link:${selectedConnection.id}`
             : activeConv
             ? `conv:${activeConv.id}`
             : "project"
@@ -109,6 +117,8 @@ export function Inspector() {
         <DocumentInspector key={activeDoc.id} document={activeDoc} project={project} />
       ) : selectedNode ? (
         <NodeInspector key={selectedNode.id} node={selectedNode} />
+      ) : selectedConnection && activeConv ? (
+        <ConnectionInspector key={selectedConnection.id} connection={selectedConnection} conversation={activeConv} />
       ) : activeConv ? (
         <ConversationInspector key={activeConv.id} conversation={activeConv} />
       ) : (

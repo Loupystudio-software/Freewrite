@@ -106,6 +106,7 @@ export function convertSectionToConversation(
       sourceNodeId: prevNodeId,
       targetNodeId: nodeId,
       conditions: [],
+      conditionsString: "",
       priority: 0,
       metadata: {},
     });

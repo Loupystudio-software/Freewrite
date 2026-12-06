@@ -22,6 +22,7 @@ import {
   Bell,
   Film,
 } from "lucide-react";
+import { SimulatorWatches } from "./SimulatorWatches";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { isMotionReduced } from "../../features/motion/motion";
@@ -73,7 +74,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
   const [variableOverrides, setVariableOverrides] = useState<Record<string, VariableValue>>({});
 
   // Right pane tabs: "vars" | "lua" | "trace"
-  const [activeTab, setActiveTab] = useState<"vars" | "lua" | "trace">("vars");
+  const [activeTab, setActiveTab] = useState<"vars" | "watch" | "lua" | "trace">("vars");
 
   // Interactive Lua console state
   const [luaInput, setLuaInput] = useState("");
@@ -404,6 +405,16 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                 Variables
               </button>
               <button
+                onClick={() => setActiveTab("watch")}
+                className={`flex-1 py-2 text-center text-[11px] font-semibold border-b-2 transition-colors ${
+                  activeTab === "watch"
+                    ? "border-fw-accent text-fw-accent bg-fw-panel"
+                    : "border-transparent text-fw-muted hover:text-fw-text"
+                }`}
+              >
+                Watches
+              </button>
+              <button
                 onClick={() => setActiveTab("lua")}
                 className={`flex-1 py-2 text-center text-[11px] font-semibold border-b-2 transition-colors flex items-center justify-center gap-1 ${
                   activeTab === "lua"
@@ -412,7 +423,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                 }`}
               >
                 <Terminal size={12} />
-                Lua Console
+                Console
               </button>
               <button
                 onClick={() => setActiveTab("trace")}
@@ -488,6 +499,8 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                 )}
               </div>
             )}
+
+            {activeTab === "watch" && <SimulatorWatches engine={engine} simState={simState} project={project} />}
 
             {/* Tab 2: Interactive Lua Console */}
             {activeTab === "lua" && (

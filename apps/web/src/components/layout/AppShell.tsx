@@ -9,6 +9,7 @@ import { NewConversationDialog } from "../dialogs/NewConversationDialog";
 import { NewDocumentDialog } from "../dialogs/NewDocumentDialog";
 import { NewLocationDialog } from "../dialogs/NewLocationDialog";
 import { VariablesModal } from "../dialogs/VariablesModal";
+import { LuaSettingsModal } from "../dialogs/LuaSettingsModal";
 import { ActorsModal } from "../dialogs/ActorsModal";
 import { QuestsModal } from "../dialogs/QuestsModal";
 import { DialogueSimulatorModal } from "../simulation/DialogueSimulatorModal";
@@ -29,6 +30,7 @@ export function AppShell() {
   const [showNewDocument, setShowNewDocument] = useState(false);
   const [showNewLocation, setShowNewLocation] = useState(false);
   const [showVariablesModal, setShowVariablesModal] = useState(false);
+  const [showLuaModal, setShowLuaModal] = useState(false);
   const [showActorsModal, setShowActorsModal] = useState(false);
   const [showQuestsModal, setShowQuestsModal] = useState(false);
   const [showSimulatorModal, setShowSimulatorModal] = useState(false);
@@ -102,6 +104,7 @@ export function AppShell() {
         onOpenActors={() => setShowActorsModal(true)}
         onOpenQuests={() => setShowQuestsModal(true)}
         onOpenVariables={() => setShowVariablesModal(true)}
+        onOpenLua={() => setShowLuaModal(true)}
         onOpenSimulator={() => setShowSimulatorModal(true)}
         onOpenCollaboration={() => setShowCollaborationModal(true)}
         onOpenImportExport={(tab = "export") => {
@@ -140,6 +143,7 @@ export function AppShell() {
       {showNewLocation && (
         <NewLocationDialog onClose={() => setShowNewLocation(false)} />
       )}
+      {showLuaModal && <LuaSettingsModal onClose={() => setShowLuaModal(false)} />}
       {showVariablesModal && (
         <VariablesModal onClose={() => setShowVariablesModal(false)} />
       )}
