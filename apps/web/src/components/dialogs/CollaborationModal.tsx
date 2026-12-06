@@ -17,6 +17,8 @@ import {
   Check,
   Play,
   Square,
+  Lock,
+  AlertTriangle,
 } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
 import {
@@ -29,31 +31,10 @@ import {
 } from "../../features/collaboration/roles";
 import { RoomAccess } from "./RoomAccess";
 import { PortForwardStatus, type PortMappingStatus } from "./PortForwardStatus";
-
-interface DesktopServerStatus {
-  running: boolean;
-  port: number;
-  urls: string[];
-  error?: string;
-}
-
-declare global {
-  interface Window {
-    freewriteDesktop?: {
-      isDesktop: boolean;
-      platform: string;
-      startServer?: (port: number, options?: { upnp?: boolean }) => Promise<DesktopServerStatus>;
-      stopServer?: () => Promise<DesktopServerStatus>;
-      getServerStatus?: () => Promise<DesktopServerStatus>;
-      /** Public ws:// address while hosting, or null when it can't be found. */
-      getPublicUrl?: () => Promise<string | null>;
-      /** Port forwarding (UPnP) state while hosting; pushed through onPortMapping. */
-      getPortMapping?: () => Promise<PortMappingStatus>;
-      retryPortMapping?: (options: { upnp: boolean }) => Promise<PortMappingStatus>;
-      onPortMapping?: (callback: (status: PortMappingStatus) => void) => () => void;
-    };
-  }
-}
+import {
+  SECURE_HOSTING_GUIDE_URL,
+  type DesktopServerStatus,
+} from "../../features/collaboration/desktopBridge";
 
 interface Props {
   onClose: () => void;
@@ -77,6 +58,10 @@ export function CollaborationModal({ onClose }: Props) {
   const setHostPort = useSettingsStore((s) => s.setHostPort);
   const hostUpnp = useSettingsStore((s) => s.hostUpnp);
   const setHostUpnp = useSettingsStore((s) => s.setHostUpnp);
+  const hostSecure = useSettingsStore((s) => s.hostSecure);
+  const setHostSecure = useSettingsStore((s) => s.setHostSecure);
+  const hostCertPath = useSettingsStore((s) => s.hostCertPath);
+  const hostKeyPath = useSettingsStore((s) => s.hostKeyPath);
   const [portMapping, setPortMapping] = useState<PortMappingStatus | null>(null);
   const [port, setPort] = useState<number>(() => useSettingsStore.getState().hostPort);
   const [serverUrl, setServerUrl] = useState(() => {
@@ -112,7 +97,7 @@ export function CollaborationModal({ onClose }: Props) {
         setHostStatus(st);
         if (st.running) {
           setPort(st.port);
-          setServerUrl(`ws://localhost:${st.port}`);
+          setServerUrl(`${st.secure ? "wss" : "ws"}://localhost:${st.port}`);
         }
       });
     }
@@ -171,13 +156,19 @@ export function CollaborationModal({ onClose }: Props) {
     setIsBusy(true);
     setHostError(null);
     try {
-      const res = await window.freewriteDesktop.startServer(port, { upnp: hostUpnp });
+      const res = await window.freewriteDesktop.startServer(port, {
+        upnp: hostUpnp,
+        secure: hostSecure,
+        certPath: hostCertPath,
+        keyPath: hostKeyPath,
+      });
       setHostStatus(res);
       if (res.error) {
         setHostError(res.error);
         return;
       }
-      const localWs = `ws://localhost:${res.port}`;
+      // Secure: the desktop app trusts its own certificate on localhost.
+      const localWs = `${res.secure ? "wss" : "ws"}://localhost:${res.port}`;
       setServerUrl(localWs);
       if (andConnect && status !== "connected") {
         await collaborationManager.connect(roomName.trim() || "my-project", localWs);
@@ -322,7 +313,8 @@ export function CollaborationModal({ onClose }: Props) {
                 Host Collaboration Server
               </span>
               {hostStatus.running && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/50">
+                <span className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/50">
+                  {hostStatus.secure && <Lock size={9} aria-label="Secure (WSS)" />}
                   Listening on :{hostStatus.port}
                 </span>
               )}
@@ -393,16 +385,52 @@ export function CollaborationModal({ onClose }: Props) {
               </label>
             )}
 
+            {isDesktop && !hostStatus.running && (
+              <div className="space-y-0.5">
+                <label
+                  className="flex items-center gap-1.5 text-[11px] text-fw-muted cursor-pointer select-none w-fit"
+                  title="Encrypts the connection (wss://). Uses the certificate chosen in Settings > Server."
+                >
+                  <input
+                    type="checkbox"
+                    checked={hostSecure}
+                    onChange={(e) => setHostSecure(e.target.checked)}
+                    className="accent-emerald-500"
+                  />
+                  Secure connection (WSS)
+                </label>
+                {hostSecure && (!hostCertPath || !hostKeyPath) && (
+                  <div className="text-[10px] text-amber-300 pl-5">
+                    Choose a certificate and key in Settings &gt; Server first, or{" "}
+                    <a href={SECURE_HOSTING_GUIDE_URL} target="_blank" rel="noreferrer" className="underline">
+                      read the guide
+                    </a>
+                    .
+                  </div>
+                )}
+              </div>
+            )}
+
             {hostError && (
               <div className="text-[11px] text-red-400 bg-red-950/30 border border-red-800/50 rounded px-2 py-1">
                 Failed to start server: {hostError}
+                {hostError.startsWith("Certificate") && (
+                  <>
+                    {" "}
+                    <a href={SECURE_HOSTING_GUIDE_URL} target="_blank" rel="noreferrer" className="underline">
+                      Secure hosting guide
+                    </a>
+                  </>
+                )}
               </div>
             )}
 
             {hostStatus.running && hostStatus.urls.length > 0 && (
               <div className="space-y-1 pt-1">
                 <div className="text-[10px] text-fw-muted">
-                  Share one of these WebSocket URLs with teammates:
+                  {hostStatus.secure
+                    ? "Share a secure address with teammates. It must use a name on your certificate:"
+                    : "Share one of these WebSocket URLs with teammates:"}
                 </div>
                 {hostStatus.urls.map((u) => (
                   <div
@@ -433,6 +461,13 @@ export function CollaborationModal({ onClose }: Props) {
                     </div>
                   </div>
                 )}
+                {hostStatus.secure &&
+                  hostStatus.certificate?.warnings.map((w) => (
+                    <div key={w} className="flex items-start gap-1.5 text-[10px] text-amber-300 leading-snug">
+                      <AlertTriangle size={11} className="shrink-0 mt-px" />
+                      <span>{w}</span>
+                    </div>
+                  ))}
                 <PortForwardStatus
                   status={portMapping && portMapping.port === hostStatus.port ? portMapping : null}
                   port={hostStatus.port}

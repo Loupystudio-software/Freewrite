@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createRoomPolicy } from "./roomPolicy.js";
+import { CertificateError, listenSecure, loadCertificate } from "./secureHosting.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +54,29 @@ export const server = Server.configure({
   },
 });
 
-server.listen().then(() => {
-  console.log(`[Freewrite Server ${VERSION}] Hocuspocus collaboration server listening on ws://localhost:${PORT}`);
-});
+// Secure hosting (WSS): set both paths to PEM files, e.g. from Let's Encrypt.
+const TLS_CERT = process.env.FREEWRITE_TLS_CERT;
+const TLS_KEY = process.env.FREEWRITE_TLS_KEY;
+
+if (TLS_CERT || TLS_KEY) {
+  try {
+    const { cert, key, info } = loadCertificate(TLS_CERT ?? "", TLS_KEY ?? "");
+    for (const warning of info.warnings) console.warn(`[Freewrite Server] Warning: ${warning}`);
+    await listenSecure(server, { port: PORT, cert, key });
+    const host = info.hostnames.find((h) => !h.startsWith("*")) ?? "localhost";
+    console.log(
+      `[Freewrite Server ${VERSION}] Secure collaboration server listening on wss://${host}:${PORT}`
+    );
+  } catch (err) {
+    console.error(
+      `[Freewrite Server] Could not start secure hosting: ${
+        err instanceof CertificateError ? err.message : (err as Error).message
+      }`
+    );
+    process.exit(1);
+  }
+} else {
+  server.listen().then(() => {
+    console.log(`[Freewrite Server ${VERSION}] Hocuspocus collaboration server listening on ws://localhost:${PORT}`);
+  });
+}

@@ -11,10 +11,12 @@
   },
   "dependencies": {
     "@hocuspocus/server": "^2.15.0",
+    "ws": "^8.23.0",
     "yjs": "^13.6.27"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.4.0"
   }
 }
