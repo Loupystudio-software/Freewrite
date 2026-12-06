@@ -317,6 +317,9 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     el: LocationElement
   ) => {
     if (activeTool !== "select") return;
+    // Only the left button grabs a shape. Middle click (and anything else)
+    // falls through to the canvas, which pans.
+    if (e.button !== 0) return;
     e.stopPropagation();
     setSelectedElementId(el.id);
     if (el.locked || !editable) return;
@@ -719,6 +722,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                     {isSelected && !el.locked && (
                       <div
                         onMouseDown={(e) => {
+                          if (e.button !== 0) return;
                           e.stopPropagation();
                           dragStateRef.current = {
                             mode: "resize",
@@ -772,6 +776,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                     {isSelected && !el.locked && (
                       <div
                         onMouseDown={(e) => {
+                          if (e.button !== 0) return;
                           e.stopPropagation();
                           dragStateRef.current = {
                             mode: "resize",
