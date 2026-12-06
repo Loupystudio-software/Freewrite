@@ -229,6 +229,7 @@ export function readDialogueSystemCSVDatabase(csvText: string): ImportedDatabase
     locations: [],
     documents: [],
     lua: { customFunctions: [], enabledPacks: [] },
+    sequencer: { enabledPacks: [], customCommands: [], shortcuts: [] },
     metadata: {
       applicationVersion: "0.1.0",
       exportSettings: {

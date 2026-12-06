@@ -11,15 +11,9 @@ import {
 import { useConversationStore } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { LuaField } from "../lua/LuaField";
+import { SequenceField } from "../sequence/SequenceField";
 import { FRAME_COLORS, frameRgb } from "../canvas/nodes/FrameNode";
 import { Trash2, Code, Film, Plus, FileText, Sparkles, ArrowRight, Info } from "lucide-react";
-
-const SEQUENCE_PRESETS = [
-  "Camera(Closeup, speaker, 2); Delay({{end}})",
-  "Camera(Medium, listener, 2); Delay({{end}})",
-  "Audio(sfx_dialogue); Delay({{end}})",
-  "Delay({{end}})",
-];
 
 const input =
   "w-full bg-fw-bg border border-fw-border rounded px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent";
@@ -213,40 +207,18 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
       />
 
       {!isGroup && (
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-fw-muted flex items-center gap-1">
+        <SequenceField
+          name="Sequence"
+          label={
+            <>
               <Film size={12} className="text-purple-400" />
               Sequence
-            </label>
-            <select
-              onChange={(e) => {
-                if (e.target.value) {
-                  updateNode(node.id, { sequence: e.target.value });
-                  e.target.value = "";
-                }
-              }}
-              className="bg-fw-bg border border-fw-border rounded px-1 text-[10px] text-fw-muted"
-              defaultValue=""
-            >
-              <option value="" disabled>
-                Insert preset…
-              </option>
-              {SEQUENCE_PRESETS.map((p) => (
-                <option key={p} value={p}>
-                  {p.slice(0, 24)}…
-                </option>
-              ))}
-            </select>
-          </div>
-          <input
-            type="text"
-            value={node.sequence || ""}
-            onChange={(e) => updateNode(node.id, { sequence: e.target.value })}
-            placeholder="Camera(Closeup, speaker, 2); Delay({{end}})"
-            className={`${input} font-mono`}
-          />
-        </div>
+            </>
+          }
+          value={node.sequence || ""}
+          onChange={(sequence) => updateNode(node.id, { sequence })}
+          placeholder="Camera(Closeup, speaker, 2); Delay({{end}})"
+        />
       )}
 
       {!isStart && (

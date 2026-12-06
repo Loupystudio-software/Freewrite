@@ -27,6 +27,8 @@ interface NamePickerProps {
   separator?: string;
   /** Show only the last dotted segment on the button (functions). */
   leafLabel?: boolean;
+  /** Minimum menu width in pixels (default 170). */
+  menuWidth?: number;
   /** Offers a "New …" entry that creates an option from typed text. */
   create?: {
     label: string;
@@ -51,6 +53,7 @@ export function NamePicker({
   nested = false,
   separator = ".",
   leafLabel = false,
+  menuWidth = 170,
   create,
 }: NamePickerProps) {
   const [open, setOpen] = useState(false);
@@ -127,7 +130,7 @@ export function NamePicker({
     }
   };
 
-  const width = Math.max(rect?.width ?? 160, 170);
+  const width = Math.max(rect?.width ?? 160, menuWidth);
   const left = rect ? Math.min(rect.left, window.innerWidth - width - 8) : 0;
   const below = rect ? window.innerHeight - rect.bottom > 240 : true;
 

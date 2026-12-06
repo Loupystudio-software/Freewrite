@@ -15,7 +15,7 @@ interface Props {
   onOpenActors: () => void;
   onOpenQuests: () => void;
   onOpenVariables: () => void;
-  onOpenLua: () => void;
+  onOpenScripting: () => void;
   onOpenSimulator: () => void;
   onOpenCollaboration: () => void;
   onOpenImportExport: (tab?: "import" | "export") => void;
@@ -26,7 +26,7 @@ export function TopBar({
   onOpenActors,
   onOpenQuests,
   onOpenVariables,
-  onOpenLua,
+  onOpenScripting,
   onOpenSimulator,
   onOpenCollaboration,
   onOpenImportExport,
@@ -34,6 +34,12 @@ export function TopBar({
   const { project, saveStatus, isDirty, saveToHandle, saveAs } = useProjectStore();
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const updateProjectMeta = useProjectStore((s) => s.updateProjectMeta);
+  const scriptingCount =
+    (project?.lua?.customFunctions.length ?? 0) +
+    (project?.lua?.enabledPacks.length ?? 0) +
+    (project?.sequencer?.enabledPacks.length ?? 0) +
+    (project?.sequencer?.customCommands.length ?? 0) +
+    (project?.sequencer?.shortcuts.length ?? 0);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -192,17 +198,17 @@ export function TopBar({
             </span>
           </button>
 
-          {/* Lua functions: custom functions and third-party packs */}
+          {/* Scripting: project-wide Lua and sequencer settings (packs, custom functions/commands, shortcuts) */}
           <button
-            onClick={onOpenLua}
+            onClick={onOpenScripting}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
-            title="Lua functions: custom functions and third-party packs"
+            title="Scripting: Lua and sequencer packs, custom functions and commands, sequence shortcuts"
           >
             <Braces size={13} className="text-amber-400" />
-            <span>Lua</span>
-            {(project.lua?.customFunctions.length ?? 0) + (project.lua?.enabledPacks.length ?? 0) > 0 && (
+            <span>Scripting</span>
+            {scriptingCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
-                {(project.lua?.customFunctions.length ?? 0) + (project.lua?.enabledPacks.length ?? 0)}
+                {scriptingCount}
               </span>
             )}
           </button>
