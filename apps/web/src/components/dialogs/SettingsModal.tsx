@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Settings, X, Monitor, Users, Server, Volume2, VolumeX, Play } from "lucide-react";
 import { CURSOR_SKINS } from "../../features/cursors/cursorSkins";
 import { refreshOwnPointer } from "../../features/presence/activity";
@@ -644,7 +645,11 @@ export function SettingsModal({ initialTab = "local", onClose, onOpenCollaborati
   useModalSound();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
 
-  return (
+  // Portal to <body>: the modal is opened from the top bar, and themes style
+  // .fw-chrome with backdrop-filter (Frutiger) or opacity (Focused). A
+  // backdrop-filter makes the bar the containing block of "fixed" children,
+  // which squeezed the whole modal into the 40px bar.
+  return createPortal(
     <div
       className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none"
       onMouseDown={(e) => {
@@ -705,6 +710,7 @@ export function SettingsModal({ initialTab = "local", onClose, onOpenCollaborati
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
