@@ -17,6 +17,7 @@ const HOVER_TYPING_KEY = "fw_hover_typing_sound";
 const COLLAB_ALERTS_KEY = "fw_collab_alerts";
 const SHOW_CURSORS_KEY = "fw_show_cursors";
 const CURSOR_LABELS_KEY = "fw_cursor_labels";
+const CURSOR_ROLE_TAGS_KEY = "fw_cursor_role_tags";
 const CURSOR_COLOR_MODE_KEY = "fw_cursor_color_mode";
 const ACTION_EFFECTS_KEY = "fw_action_effects";
 const ACTION_SOUNDS_KEY = "fw_action_sounds";
@@ -148,6 +149,9 @@ interface SettingsStoreState {
   setShowCursors: (value: boolean) => void;
   cursorLabels: boolean;
   setCursorLabels: (value: boolean) => void;
+  /** Show each person's role next to their name on cursor labels. */
+  cursorRoleTags: boolean;
+  setCursorRoleTags: (value: boolean) => void;
   cursorColorMode: CursorColorMode;
   setCursorColorMode: (value: CursorColorMode) => void;
   /** Ripples where collaborators click. */
@@ -312,6 +316,12 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setCursorLabels: (value) => {
     write(CURSOR_LABELS_KEY, String(value));
     set({ cursorLabels: value });
+  },
+
+  cursorRoleTags: readBool(CURSOR_ROLE_TAGS_KEY, false),
+  setCursorRoleTags: (value) => {
+    write(CURSOR_ROLE_TAGS_KEY, String(value));
+    set({ cursorRoleTags: value });
   },
 
   cursorColorMode: ((v) => (v === "single" || v === "role" ? v : "user"))(read(CURSOR_COLOR_MODE_KEY)),

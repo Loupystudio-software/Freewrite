@@ -28,6 +28,7 @@ import {
 } from "../../features/collaboration/collaborationManager";
 import { playUiSound, previewSoundTheme } from "../../features/audio/uiSounds";
 import { SOUND_THEME_LIST } from "../../features/audio/soundThemes";
+import { SoundPackPicker } from "./SoundPackPicker";
 import { UI_THEMES } from "../../features/theme/themes";
 import { useModalSound } from "../../features/audio/useModalSound";
 
@@ -282,6 +283,7 @@ function LocalTab() {
               );
             })}
           </div>
+          <SoundPackPicker />
         </div>
       </Section>
 
@@ -557,6 +559,14 @@ function CursorSettings() {
           checked={s.cursorLabels}
           disabled={!s.showCursors}
           onChange={s.setCursorLabels}
+        />
+      </Row>
+      <Row label="Roles on labels" hint="Adds each person's role after their name, like “Alice · Host”." htmlFor="set-cursor-roles">
+        <Toggle
+          id="set-cursor-roles"
+          checked={s.cursorRoleTags}
+          disabled={!s.showCursors || !s.cursorLabels}
+          onChange={s.setCursorRoleTags}
         />
       </Row>
       <Row label="Cursor colors" hint="Each person's own color, a color per role, or one calm color for everyone." htmlFor="set-cursor-colors">
