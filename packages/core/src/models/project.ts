@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { ActorSchema } from "./actor.js";
-import { ConversationSchema } from "./conversation.js";
+import { LegacyConversationSchema } from "./conversation.js";
 import { VariableSchema } from "./variable.js";
 import { ItemSchema } from "./item.js";
 import { DocumentSchema } from "./document.js";
 import { LocationSchema } from "./location.js";
 import { LuaSettingsSchema } from "./luaSettings.js";
 
-export const ProjectSchema = z.object({
+/** Schema 1.0.0 (typed nodes). Read only to migrate old projects. */
+export const LegacyProjectSchema = z.object({
   format: z.literal("freewrite"),
   schemaVersion: z.literal("1.0.0"),
   project: z.object({
@@ -19,7 +20,7 @@ export const ProjectSchema = z.object({
     updatedAt: z.string().datetime(),
   }),
   actors: z.array(ActorSchema).default([]),
-  conversations: z.array(ConversationSchema).default([]),
+  conversations: z.array(LegacyConversationSchema).default([]),
   variables: z.array(VariableSchema).default([]),
   items: z.array(ItemSchema).default([]),
   locations: z.array(LocationSchema).default([]),
@@ -32,4 +33,4 @@ export const ProjectSchema = z.object({
   }),
 });
 
-export type Project = z.infer<typeof ProjectSchema>;
+export type LegacyProject = z.infer<typeof LegacyProjectSchema>;

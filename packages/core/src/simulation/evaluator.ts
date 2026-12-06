@@ -1,4 +1,4 @@
-import type { Project } from "../models/project.js";
+import type { LegacyProject as Project } from "../models/project.js";
 import type { Variable } from "../models/variable.js";
 import type { AnyDialogueNode, ConditionNode, ActionNode } from "../models/node.js";
 

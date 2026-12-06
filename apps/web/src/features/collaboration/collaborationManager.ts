@@ -3,10 +3,13 @@ import { HocuspocusProvider } from "@hocuspocus/provider";
 import {
   initYDocFromProject,
   extractProjectFromYDoc,
-  syncNodeToYDoc,
-  removeNodeFromYDoc,
-  syncConnectionToYDoc,
-  removeConnectionFromYDoc,
+  syncEntryToYDoc,
+  removeEntryFromYDoc,
+  syncLinkToYDoc,
+  removeLinkFromYDoc,
+  syncNoteToYDoc,
+  removeNoteFromYDoc,
+  upgradeYDocToEntryModel,
   syncDocumentToYDoc,
   removeDocumentFromYDoc,
   syncLocationToYDoc,
@@ -15,8 +18,9 @@ import {
   syncConversationToYDoc,
   removeConversationFromYDoc,
   type Project,
-  type AnyDialogueNode,
-  type Connection,
+  type Entry,
+  type Link,
+  type Note,
   type NarrativeDocument,
   type Location,
   type Conversation,
@@ -374,6 +378,9 @@ class CollaborationManager {
           actorsMap.size > 0;
 
         if (hasRemoteData) {
+          // A room still on schema 1.0.0 is rewritten as DS4U entries. Every
+          // client writes the same result, so it doesn't matter who goes first.
+          if (this.can("edit")) upgradeYDocToEntryModel(doc);
           // Remote room already has data -> replicate into local store
           this.applyRemoteDocToStore(true);
         } else if (project) {
@@ -525,24 +532,35 @@ class CollaborationManager {
 
   // --- Document Outgoing Mutation Hooks ---
 
-  public syncNode(conversationId: string, node: AnyDialogueNode): void {
+  public syncEntry(conversationId: string, entry: Entry): void {
     if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
-    syncNodeToYDoc(this.doc, conversationId, node);
+    syncEntryToYDoc(this.doc, conversationId, entry);
   }
 
-  public removeNode(conversationId: string, nodeId: string): void {
+  public removeEntry(conversationId: string, entryId: string): void {
     if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
-    removeNodeFromYDoc(this.doc, conversationId, nodeId);
+    removeEntryFromYDoc(this.doc, conversationId, entryId);
   }
 
-  public syncConnection(conversationId: string, connection: Connection): void {
+  /** Links belong to the conversation of their source entry. */
+  public syncLink(conversationId: string, link: Link): void {
     if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
-    syncConnectionToYDoc(this.doc, conversationId, connection);
+    syncLinkToYDoc(this.doc, conversationId, link);
   }
 
-  public removeConnection(conversationId: string, connectionId: string): void {
+  public removeLink(conversationId: string, linkId: string): void {
     if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
-    removeConnectionFromYDoc(this.doc, conversationId, connectionId);
+    removeLinkFromYDoc(this.doc, conversationId, linkId);
+  }
+
+  public syncNote(conversationId: string, note: Note): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
+    syncNoteToYDoc(this.doc, conversationId, note);
+  }
+
+  public removeNote(conversationId: string, noteId: string): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
+    removeNoteFromYDoc(this.doc, conversationId, noteId);
   }
 
   /** Creates a conversation, or updates its title, start node and other metadata. */

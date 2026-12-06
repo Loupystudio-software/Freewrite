@@ -1,71 +1,115 @@
-import type { Connection, Conversation } from "@freewrite/core";
-import { ArrowRight, Code, Info, Trash2 } from "lucide-react";
+import { LINK_PRIORITIES, type Conversation, type Link, type LinkPriority } from "@freewrite/core";
+import { ArrowRight, Info, Trash2 } from "lucide-react";
 import { useConversationStore } from "../../stores/conversationStore";
-import { LuaField } from "../lua/LuaField";
+import { useProjectStore } from "../../stores/projectStore";
+import { entryLabel } from "./NodeInspector";
 
-function nodeLabel(conv: Conversation, id: string): string {
-  const n = conv.nodes.find((x) => x.id === id);
-  if (!n) return "(missing)";
-  const text =
-    n.type === "dialogue"
-      ? n.dialogueText
-      : n.type === "player_response"
-        ? n.responseText || n.menuText
-        : n.type === "start" || n.type === "end"
-          ? n.label || n.type
-          : n.type;
-  const short = (text || n.type).slice(0, 40);
-  return text && text.length > 40 ? `${short}…` : short;
-}
+const PRIORITY_NAMES: Record<LinkPriority, string> = {
+  Low: "Low",
+  BelowNormal: "Below normal",
+  Normal: "Normal",
+  AboveNormal: "Above normal",
+  High: "High",
+};
 
-/** Properties of a link between two nodes: priority and a Lua condition. */
-export function ConnectionInspector({ connection, conversation }: { connection: Connection; conversation: Conversation }) {
-  const { updateConnection, removeConnection, setSelectedConnectionId } = useConversationStore();
+const input =
+  "w-full bg-fw-bg border border-fw-border rounded px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent";
+
+/** A DS4U link: priority, and where it leads (this or another conversation). */
+export function ConnectionInspector({ connection, conversation }: { connection: Link; conversation: Conversation }) {
+  const { updateConnection, removeConnection, setSelectedConnectionId, focusNode } = useConversationStore();
+  const project = useProjectStore((s) => s.project);
+  const destConvId = connection.destConversationId ?? conversation.id;
+  const destConv = project?.conversations.find((c) => c.id === destConvId);
+  const source = conversation.entries.find((e) => e.id === connection.sourceEntryId);
+  const dest = destConv?.entries.find((e) => e.id === connection.destEntryId);
+  const external = destConvId !== conversation.id;
+  const pickable = (destConv?.entries ?? []).filter((e) => e.kind !== "start" && !(destConvId === conversation.id && e.id === source?.id));
 
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
       <div className="flex items-center gap-1.5 text-fw-text">
-        <span className="truncate flex-1" title={nodeLabel(conversation, connection.sourceNodeId)}>
-          {nodeLabel(conversation, connection.sourceNodeId)}
+        <span className="truncate flex-1" title={entryLabel(source, 200)}>
+          {entryLabel(source)}
         </span>
         <ArrowRight size={12} className="text-fw-muted shrink-0" />
-        <span className="truncate flex-1 text-right" title={nodeLabel(conversation, connection.targetNodeId)}>
-          {nodeLabel(conversation, connection.targetNodeId)}
+        <span className="truncate flex-1 text-right" title={entryLabel(dest, 200)}>
+          {external && destConv ? `${destConv.title}: ` : ""}
+          {entryLabel(dest)}
         </span>
       </div>
 
       <div>
-        <label className="text-fw-muted block mb-1">Priority (higher is tried first)</label>
-        <input
-          type="number"
-          value={connection.priority ?? 0}
-          onChange={(e) => updateConnection(connection.id, { priority: Math.trunc(Number(e.target.value)) || 0 })}
-          className="w-full bg-fw-bg border border-fw-border rounded px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
-        />
+        <label className="text-fw-muted block mb-1">Priority</label>
+        <select
+          value={connection.priority}
+          onChange={(e) => updateConnection(connection.id, { priority: e.target.value as LinkPriority })}
+          className={input}
+        >
+          {[...LINK_PRIORITIES].reverse().map((p) => (
+            <option key={p} value={p}>
+              {PRIORITY_NAMES[p]}
+            </option>
+          ))}
+        </select>
+        <div className="text-[10px] text-fw-muted mt-1 leading-relaxed">
+          Links on the highest level with a true condition win; lower levels are only tried when none of them can be
+          followed.
+        </div>
       </div>
 
-      <LuaField
-        kind="condition"
-        name="Link condition (Lua)"
-        label={
-          <>
-            <Code size={12} className="text-amber-400" />
-            Link condition (Lua)
-          </>
-        }
-        hint={<>empty = always</>}
-        value={connection.conditionsString ?? ""}
-        onChange={(conditionsString) => updateConnection(connection.id, { conditionsString })}
-        placeholder='Variable["Gold"] >= 10'
-      />
-
-      <div className="flex gap-1.5 text-[10px] text-fw-muted bg-fw-bg/60 border border-dashed border-fw-border rounded p-2 leading-relaxed">
-        <Info size={12} className="shrink-0 mt-px" />
-        <span>
-          The simulator only follows this link when its condition is true. DS4U and Chat Mapper have no link conditions,
-          so exports leave it out: put the check in the next node's Conditions if the game needs it.
-        </span>
+      <div>
+        <label className="text-fw-muted block mb-1">Leads to conversation</label>
+        <select
+          value={destConvId}
+          onChange={(e) => {
+            const conv = project?.conversations.find((c) => c.id === e.target.value);
+            const first = conv?.entries.find((x) => x.kind !== "start");
+            if (!conv || !first) return;
+            updateConnection(connection.id, { destConversationId: conv.id, destEntryId: first.id });
+          }}
+          className={input}
+        >
+          {project?.conversations.map((c) => (
+            <option key={c.id} value={c.id} disabled={!c.entries.some((x) => x.kind !== "start")}>
+              {c.title}
+              {c.id === conversation.id ? " (this one)" : ""}
+            </option>
+          ))}
+        </select>
       </div>
+
+      <div>
+        <label className="text-fw-muted block mb-1">Entry</label>
+        <select
+          value={connection.destEntryId}
+          onChange={(e) => updateConnection(connection.id, { destEntryId: e.target.value })}
+          className={input}
+        >
+          {!dest && <option value={connection.destEntryId}>(missing)</option>}
+          {pickable.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.externalId != null ? `#${e.externalId} ` : ""}
+              {entryLabel(e, 50)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {external && (
+        <div className="flex gap-1.5 text-[10px] text-fw-muted bg-fw-bg/60 border border-dashed border-fw-border rounded p-2 leading-relaxed">
+          <Info size={12} className="shrink-0 mt-px" />
+          <span>
+            This link jumps to another conversation. The simulator follows it and exports write it as a DS4U cross-conversation
+            link.{" "}
+            {destConv && dest && (
+              <button type="button" className="text-fw-accent hover:underline" onClick={() => focusNode(destConv.id, dest.id)}>
+                Open it
+              </button>
+            )}
+          </span>
+        </div>
+      )}
 
       <div className="pt-2 border-t border-fw-border flex justify-end">
         <button

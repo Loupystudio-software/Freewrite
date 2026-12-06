@@ -15,11 +15,17 @@ import {
   type Node,
   type Edge,
   type Connection as RFConnection,
+  type FinalConnectionState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import type { AnyDialogueNode, Connection, Conversation } from "@freewrite/core";
-import { useConversationStore } from "../../stores/conversationStore";
+import { isPlayerEntry, type Conversation, type Link, type Project } from "@freewrite/core";
+import {
+  useConversationStore,
+  dropUsesOtherParticipant,
+  type NewEntryKind,
+} from "../../stores/conversationStore";
+import { useProjectStore } from "../../stores/projectStore";
 import { nodeTypes } from "./nodes";
 import { NodeToolbar } from "./NodeToolbar";
 import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
@@ -51,12 +57,29 @@ interface DialogueCanvasProps {
 /** Accent color per node type, shared by the minimap and the delete ghost. */
 const NODE_COLORS: Record<string, string> = {
   start: "#4ade80",
-  dialogue: "#4f8ef7",
-  player_response: "#a78bfa",
-  condition: "#fbbf24",
-  action: "#f87171",
-  end: "#ef4444",
+  entry: "#4f8ef7",
+  player: "#a78bfa",
+  group: "#fbbf24",
+  note: "#eab308",
+  jump: "#f59e0b",
 };
+
+/** Data handed to the node components. */
+export interface CanvasNodeData {
+  [key: string]: unknown;
+  /** Entry (start, entry, group) or note. */
+  coreNode: unknown;
+  /** Conversations whose links lead into this entry. */
+  incoming?: string[];
+  /** Jump stubs: the link and where it goes. */
+  link?: Link;
+  targetTitle?: string;
+  targetText?: string;
+  targetConversationId?: string;
+}
+
+// Down and to the right of the source, clear of the entries usually placed below it.
+const JUMP_OFFSET = { x: 300, y: 110 };
 
 /** Above this many nodes appearing at once (a load or a sync), skip the effects. */
 const BULK_CHANGE = 12;
@@ -78,57 +101,120 @@ function nodeClass(id: string, fx: CanvasFx): string | undefined {
 /** Nodes collaborators have selected, by node id. */
 type RemoteSelections = Map<string, { name: string; color: string }>;
 
+function remoteStyle(who?: { name: string; color: string }): React.CSSProperties | undefined {
+  return who
+    ? ({ "--fw-remote-color": who.color, "--fw-remote-name": JSON.stringify(who.name) } as React.CSSProperties)
+    : undefined;
+}
+
 function coreNodesToRF(
-  nodes: AnyDialogueNode[],
+  conv: Conversation,
+  project: Project | null,
   selectedNodeId: string | null,
   fx?: CanvasFx,
   remote?: RemoteSelections
 ): Node[] {
-  return nodes.map((node) => {
-    const who = remote?.get(node.id);
-    const cls = [fx ? nodeClass(node.id, fx) : undefined, who && "fw-remote-selected"]
-      .filter(Boolean)
-      .join(" ");
-    return {
-      id: node.id,
-      type: node.type,
-      position: node.position,
-      data: { coreNode: node },
-      selected: node.id === selectedNodeId,
-      className: cls || undefined,
-      style: who
-        ? ({
-            "--fw-remote-color": who.color,
-            "--fw-remote-name": JSON.stringify(who.name),
-          } as React.CSSProperties)
-        : undefined,
-    };
-  });
+  const actors = project?.actors ?? [];
+  const incoming = new Map<string, string[]>();
+  for (const other of project?.conversations ?? []) {
+    if (other.id === conv.id) continue;
+    for (const l of other.links) {
+      if (l.destConversationId !== conv.id) continue;
+      const list = incoming.get(l.destEntryId) ?? [];
+      if (!list.includes(other.title)) list.push(other.title);
+      incoming.set(l.destEntryId, list);
+    }
+  }
+  const cls = (id: string) =>
+    [fx ? nodeClass(id, fx) : undefined, remote?.get(id) && "fw-remote-selected"].filter(Boolean).join(" ") || undefined;
+
+  const nodes: Node[] = conv.entries.map((entry) => ({
+    id: entry.id,
+    type: entry.kind === "start" ? "start" : entry.kind === "group" ? "group" : isPlayerEntry(entry, conv, actors) ? "player" : "entry",
+    position: entry.position,
+    data: { coreNode: entry, incoming: incoming.get(entry.id) } satisfies CanvasNodeData,
+    selected: entry.id === selectedNodeId,
+    deletable: entry.kind !== "start",
+    className: cls(entry.id),
+    style: remoteStyle(remote?.get(entry.id)),
+  }));
+
+  for (const note of conv.notes) {
+    nodes.push({
+      id: note.id,
+      type: "note",
+      position: note.position,
+      data: { coreNode: note } satisfies CanvasNodeData,
+      selected: note.id === selectedNodeId,
+      connectable: false,
+      className: cls(note.id),
+      style: remoteStyle(remote?.get(note.id)),
+    });
+  }
+
+  // Links into other conversations end in a stub below their source entry.
+  const stubsPerSource = new Map<string, number>();
+  for (const link of conv.links) {
+    if (!link.destConversationId || link.destConversationId === conv.id) continue;
+    const source = conv.entries.find((e) => e.id === link.sourceEntryId);
+    if (!source) continue;
+    const n = stubsPerSource.get(source.id) ?? 0;
+    stubsPerSource.set(source.id, n + 1);
+    const target = project?.conversations.find((c) => c.id === link.destConversationId);
+    const dest = target?.entries.find((e) => e.id === link.destEntryId);
+    nodes.push({
+      id: `jump:${link.id}`,
+      type: "jump",
+      position: { x: source.position.x + JUMP_OFFSET.x, y: source.position.y + JUMP_OFFSET.y + n * 56 },
+      data: {
+        coreNode: null,
+        link,
+        targetTitle: target?.title,
+        targetText: dest ? (dest.kind === "start" ? "START" : dest.menuText || dest.dialogueText || dest.description) : undefined,
+        targetConversationId: target?.id,
+      } satisfies CanvasNodeData,
+      draggable: false,
+      connectable: false,
+      deletable: false,
+      selectable: false,
+    });
+  }
+  return nodes;
 }
 
-function coreConnectionsToRF(connections: Connection[], fx?: CanvasFx, selectedId?: string | null): Edge[] {
-  return connections.map((conn) => {
-    // Links with a Lua condition are dashed amber and labelled.
-    const conditional = !!conn.conditionsString?.trim();
-    const selected = conn.id === selectedId;
+const PRIORITY_LABEL: Record<string, string> = {
+  Low: "low",
+  BelowNormal: "below",
+  AboveNormal: "above",
+  High: "high",
+};
+
+function coreConnectionsToRF(conv: Conversation, fx?: CanvasFx, selectedId?: string | null): Edge[] {
+  return conv.links.map((link) => {
+    const selected = link.id === selectedId;
+    const external = !!link.destConversationId && link.destConversationId !== conv.id;
+    const label = PRIORITY_LABEL[link.priority];
+    const strong = link.priority === "High" || link.priority === "AboveNormal";
+    const weak = link.priority === "Low" || link.priority === "BelowNormal";
     return {
-      id: conn.id,
-      source: conn.sourceNodeId,
-      target: conn.targetNodeId,
+      id: link.id,
+      source: link.sourceEntryId,
+      target: external ? `jump:${link.id}` : link.destEntryId,
       type: "smoothstep",
       selected,
       style: {
-        stroke: conditional ? "rgb(var(--c-amber-400))" : "rgb(var(--fw-accent))",
-        strokeWidth: selected ? 3 : 1.8,
-        strokeDasharray: conditional ? "6 4" : undefined,
+        stroke: external ? "rgb(var(--c-amber-400))" : "rgb(var(--fw-accent))",
+        strokeWidth: (selected ? 3 : 1.8) + (strong ? 0.8 : 0) - (weak ? 0.6 : 0),
+        strokeDasharray: weak ? "4 4" : undefined,
+        opacity: weak ? 0.8 : 1,
       },
-      label: conditional ? "if" : undefined,
-      labelStyle: { fill: "rgb(var(--c-amber-400))", fontSize: 10, fontFamily: "monospace", fontWeight: 600 },
+      label,
+      labelStyle: { fill: "rgb(var(--fw-muted))", fontSize: 9, fontFamily: "monospace", fontWeight: 600 },
       labelBgStyle: { fill: "rgb(var(--fw-panel))" },
       labelBgPadding: [4, 2] as [number, number],
       labelBgBorderRadius: 3,
       animated: false,
-      className: fx?.newEdges.has(conn.id) ? "fw-edge-new" : undefined,
+      className: fx?.newEdges.has(link.id) ? "fw-edge-new" : undefined,
     };
   });
 }
@@ -201,6 +287,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     selectedConnectionId,
     setSelectedConnectionId,
     addNode,
+    addLinkedEntry,
     moveNode,
     removeNode,
     addConnection,
@@ -210,6 +297,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   } = useConversationStore();
 
   const { screenToFlowPosition, fitView, setCenter, getInternalNode, getZoom } = useReactFlow();
+  const project = useProjectStore((s) => s.project);
 
   // --- Collaborators: cursors, clicks and selections -----------------------
   const workspace = `conv:${conversation.id}`;
@@ -249,13 +337,21 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   } | null>(null);
 
   const initialNodes = useMemo(
-    () => coreNodesToRF(conversation.nodes, selectedNodeId),
-    [conversation.nodes, selectedNodeId]
+    () => coreNodesToRF(conversation, project, selectedNodeId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
   );
 
   const initialEdges = useMemo(
-    () => coreConnectionsToRF(conversation.connections),
-    [conversation.connections]
+    () => coreConnectionsToRF(conversation),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  // Entries and notes are both canvas nodes.
+  const canvasItems = useMemo(
+    () => [...conversation.entries, ...conversation.notes],
+    [conversation.entries, conversation.notes]
   );
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -268,8 +364,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const ghostKey = useRef(0);
   const seen = useRef({
     conversationId: conversation.id,
-    nodeIds: new Set(conversation.nodes.map((n) => n.id)),
-    edgeIds: new Set(conversation.connections.map((c) => c.id)),
+    nodeIds: new Set(canvasItems.map((n) => n.id)),
+    edgeIds: new Set(conversation.links.map((c) => c.id)),
   });
   // Last known box of every node, so a deleted one can leave a ghost behind.
   const boxes = useRef(new Map<string, { x: number; y: number; w: number; h: number; type?: string }>());
@@ -298,8 +394,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   useEffect(() => {
     const prev = seen.current;
-    const nodeIds = new Set(conversation.nodes.map((n) => n.id));
-    const edgeIds = new Set(conversation.connections.map((c) => c.id));
+    const nodeIds = new Set(canvasItems.map((n) => n.id));
+    const edgeIds = new Set(conversation.links.map((c) => c.id));
     seen.current = { conversationId: conversation.id, nodeIds, edgeIds };
     // Switching conversations is not an edit: no effects, no sounds.
     if (prev.conversationId !== conversation.id) {
@@ -309,7 +405,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
     const added = [...nodeIds].filter((id) => !prev.nodeIds.has(id));
     const removed = [...prev.nodeIds].filter((id) => !nodeIds.has(id));
-    const newEdges = conversation.connections.filter((c) => !prev.edgeIds.has(c.id));
+    const newEdges = conversation.links.filter((c) => !prev.edgeIds.has(c.id));
     const removedEdges = [...prev.edgeIds].filter((id) => !edgeIds.has(id));
     if (added.length > BULK_CHANGE || removed.length > BULK_CHANGE) return;
 
@@ -321,7 +417,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       remote,
       gain: remote && pos ? distanceGain(`conv:${conversation.id}`, pos, getZoom()) : 1,
     });
-    const nodePos = (id?: string) => conversation.nodes.find((n) => n.id === id)?.position;
+    const nodePos = (id?: string) => canvasItems.find((n) => n.id === id)?.position;
     if (added.length) {
       if (animate) flash(fx.current.enter, added, 400);
       playUiSound("create", soundAt(nodePos(added[0])));
@@ -354,23 +450,23 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     if (newEdges.length && newEdges.length <= BULK_CHANGE) {
       if (animate) {
         flash(fx.current.newEdges, newEdges.map((c) => c.id), 950);
-        flash(fx.current.pulse, newEdges.map((c) => c.targetNodeId), 700);
+        flash(fx.current.pulse, newEdges.map((c) => c.destEntryId), 700);
       }
-      playUiSound("connect", soundAt(nodePos(newEdges[0].targetNodeId)));
+      playUiSound("connect", soundAt(nodePos(newEdges[0].destEntryId)));
     } else if (removedEdges.length && !removed.length) {
       // Edges that went away with a deleted node are covered by the delete sound.
       playUiSound("disconnect", soundAt());
     }
-  }, [conversation.id, conversation.nodes, conversation.connections, flash, getZoom]);
+  }, [conversation.id, canvasItems, conversation.links, flash, getZoom]);
 
   // Synchronize when conversation data updates externally
   useEffect(() => {
-    setNodes(coreNodesToRF(conversation.nodes, selectedNodeId, fx.current, remoteSelections));
-  }, [conversation.nodes, selectedNodeId, setNodes, fxVersion, remoteSelections]);
+    setNodes(coreNodesToRF(conversation, project, selectedNodeId, fx.current, remoteSelections));
+  }, [conversation, project, selectedNodeId, setNodes, fxVersion, remoteSelections]);
 
   useEffect(() => {
-    setEdges(coreConnectionsToRF(conversation.connections, fx.current, selectedConnectionId));
-  }, [conversation.connections, setEdges, fxVersion, selectedConnectionId]);
+    setEdges(coreConnectionsToRF(conversation, fx.current, selectedConnectionId));
+  }, [conversation, setEdges, fxVersion, selectedConnectionId]);
 
   // Center the view on a node requested from outside the canvas (e.g. the warning list).
   useEffect(() => {
@@ -397,6 +493,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   const onNodeDragStop = useCallback(
     (_: unknown, node: Node) => {
+      if (node.type === "jump") return;
       moveNode(node.id, {
         x: Math.round(node.position.x),
         y: Math.round(node.position.y),
@@ -408,7 +505,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const onNodesDelete = useCallback(
     (deletedNodes: Node[]) => {
       for (const n of deletedNodes) {
-        removeNode(n.id);
+        if (n.type !== "jump") removeNode(n.id);
       }
     },
     [removeNode]
@@ -432,12 +529,44 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     [addConnection]
   );
 
+  /** DS4U links never go into START, and notes take no links. */
+  const isValidConnection = useCallback(
+    (c: RFConnection | Edge) => {
+      const dest = conversation.entries.find((e) => e.id === c.target);
+      return !!dest && dest.kind !== "start" && c.source !== c.target;
+    },
+    [conversation.entries]
+  );
+
+  // A link dropped on empty canvas creates a linked entry there: same actor,
+  // or with Shift the other participant (swappable in Settings).
+  const onConnectEnd = useCallback(
+    (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
+      if (!editable || state.isValid || state.toNode || !state.fromNode) return;
+      if (state.fromHandle?.type !== "source") return;
+      const point = "changedTouches" in event ? event.changedTouches[0] : event;
+      if (!point) return;
+      const target = (event.target as HTMLElement | null) ?? null;
+      if (!target?.classList.contains("react-flow__pane")) return;
+      const pos = screenToFlowPosition({ x: point.clientX, y: point.clientY });
+      const shift = "shiftKey" in event && event.shiftKey;
+      addLinkedEntry(state.fromNode.id, placeOnGrid({ x: pos.x - 110, y: pos.y }), dropUsesOtherParticipant(shift));
+    },
+    [editable, screenToFlowPosition, addLinkedEntry, placeOnGrid]
+  );
+
+  const focusNode = useConversationStore((s) => s.focusNode);
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
+      if (node.type === "jump") {
+        const data = node.data as CanvasNodeData;
+        if (data.targetConversationId && data.link) focusNode(data.targetConversationId, data.link.destEntryId);
+        return;
+      }
       setSelectedNodeId(node.id);
       setContextMenu(null);
     },
-    [setSelectedNodeId]
+    [setSelectedNodeId, focusNode]
   );
 
   const onEdgeClick = useCallback(
@@ -471,7 +600,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   );
 
   const handleAddNodeFromToolbar = useCallback(
-    (type: AnyDialogueNode["type"]) => {
+    (type: NewEntryKind) => {
       const centerPos = screenToFlowPosition({
         x: window.innerWidth / 2,
         y: window.innerHeight / 2,
@@ -482,7 +611,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   );
 
   const handleAddNodeFromContext = useCallback(
-    (type: AnyDialogueNode["type"]) => {
+    (type: NewEntryKind) => {
       if (contextMenu) {
         addNode(type, placeOnGrid(contextMenu.flowPos));
       }
@@ -523,6 +652,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
         onConnect={onConnect}
+        onConnectEnd={onConnectEnd}
+        isValidConnection={isValidConnection}
         nodesDraggable={editable}
         nodesConnectable={editable}
         edgesReconnectable={editable}

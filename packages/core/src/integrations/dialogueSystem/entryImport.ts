@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { v4 as uuidv4 } from "uuid";
-import type { Project } from "../../models/project.js";
+import type { LegacyProject as Project } from "../../models/project.js";
 import type { CustomField } from "../../models/customField.js";
 import {
   ENTRY_SCHEMA_VERSION,

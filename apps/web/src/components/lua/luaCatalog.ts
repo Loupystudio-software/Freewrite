@@ -103,13 +103,11 @@ export function useLuaCatalog(): LuaCatalog {
         label: l.name,
         fields: mergeFields(LOCATION_FIELDS, customFields(l.fields)),
       })),
-      entries: (conversation?.nodes ?? [])
-        .filter((n) => n.type === "dialogue" || n.type === "player_response")
+      entries: (conversation?.entries ?? [])
+        .filter((n) => n.kind !== "start")
         .map((n) => {
           const key = n.externalId ?? n.id;
-          const text =
-            (n.type === "dialogue" ? n.dialogueText : n.type === "player_response" ? n.responseText || n.menuText : "") ||
-            "(empty)";
+          const text = n.dialogueText || n.menuText || n.description || "(empty)";
           const short = text.length > 40 ? text.slice(0, 40) + "…" : text;
           return {
             key,
@@ -119,7 +117,7 @@ export function useLuaCatalog(): LuaCatalog {
         }),
       functions: [...BUILTIN_LUA_FUNCTIONS, ...projectLuaFunctions(project?.lua)],
     };
-  }, [project?.variables, project?.items, project?.actors, project?.locations, project?.lua, conversation?.nodes]);
+  }, [project?.variables, project?.items, project?.actors, project?.locations, project?.lua, conversation?.entries]);
 }
 
 /** Keeps a value the project no longer defines selectable instead of hiding it. */

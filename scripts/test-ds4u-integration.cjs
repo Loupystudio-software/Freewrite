@@ -2,7 +2,8 @@ const fs = require("fs");
 const path = require("path");
 
 const {
-  deserialize,
+  LegacyProjectSchema,
+  migrateProjectToEntryModel,
   validateProject,
   exportProjectToDialogueSystemCSV,
   importProjectFromDialogueSystemCSV,
@@ -14,7 +15,8 @@ function runTest() {
   console.log("=== Dialogue System for Unity Integration Test ===");
 
   const rawJson = fs.readFileSync("./fixtures/example-project.json", "utf8");
-  const { project: origProject } = deserialize(rawJson);
+  // The 1.0.0 exporters stay until the cleanup step; validate their output on the entry model.
+  const origProject = LegacyProjectSchema.parse(JSON.parse(rawJson));
   console.log("1. Loaded original project:", origProject.project.name);
 
   // --- TEST A: CSV EXPORT & IMPORT ---
@@ -37,7 +39,7 @@ function runTest() {
   console.log("Variables count:", csvImported.variables.length);
   console.log("Warnings:", csvWarnings);
 
-  const csvValidation = validateProject(csvImported);
+  const csvValidation = validateProject(migrateProjectToEntryModel(csvImported).project);
   console.log("CSV Validation valid?", csvValidation.valid, "Errors:", csvValidation.errors.length);
   if (!csvValidation.valid) {
     console.error("Validation issues:", csvValidation.errors);
@@ -67,7 +69,7 @@ function runTest() {
   console.log("Connections in conv 0:", xmlImported.conversations[0]?.connections.length);
   console.log("Warnings:", xmlWarnings);
 
-  const xmlValidation = validateProject(xmlImported);
+  const xmlValidation = validateProject(migrateProjectToEntryModel(xmlImported).project);
   console.log("XML Validation valid?", xmlValidation.valid, "Errors:", xmlValidation.errors.length);
   if (!xmlValidation.valid) {
     console.error("Validation issues:", xmlValidation.errors);

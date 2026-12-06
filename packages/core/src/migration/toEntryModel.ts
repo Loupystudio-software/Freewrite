@@ -1,7 +1,14 @@
-import { v4 as uuidv4 } from "uuid";
-import type { Project } from "../models/project.js";
-import { ProjectSchema } from "../models/project.js";
-import type { Conversation } from "../models/conversation.js";
+import { v5 as uuidv5 } from "uuid";
+
+/**
+ * Ids the migration creates are derived from existing ids, so every client
+ * migrating the same shared project gets the same result.
+ */
+const MIGRATION_NAMESPACE = "6f1f3d4e-5a0b-4c8e-9d2a-7b3c1e0f9a42";
+const derivedId = (...parts: string[]) => uuidv5(parts.join(":"), MIGRATION_NAMESPACE);
+import type { LegacyProject as Project } from "../models/project.js";
+import { LegacyProjectSchema as ProjectSchema } from "../models/project.js";
+import type { LegacyConversation as Conversation } from "../models/conversation.js";
 import type { AnyDialogueNode } from "../models/node.js";
 import type { Connection } from "../models/connection.js";
 import {
@@ -228,7 +235,7 @@ function migrateConversation(conv: Conversation, project: Project, warn: (msg: s
     const xs = conv.nodes.map((n) => n.position.x);
     const ys = conv.nodes.map((n) => n.position.y);
     start = makeEntry({
-      id: uuidv4(),
+      id: derivedId(conv.id, "start"),
       kind: "start",
       externalId: 0,
       position: { x: xs.length ? Math.min(...xs) - 260 : 0, y: ys.length ? Math.min(...ys) : 0 },
@@ -304,7 +311,7 @@ function migrateConversation(conv: Conversation, project: Project, warn: (msg: s
   if (!conv.nodes.some((n) => n.type === "start")) {
     const target = (conv.startNodeId && entryById.get(conv.startNodeId)) || entries.find((e) => e.kind !== "start");
     if (target && target !== start) {
-      pending.push({ link: { id: uuidv4(), sourceEntryId: start.id, destConversationId: null, destEntryId: target.id, priority: "Normal", metadata: {} }, condition: "" });
+      pending.push({ link: { id: derivedId(conv.id, "start-link"), sourceEntryId: start.id, destConversationId: null, destEntryId: target.id, priority: "Normal", metadata: {} }, condition: "" });
       warn("the conversation had no Start node; a START entry was added and linked to its first entry.");
     }
   }
@@ -325,7 +332,7 @@ function migrateConversation(conv: Conversation, project: Project, warn: (msg: s
     } else {
       const src = entryById.get(p.link.sourceEntryId)!;
       const group = makeEntry({
-        id: uuidv4(),
+        id: derivedId(p.link.id, "group"),
         kind: "group",
         conditions: cond,
         position: {
@@ -337,7 +344,7 @@ function migrateConversation(conv: Conversation, project: Project, warn: (msg: s
       entries.push(group);
       entryById.set(group.id, group);
       links.push({ ...p.link, destEntryId: group.id });
-      links.push({ id: uuidv4(), sourceEntryId: group.id, destConversationId: null, destEntryId: dest.id, priority: "Normal", metadata: {} });
+      links.push({ id: derivedId(p.link.id, "group-link"), sourceEntryId: group.id, destConversationId: null, destEntryId: dest.id, priority: "Normal", metadata: {} });
     }
   }
 

@@ -16,11 +16,11 @@ function describeIssueTarget(issue: ValidationIssue, project: Project | null): I
   const { openConversation, focusNode } = useConversationStore.getState();
 
   if (issue.entityType === "node" && issue.entityId) {
-    const conv = conversations.find((c) => c.nodes.some((n) => n.id === issue.entityId));
-    const node = conv?.nodes.find((n) => n.id === issue.entityId);
+    const conv = conversations.find((c) => c.entries.some((n) => n.id === issue.entityId));
+    const node = conv?.entries.find((n) => n.id === issue.entityId);
     if (conv && node) {
-      const nodeName = node.type.replace("_", " ");
-      const id = "externalId" in node && node.externalId != null ? ` #${node.externalId}` : "";
+      const nodeName = node.kind === "start" ? "START" : node.kind;
+      const id = node.externalId != null ? ` #${node.externalId}` : "";
       return {
         label: `${conv.title} › ${nodeName}${id}`,
         go: () => focusNode(conv.id, node.id),
@@ -29,9 +29,9 @@ function describeIssueTarget(issue: ValidationIssue, project: Project | null): I
   }
 
   if (issue.entityType === "connection" && issue.entityId) {
-    const conv = conversations.find((c) => c.connections.some((k) => k.id === issue.entityId));
+    const conv = conversations.find((c) => c.links.some((k) => k.id === issue.entityId));
     if (conv) {
-      return { label: `${conv.title} › connection`, go: () => openConversation(conv.id) };
+      return { label: `${conv.title} › link`, go: () => openConversation(conv.id) };
     }
   }
 

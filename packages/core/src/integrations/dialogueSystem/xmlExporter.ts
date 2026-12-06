@@ -1,4 +1,4 @@
-import type { Project } from "../../models/project.js";
+import type { LegacyProject as Project } from "../../models/project.js";
 
 export function exportProjectToChatMapperXML(project: Project): string {
   // Build Actor ID Mappings

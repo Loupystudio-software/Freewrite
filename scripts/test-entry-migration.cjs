@@ -5,7 +5,7 @@ const assert = require("assert");
 
 const core = require(path.join(__dirname, "../packages/core/dist/index.js"));
 const {
-  ProjectSchema,
+  LegacyProjectSchema: ProjectSchema,
   EntryProjectSchema,
   migrateProjectToEntryModel,
   deserializeEntryProject,

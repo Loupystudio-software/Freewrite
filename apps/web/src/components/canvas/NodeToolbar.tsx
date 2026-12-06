@@ -1,73 +1,53 @@
 import React from "react";
-import type { AnyDialogueNode } from "@freewrite/core";
 import { useSettingsStore } from "../../stores/settingsStore";
-import {
-  Play,
-  MessageSquare,
-  UserCheck,
-  GitBranch,
-  Zap,
-  Square,
-  StickyNote,
-  Grid3x3,
-} from "lucide-react";
+import type { NewEntryKind } from "../../stores/conversationStore";
+import { MessageSquare, UserCheck, GitBranch, StickyNote, Grid3x3 } from "lucide-react";
 
 interface NodeToolbarProps {
-  onAddNode: (type: AnyDialogueNode["type"]) => void;
+  onAddNode: (type: NewEntryKind) => void;
 }
+
+/** The DS4U entry kinds a writer adds by hand (START comes with the conversation). */
+export const ENTRY_BUTTONS: {
+  type: NewEntryKind;
+  label: string;
+  title: string;
+  icon: React.ReactNode;
+  color: string;
+}[] = [
+  {
+    type: "entry",
+    label: "Entry",
+    title: "Add an entry spoken by the conversation's NPC",
+    icon: <MessageSquare size={12} />,
+    color: "hover:bg-blue-500/20 hover:text-blue-400 border-blue-700/40",
+  },
+  {
+    type: "player",
+    label: "Player entry",
+    title: "Add an entry spoken by the player (a response menu item)",
+    icon: <UserCheck size={12} />,
+    color: "hover:bg-purple-500/20 hover:text-purple-400 border-purple-700/40",
+  },
+  {
+    type: "group",
+    label: "Group",
+    title: "Add a group entry: never shown, groups links behind one condition",
+    icon: <GitBranch size={12} />,
+    color: "hover:bg-amber-500/20 hover:text-amber-400 border-amber-700/40",
+  },
+  {
+    type: "note",
+    label: "Note",
+    title: "Add a note for the team (never exported)",
+    icon: <StickyNote size={12} />,
+    color: "hover:bg-yellow-500/20 hover:text-yellow-400 border-yellow-700/40",
+  },
+];
 
 export function NodeToolbar({ onAddNode }: NodeToolbarProps) {
   const { snapToGrid, toggleSnapToGrid } = useSettingsStore();
-
-  const buttons: {
-    type: AnyDialogueNode["type"];
-    label: string;
-    icon: React.ReactNode;
-    color: string;
-  }[] = [
-    {
-      type: "start",
-      label: "Start",
-      icon: <Play size={12} fill="currentColor" />,
-      color: "hover:bg-green-500/20 hover:text-green-400 border-green-700/40",
-    },
-    {
-      type: "dialogue",
-      label: "Dialogue",
-      icon: <MessageSquare size={12} />,
-      color: "hover:bg-blue-500/20 hover:text-blue-400 border-blue-700/40",
-    },
-    {
-      type: "player_response",
-      label: "Response",
-      icon: <UserCheck size={12} />,
-      color: "hover:bg-purple-500/20 hover:text-purple-400 border-purple-700/40",
-    },
-    {
-      type: "condition",
-      label: "Condition",
-      icon: <GitBranch size={12} />,
-      color: "hover:bg-amber-500/20 hover:text-amber-400 border-amber-700/40",
-    },
-    {
-      type: "action",
-      label: "Action",
-      icon: <Zap size={12} />,
-      color: "hover:bg-rose-500/20 hover:text-rose-400 border-rose-700/40",
-    },
-    {
-      type: "end",
-      label: "End",
-      icon: <Square size={12} fill="currentColor" />,
-      color: "hover:bg-red-500/20 hover:text-red-400 border-red-700/40",
-    },
-    {
-      type: "comment",
-      label: "Comment",
-      icon: <StickyNote size={12} />,
-      color: "hover:bg-yellow-500/20 hover:text-yellow-400 border-yellow-700/40",
-    },
-  ];
+  const buttons = ENTRY_BUTTONS;
 
   return (
     <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 bg-fw-panel/90 backdrop-blur border border-fw-border rounded p-1 shadow-lg">
@@ -79,7 +59,7 @@ export function NodeToolbar({ onAddNode }: NodeToolbarProps) {
           key={b.type}
           onClick={() => onAddNode(b.type)}
           className={`flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-text rounded border transition-colors ${b.color}`}
-          title={`Add ${b.label} node`}
+          title={b.title}
         >
           {b.icon}
           <span>{b.label}</span>

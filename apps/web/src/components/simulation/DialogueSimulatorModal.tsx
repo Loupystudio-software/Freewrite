@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from "react";
 import type { Conversation, Project } from "@freewrite/core";
 import {
   EntrySimulationEngine,
-  migrateProjectToEntryModel,
   type EntrySimulationState,
   type VariableValue,
 } from "@freewrite/core";
@@ -87,10 +86,8 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
 
   // Initialize simulation engine
   const initSimulation = (overrides = variableOverrides) => {
-    // The simulator follows DS4U's rules on the entry model; projects still
-    // stored as typed nodes are converted on the fly.
-    const entryProject = migrateProjectToEntryModel(project).project;
-    const newEngine = new EntrySimulationEngine(entryProject, conversation.id, overrides);
+    // The simulator follows DS4U's link rules on the entry model.
+    const newEngine = new EntrySimulationEngine(project, conversation.id, overrides);
     const initialState = newEngine.start();
     setEngine(newEngine);
     setSimState(initialState);

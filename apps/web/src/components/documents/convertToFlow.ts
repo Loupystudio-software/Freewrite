@@ -1,15 +1,11 @@
 import { v4 as uuidv4 } from "uuid";
-import type {
-  AnyDialogueNode,
-  Connection,
-  Conversation,
-  Project,
-} from "@freewrite/core";
+import type { Conversation, Entry, Link, Project } from "@freewrite/core";
+import { newEntry } from "../../stores/conversationStore";
 
 /**
  * Articy:Draft-style "Convert Document to Flow":
- * Parses a screenplay/text section into a new Conversation with Start node,
- * Dialogue / Player Response nodes, and sequential connections.
+ * Parses a screenplay/text section into a new conversation: a START entry,
+ * one entry per line (player lines spoken by the player actor), linked in order.
  */
 export function convertSectionToConversation(
   sectionTitle: string,
@@ -17,20 +13,14 @@ export function convertSectionToConversation(
   project: Project
 ): Conversation {
   const convId = uuidv4();
-  const startNodeId = uuidv4();
-  const nodes: AnyDialogueNode[] = [
-    {
-      id: startNodeId,
-      type: "start",
-      label: "Start",
-      position: { x: 80, y: 180 },
-      metadata: {},
-    },
-  ];
-  const connections: Connection[] = [];
+  const start = newEntry({ kind: "start", externalId: 0, position: { x: 80, y: 180 } });
+  const entries: Entry[] = [start];
+  const links: Link[] = [];
+  const playerActor = project.actors.find((a) => a.isPlayer) ?? null;
+  const npcActor = project.actors.find((a) => !a.isPlayer) ?? null;
 
   const lines = content.split("\n").map((l) => l.trim()).filter(Boolean);
-  let prevNodeId = startNodeId;
+  let prevNodeId = start.id;
   let xOffset = 340;
   let pendingStageNote = "";
 
@@ -59,57 +49,16 @@ export function convertSectionToConversation(
       speakerRaw.startsWith(">") ||
       Boolean(matchedActor?.isPlayer);
 
-    const nodeId = uuidv4();
-
-    if (isPlayer) {
-      nodes.push({
-        id: nodeId,
-        type: "player_response",
-        position: { x: xOffset, y: 180 },
-        speakerId: matchedActor?.id ?? null,
-        conversantId: null,
-        responseText: text || "...",
-        menuText: "",
-        conditions: [],
-        actions: [],
-        conditionsString: "",
-        script: "",
-        sequence: pendingStageNote ? `// ${pendingStageNote}` : "",
-        falseConditionAction: "Block",
-        priority: "Normal",
-        fields: [],
-        metadata: {},
-      });
-    } else {
-      nodes.push({
-        id: nodeId,
-        type: "dialogue",
-        position: { x: xOffset, y: 180 },
-        speakerId: matchedActor?.id ?? null,
-        conversantId: null,
-        menuText: "",
-        dialogueText: text || "...",
-        conditions: [],
-        actions: [],
-        conditionsString: "",
-        script: "",
-        sequence: pendingStageNote ? `// ${pendingStageNote}` : "",
-        falseConditionAction: "Block",
-        priority: "Normal",
-        fields: [],
-        metadata: {},
-      });
-    }
-
-    connections.push({
-      id: uuidv4(),
-      sourceNodeId: prevNodeId,
-      targetNodeId: nodeId,
-      conditions: [],
-      conditionsString: "",
-      priority: 0,
-      metadata: {},
+    const entry = newEntry({
+      externalId: entries.length,
+      actorId: matchedActor?.id ?? (isPlayer ? playerActor?.id : null) ?? null,
+      dialogueText: text || "...",
+      description: pendingStageNote,
+      position: { x: xOffset, y: 180 },
     });
+    entries.push(entry);
+    links.push({ id: uuidv4(), sourceEntryId: prevNodeId, destConversationId: null, destEntryId: entry.id, priority: "Normal", metadata: {} });
+    const nodeId = entry.id;
 
     prevNodeId = nodeId;
     xOffset += 280;
@@ -120,12 +69,11 @@ export function convertSectionToConversation(
     id: convId,
     title: sectionTitle.trim() || "Converted Scene",
     description: "Converted from Narrative Document screenplay section.",
-    actorId: null,
-    conversantId: null,
-    priority: "Normal",
-    startNodeId,
-    nodes,
-    connections,
+    actorId: playerActor?.id ?? null,
+    conversantId: npcActor?.id ?? null,
+    entries,
+    links,
+    notes: [],
     fields: [],
     metadata: {},
   };

@@ -1,21 +1,12 @@
 import React from "react";
-import type { AnyDialogueNode } from "@freewrite/core";
-import {
-  Play,
-  MessageSquare,
-  UserCheck,
-  GitBranch,
-  Zap,
-  Square,
-  StickyNote,
-  Maximize2,
-} from "lucide-react";
+import type { NewEntryKind } from "../../stores/conversationStore";
+import { MessageSquare, UserCheck, GitBranch, StickyNote, Maximize2 } from "lucide-react";
 
 interface CanvasContextMenuProps {
   x: number;
   y: number;
   /** Left out in a read-only view: only the view items are shown. */
-  onAddNode?: (type: AnyDialogueNode["type"]) => void;
+  onAddNode?: (type: NewEntryKind) => void;
   onFitView: () => void;
   onClose: () => void;
 }
@@ -28,17 +19,14 @@ export function CanvasContextMenu({
   onClose,
 }: CanvasContextMenuProps) {
   const menuItems: {
-    type: AnyDialogueNode["type"];
+    type: NewEntryKind;
     label: string;
     icon: React.ReactNode;
   }[] = [
-    { type: "start", label: "Start Node", icon: <Play size={13} className="text-green-400" /> },
-    { type: "dialogue", label: "NPC Dialogue", icon: <MessageSquare size={13} className="text-blue-400" /> },
-    { type: "player_response", label: "Player Response", icon: <UserCheck size={13} className="text-purple-400" /> },
-    { type: "condition", label: "Condition Node", icon: <GitBranch size={13} className="text-amber-400" /> },
-    { type: "action", label: "Action Node", icon: <Zap size={13} className="text-rose-400" /> },
-    { type: "end", label: "End Node", icon: <Square size={13} className="text-red-400" /> },
-    { type: "comment", label: "Design Comment", icon: <StickyNote size={13} className="text-yellow-400" /> },
+    { type: "entry", label: "Entry (NPC)", icon: <MessageSquare size={13} className="text-blue-400" /> },
+    { type: "player", label: "Player entry", icon: <UserCheck size={13} className="text-purple-400" /> },
+    { type: "group", label: "Group entry", icon: <GitBranch size={13} className="text-amber-400" /> },
+    { type: "note", label: "Note", icon: <StickyNote size={13} className="text-yellow-400" /> },
   ];
 
   return (
@@ -50,7 +38,7 @@ export function CanvasContextMenu({
       {onAddNode && (
       <>
       <div className="px-2.5 py-1 text-[10px] uppercase font-semibold text-fw-muted tracking-wider">
-        Create Node
+        Add
       </div>
       {menuItems.map((item) => (
         <button

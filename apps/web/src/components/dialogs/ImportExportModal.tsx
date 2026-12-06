@@ -1,10 +1,9 @@
 import React, { useState } from "react";
 import {
   exportEntryProjectToDialogueSystemCSV,
-  importProjectFromDialogueSystemCSV,
+  importEntryProjectFromDialogueSystemCSV,
   exportEntryProjectToChatMapperXML,
-  importProjectFromChatMapperXML,
-  migrateProjectToEntryModel,
+  importEntryProjectFromChatMapperXML,
   type EntryExportResult,
   validateProject,
   type Project,
@@ -25,12 +24,11 @@ import { useModalSound } from "../../features/audio/useModalSound";
 import { toast } from "../../stores/feedbackStore";
 
 /**
- * Exports go through the DS4U entry model so they carry groups, Passthrough,
- * link priorities and links between conversations. Notes are left out.
+ * Exports carry every DS4U entry field: groups, Passthrough, link priorities
+ * and links between conversations. Notes are left out.
  */
-function exportViaEntries(project: Project, run: (p: ReturnType<typeof migrateProjectToEntryModel>["project"]) => EntryExportResult): string {
-  const { project: entries } = migrateProjectToEntryModel(project);
-  const { content, warnings } = run(entries);
+function exportViaEntries(project: Project, run: (p: Project) => EntryExportResult): string {
+  const { content, warnings } = run(project);
   if (warnings.length) toast(`Exported with ${warnings.length} warning(s): ${warnings[0]}`, "warning");
   return content;
 }
@@ -79,14 +77,14 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
       try {
         const text = evt.target?.result as string;
         if (isXml) {
-          const res = importProjectFromChatMapperXML(text);
+          const res = importEntryProjectFromChatMapperXML(text);
           setImportedPreview({
             project: res.project,
             warnings: res.warnings,
             sourceType: "XML",
           });
         } else {
-          const res = importProjectFromDialogueSystemCSV(text);
+          const res = importEntryProjectFromDialogueSystemCSV(text);
           setImportedPreview({
             project: res.project,
             warnings: res.warnings,
@@ -285,19 +283,19 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-fw-muted">Dialogue Nodes:</span>
+                      <span className="text-fw-muted">Dialogue entries:</span>
                       <span className="text-fw-text">
                         {importedPreview.project.conversations.reduce(
-                          (acc, c) => acc + c.nodes.length,
+                          (acc, c) => acc + c.entries.length - 1,
                           0
                         )}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-fw-muted">Connections:</span>
+                      <span className="text-fw-muted">Links:</span>
                       <span className="text-fw-text">
                         {importedPreview.project.conversations.reduce(
-                          (acc, c) => acc + c.connections.length,
+                          (acc, c) => acc + c.links.length,
                           0
                         )}
                       </span>

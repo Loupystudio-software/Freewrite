@@ -1,9 +1,9 @@
 import { XMLParser } from "fast-xml-parser";
 import { v4 as uuidv4 } from "uuid";
-import type { Project } from "../../models/project.js";
+import type { LegacyProject as Project } from "../../models/project.js";
 import type { Actor } from "../../models/actor.js";
 import type { Variable } from "../../models/variable.js";
-import type { Conversation } from "../../models/conversation.js";
+import type { LegacyConversation as Conversation } from "../../models/conversation.js";
 import type { AnyDialogueNode } from "../../models/node.js";
 import type { Connection } from "../../models/connection.js";
 

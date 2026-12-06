@@ -1,7 +1,6 @@
 import React from "react";
 import type { Conversation } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
-import { useConversationStore } from "../../stores/conversationStore";
 
 interface ConversationInspectorProps {
   conversation: Conversation;
@@ -10,9 +9,10 @@ interface ConversationInspectorProps {
 export function ConversationInspector({ conversation }: ConversationInspectorProps) {
   const updateConversation = useProjectStore((s) => s.updateConversation);
   const project = useProjectStore((s) => s.project);
-  const setStartNode = useConversationStore((s) => s.setStartNode);
-
-  const startNodes = conversation.nodes.filter((n) => n.type === "start");
+  const playerEntries = conversation.entries.filter(
+    (e) => e.kind === "entry" && project?.actors.find((a) => a.id === e.actorId)?.isPlayer
+  ).length;
+  const crossLinks = conversation.links.filter((l) => l.destConversationId && l.destConversationId !== conversation.id).length;
 
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-4 text-xs">
@@ -118,21 +118,6 @@ export function ConversationInspector({ conversation }: ConversationInspectorPro
           </select>
         </div>
 
-        <div>
-          <label className="text-fw-muted block mb-1">Entry Point (Start Node)</label>
-          <select
-            value={conversation.startNodeId || ""}
-            onChange={(e) => setStartNode(e.target.value || null)}
-            className="w-full bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
-          >
-            <option value="">(Automatic / None)</option>
-            {startNodes.map((n) => (
-              <option key={n.id} value={n.id}>
-                Start Node ({n.label || n.id.slice(0, 8)})
-              </option>
-            ))}
-          </select>
-        </div>
       </div>
 
       <hr className="border-fw-border" />
@@ -140,18 +125,24 @@ export function ConversationInspector({ conversation }: ConversationInspectorPro
       {/* Statistics */}
       <div className="space-y-1.5 text-[11px]">
         <div className="flex justify-between">
-          <span className="text-fw-muted">Nodes:</span>
-          <span className="font-semibold text-fw-text">{conversation.nodes.length}</span>
+          <span className="text-fw-muted">Entries:</span>
+          <span className="font-semibold text-fw-text">{conversation.entries.length - 1}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-fw-muted">Transitions:</span>
-          <span className="font-semibold text-fw-text">{conversation.connections.length}</span>
+          <span className="text-fw-muted">Player entries:</span>
+          <span className="font-semibold text-fw-text">{playerEntries}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-fw-muted">Start Nodes:</span>
-          <span className={startNodes.length === 1 ? "text-green-400 font-semibold" : "text-amber-400 font-semibold"}>
-            {startNodes.length}
-          </span>
+          <span className="text-fw-muted">Links:</span>
+          <span className="font-semibold text-fw-text">{conversation.links.length}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-fw-muted">Links to other conversations:</span>
+          <span className="font-semibold text-fw-text">{crossLinks}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-fw-muted">Notes:</span>
+          <span className="font-semibold text-fw-text">{conversation.notes.length}</span>
         </div>
       </div>
     </div>

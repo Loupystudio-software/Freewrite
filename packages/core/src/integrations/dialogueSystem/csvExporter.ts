@@ -1,4 +1,4 @@
-import type { Project } from "../../models/project.js";
+import type { LegacyProject as Project } from "../../models/project.js";
 import type { AnyDialogueNode } from "../../models/node.js";
 import { formatCSVRow } from "./csvUtils.js";
 
