@@ -1,7 +1,8 @@
 import { collaborationManager } from "../collaboration/collaborationManager";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { currentWorkspace, lastLocalPointer, reportAction, reportActivity } from "./presence";
-import { getSkin, skinCssCursor } from "../cursors/cursorSkins";
+import { getSkin, safeColor, skinCssCursor } from "../cursors/cursorSkins";
+import { attachOwnTrail, resolveTrail } from "../cursors/cursorTrails";
 
 // The local side of cursor activity (issue #29): what the user is doing,
 // shared with collaborators, and the small effects they see themselves.
@@ -182,9 +183,16 @@ export function initActivity(): void {
   );
 
   applyOwnPointer();
+  attachOwnTrail(() => {
+    const { ownTrail, cursorTrail, cursorSkin } = useSettingsStore.getState();
+    if (!ownTrail) return null;
+    const kind = resolveTrail(cursorTrail, cursorSkin);
+    return kind ? { kind, color: safeColor(collaborationManager.getLocalUser().color) } : null;
+  });
   useSettingsStore.subscribe((s, prev) => {
     if (s.skinOwnPointer !== prev.skinOwnPointer || s.cursorSkin !== prev.cursorSkin) applyOwnPointer();
     if (s.cursorSkin !== prev.cursorSkin) collaborationManager.setLocalUserSkin(s.cursorSkin);
+    if (s.cursorTrail !== prev.cursorTrail) collaborationManager.setLocalUserTrail(s.cursorTrail);
     if (s.streakEffect !== prev.streakEffect && streaking) {
       if (s.streakEffect) document.documentElement.dataset.writingStreak = "";
       else delete document.documentElement.dataset.writingStreak;

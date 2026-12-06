@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { parseTrailChoice, type TrailChoice } from "../features/cursors/cursorTrails";
 
 const SNAP_KEY = "fw_snap_to_grid";
 const SHIFT_DRAG_KEY = "fw_shift_drag_same_actor";
@@ -26,6 +27,11 @@ const CLICK_EFFECTS_KEY = "fw_click_effects";
 const SHOW_SKINS_KEY = "fw_show_skins";
 const OFFSCREEN_MARKERS_KEY = "fw_offscreen_markers";
 const SIDEBAR_RUMBLE_KEY = "fw_sidebar_rumble";
+const SHOW_TRAILS_KEY = "fw_show_trails";
+/** Shared with collaborationManager, which reads it for the awareness user. */
+export const CURSOR_TRAIL_KEY = "fw_cursor_trail";
+const OWN_TRAIL_KEY = "fw_own_trail";
+const FILE_BADGES_KEY = "fw_file_badges";
 const SERVER_URL_KEY = "fw_collab_server_url";
 /** Shared with the Collaborate dialog, which reads and writes the same key. */
 export const HOST_PORT_KEY = "fw_collab_port";
@@ -166,6 +172,18 @@ interface SettingsStoreState {
   /** Sidebar items shake a little when a collaborator works in that file. */
   sidebarRumble: boolean;
   setSidebarRumble: (value: boolean) => void;
+  /** Draw the trails collaborators' cursors leave behind them. */
+  showTrails: boolean;
+  setShowTrails: (value: boolean) => void;
+  /** Your trail, seen by collaborators: "auto" follows your cursor style. */
+  cursorTrail: TrailChoice;
+  setCursorTrail: (value: TrailChoice) => void;
+  /** Also draw your trail behind your own mouse pointer. */
+  ownTrail: boolean;
+  setOwnTrail: (value: boolean) => void;
+  /** Collaborator badges next to the files they have open, in the sidebar. */
+  fileBadges: boolean;
+  setFileBadges: (value: boolean) => void;
 
   // Server / host
   defaultServerUrl: string;
@@ -324,6 +342,26 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setSidebarRumble: (value) => {
     write(SIDEBAR_RUMBLE_KEY, String(value));
     set({ sidebarRumble: value });
+  },
+  showTrails: readBool(SHOW_TRAILS_KEY, true),
+  setShowTrails: (value) => {
+    write(SHOW_TRAILS_KEY, String(value));
+    set({ showTrails: value });
+  },
+  cursorTrail: parseTrailChoice(read(CURSOR_TRAIL_KEY)),
+  setCursorTrail: (value) => {
+    write(CURSOR_TRAIL_KEY, value);
+    set({ cursorTrail: value });
+  },
+  ownTrail: readBool(OWN_TRAIL_KEY, false),
+  setOwnTrail: (value) => {
+    write(OWN_TRAIL_KEY, String(value));
+    set({ ownTrail: value });
+  },
+  fileBadges: readBool(FILE_BADGES_KEY, true),
+  setFileBadges: (value) => {
+    write(FILE_BADGES_KEY, String(value));
+    set({ fileBadges: value });
   },
 
   defaultServerUrl: read(SERVER_URL_KEY) ?? "",
