@@ -30,6 +30,7 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     rootMetaMap.set("format", project.format);
     rootMetaMap.set("schemaVersion", project.schemaVersion);
     rootMetaMap.set("applicationVersion", project.metadata.applicationVersion);
+    rootMetaMap.set("lua", project.lua ?? { customFunctions: [], enabledPacks: [] });
 
     // Actors map
     const actorsMap = doc.getMap<Actor>("actors");
@@ -285,6 +286,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     items,
     locations,
     documents,
+    lua: (rootMetaMap.get("lua") as Project["lua"]) || { customFunctions: [], enabledPacks: [] },
     metadata: {
       applicationVersion: (rootMetaMap.get("applicationVersion") as string) || "0.1.0",
       exportSettings: {},
@@ -427,6 +429,7 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
     projectMap.set("author", project.project.author);
     projectMap.set("createdAt", project.project.createdAt);
     projectMap.set("updatedAt", project.project.updatedAt);
+    doc.getMap("metadata").set("lua", project.lua ?? { customFunctions: [], enabledPacks: [] });
 
     const actorsMap = doc.getMap<Actor>("actors");
     actorsMap.clear();

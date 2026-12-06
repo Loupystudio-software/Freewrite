@@ -349,6 +349,7 @@ export function importProjectFromDialogueSystemCSV(csvText: string): ImportCSVRe
         targetNodeId,
         priority: link.priority,
         conditions: [],
+        conditionsString: "",
         metadata: {},
       };
       conv.connections.push(conn);
@@ -377,6 +378,7 @@ export function importProjectFromDialogueSystemCSV(csvText: string): ImportCSVRe
     items: [],
     locations: [],
     documents: [],
+    lua: { customFunctions: [], enabledPacks: [] },
     metadata: {
       applicationVersion: "0.1.0",
       exportSettings: {

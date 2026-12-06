@@ -50,6 +50,7 @@ export function createEmptyProject(name: string, author: string = ""): Project {
     items: [],
     locations: [],
     documents: [],
+    lua: { customFunctions: [], enabledPacks: [] },
     metadata: {
       applicationVersion: APP_VERSION,
       exportSettings: {},

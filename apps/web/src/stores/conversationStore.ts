@@ -12,12 +12,15 @@ import { collaborationManager } from "../features/collaboration/collaborationMan
 interface ConversationStoreState {
   activeConversationId: string | null;
   selectedNodeId: string | null;
+  /** Link selected on the canvas, edited in the inspector. */
+  selectedConnectionId: string | null;
   /** Node the canvas should scroll to once it is rendered (e.g. from the warning list). */
   focusNodeId: string | null;
 
   openConversation: (id: string) => void;
   closeConversation: () => void;
   setSelectedNodeId: (id: string | null) => void;
+  setSelectedConnectionId: (id: string | null) => void;
   /** Open a conversation, select one of its nodes and ask the canvas to center on it. */
   focusNode: (conversationId: string, nodeId: string) => void;
   clearFocusNode: () => void;
@@ -33,6 +36,7 @@ interface ConversationStoreState {
 
   addConnection: (sourceNodeId: string, targetNodeId: string) => void;
   removeConnection: (connectionId: string) => void;
+  updateConnection: (connectionId: string, patch: Partial<Connection>) => void;
   setStartNode: (nodeId: string | null) => void;
 }
 
@@ -109,10 +113,11 @@ function syncConversationById(id: string): void {
 export const useConversationStore = create<ConversationStoreState>((set, get) => ({
   activeConversationId: null,
   selectedNodeId: null,
+  selectedConnectionId: null,
   focusNodeId: null,
 
   openConversation: (id) => {
-    set({ activeConversationId: id, selectedNodeId: null });
+    set({ activeConversationId: id, selectedNodeId: null, selectedConnectionId: null });
     useDocumentStore.getState().setViewMode("canvas");
     collaborationManager.updatePresence({
       activeConversationId: id,
@@ -121,7 +126,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
   },
 
   closeConversation: () => {
-    set({ activeConversationId: null, selectedNodeId: null });
+    set({ activeConversationId: null, selectedNodeId: null, selectedConnectionId: null });
     collaborationManager.updatePresence({
       activeConversationId: null,
       selectedNodeId: null,
@@ -129,7 +134,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
   },
 
   setSelectedNodeId: (id) => {
-    set({ selectedNodeId: id });
+    set({ selectedNodeId: id, selectedConnectionId: null });
     const { activeConversationId } = get();
     collaborationManager.updatePresence({
       activeConversationId,
@@ -210,6 +215,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
           sourceNodeId: startId,
           targetNodeId: dialogueId,
           conditions: [],
+          conditionsString: "",
           priority: 0,
           metadata: {},
         },
@@ -218,6 +224,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
           sourceNodeId: dialogueId,
           targetNodeId: endId,
           conditions: [],
+          conditionsString: "",
           priority: 0,
           metadata: {},
         },
@@ -393,6 +400,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
       targetNodeId,
       priority: 0,
       conditions: [],
+      conditionsString: "",
       metadata: {},
     };
 
@@ -402,6 +410,25 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
 
     // Sync connection to Y.Doc
     collaborationManager.syncConnection(activeConversationId, newConn);
+  },
+
+  setSelectedConnectionId: (id) => {
+    set({ selectedConnectionId: id, selectedNodeId: null });
+    const { activeConversationId } = get();
+    collaborationManager.updatePresence({ activeConversationId, selectedNodeId: null });
+  },
+
+  updateConnection: (connectionId, patch) => {
+    const { activeConversationId } = get();
+    if (!activeConversationId) return;
+    const conv = useProjectStore.getState().project?.conversations.find((c) => c.id === activeConversationId);
+    const existing = conv?.connections.find((c) => c.id === connectionId);
+    if (!conv || !existing) return;
+    const updated = { ...existing, ...patch };
+    useProjectStore.getState().updateConversation(activeConversationId, {
+      connections: conv.connections.map((c) => (c.id === connectionId ? updated : c)),
+    });
+    collaborationManager.syncConnection(activeConversationId, updated);
   },
 
   removeConnection: (connectionId) => {

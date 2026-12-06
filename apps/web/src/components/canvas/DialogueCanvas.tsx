@@ -106,16 +106,31 @@ function coreNodesToRF(
   });
 }
 
-function coreConnectionsToRF(connections: Connection[], fx?: CanvasFx): Edge[] {
-  return connections.map((conn) => ({
-    id: conn.id,
-    source: conn.sourceNodeId,
-    target: conn.targetNodeId,
-    type: "smoothstep",
-    style: { stroke: "rgb(var(--fw-accent))", strokeWidth: 1.8 },
-    animated: false,
-    className: fx?.newEdges.has(conn.id) ? "fw-edge-new" : undefined,
-  }));
+function coreConnectionsToRF(connections: Connection[], fx?: CanvasFx, selectedId?: string | null): Edge[] {
+  return connections.map((conn) => {
+    // Links with a Lua condition are dashed amber and labelled.
+    const conditional = !!conn.conditionsString?.trim();
+    const selected = conn.id === selectedId;
+    return {
+      id: conn.id,
+      source: conn.sourceNodeId,
+      target: conn.targetNodeId,
+      type: "smoothstep",
+      selected,
+      style: {
+        stroke: conditional ? "rgb(var(--c-amber-400))" : "rgb(var(--fw-accent))",
+        strokeWidth: selected ? 3 : 1.8,
+        strokeDasharray: conditional ? "6 4" : undefined,
+      },
+      label: conditional ? "if" : undefined,
+      labelStyle: { fill: "rgb(var(--c-amber-400))", fontSize: 10, fontFamily: "monospace", fontWeight: 600 },
+      labelBgStyle: { fill: "rgb(var(--fw-panel))" },
+      labelBgPadding: [4, 2] as [number, number],
+      labelBgBorderRadius: 3,
+      animated: false,
+      className: fx?.newEdges.has(conn.id) ? "fw-edge-new" : undefined,
+    };
+  });
 }
 
 interface Ghost {
@@ -183,6 +198,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const {
     selectedNodeId,
     setSelectedNodeId,
+    selectedConnectionId,
+    setSelectedConnectionId,
     addNode,
     moveNode,
     removeNode,
@@ -352,8 +369,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   }, [conversation.nodes, selectedNodeId, setNodes, fxVersion, remoteSelections]);
 
   useEffect(() => {
-    setEdges(coreConnectionsToRF(conversation.connections, fx.current));
-  }, [conversation.connections, setEdges, fxVersion]);
+    setEdges(coreConnectionsToRF(conversation.connections, fx.current, selectedConnectionId));
+  }, [conversation.connections, setEdges, fxVersion, selectedConnectionId]);
 
   // Center the view on a node requested from outside the canvas (e.g. the warning list).
   useEffect(() => {
@@ -421,6 +438,14 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       setContextMenu(null);
     },
     [setSelectedNodeId]
+  );
+
+  const onEdgeClick = useCallback(
+    (_: React.MouseEvent, edge: Edge) => {
+      setSelectedConnectionId(edge.id);
+      setContextMenu(null);
+    },
+    [setSelectedConnectionId]
   );
 
   const onPaneClick = useCallback(() => {
@@ -502,6 +527,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         nodesConnectable={editable}
         edgesReconnectable={editable}
         onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
         onPaneClick={onPaneClick}
         onPaneContextMenu={onPaneContextMenu}
         deleteKeyCode={editable ? ["Backspace", "Delete"] : null}

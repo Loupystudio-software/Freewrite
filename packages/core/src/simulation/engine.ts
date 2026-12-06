@@ -496,9 +496,10 @@ export class DialogueSimulationEngine {
     const validTargets: string[] = [];
 
     for (const conn of conns) {
-      const satisfiesConditions = conn.conditions.every((cond) =>
-        evaluateCondition(cond, this.state.variables)
-      );
+      const satisfiesConditions =
+        conn.conditions.every((cond) => evaluateCondition(cond, this.state.variables)) &&
+        // Lua condition on the link (Freewrite extension).
+        (!conn.conditionsString?.trim() || this.luaRuntime.evaluateCondition(conn.conditionsString).passed);
 
       if (satisfiesConditions) {
         validTargets.push(conn.targetNodeId);

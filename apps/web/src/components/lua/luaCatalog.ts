@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import {
   BUILTIN_LUA_FUNCTIONS,
   luaIndex,
+  projectLuaFunctions,
   type CustomField,
   type LuaFunctionInfo,
   type LuaLiteral,
@@ -116,9 +117,9 @@ export function useLuaCatalog(): LuaCatalog {
             label: typeof key === "number" ? `#${key} ${short}` : short,
           };
         }),
-      functions: BUILTIN_LUA_FUNCTIONS,
+      functions: [...BUILTIN_LUA_FUNCTIONS, ...projectLuaFunctions(project?.lua)],
     };
-  }, [project?.variables, project?.items, project?.actors, project?.locations, conversation?.nodes]);
+  }, [project?.variables, project?.items, project?.actors, project?.locations, project?.lua, conversation?.nodes]);
 }
 
 /** Keeps a value the project no longer defines selectable instead of hiding it. */

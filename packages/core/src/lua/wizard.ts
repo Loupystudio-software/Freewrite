@@ -273,7 +273,7 @@ export function appendConditionLua(existing: string, added: string, mode: LuaCon
   return `(${a}) ${mode === "any" ? "or" : "and"} (${b})`;
 }
 
-function parseConditionClause(raw: string): LuaCondition {
+function parseConditionClause(raw: string, functions: LuaFunctionInfo[] = []): LuaCondition {
   const s = stripOuterParens(raw);
   let m: RegExpMatchArray | null;
 
@@ -311,7 +311,7 @@ function parseConditionClause(raw: string): LuaCondition {
       value: unquote(m[3]),
     };
 
-  const call = parseCall(s, true);
+  const call = parseCall(s, true, functions);
   if (call) return call as LuaCondition;
 
   return { kind: "lua", code: s };
@@ -395,7 +395,11 @@ function parseCall(src: string, condition: boolean, extraFunctions: LuaFunctionI
  * Parses a condition into wizard rows. Mixed and/or chains, or code with
  * comments, come back as a single raw row so nothing is reordered or lost.
  */
-export function parseConditionLua(code: string): { mode: LuaConditionMode; conditions: LuaCondition[] } {
+export function parseConditionLua(
+  code: string,
+  /** Project functions (packs, custom) on top of the built-ins. */
+  functions: LuaFunctionInfo[] = []
+): { mode: LuaConditionMode; conditions: LuaCondition[] } {
   const src = code.trim();
   if (!src) return { mode: "all", conditions: [] };
   if (hasComment(src)) return { mode: "all", conditions: [{ kind: "lua", code: src }] };
@@ -405,7 +409,7 @@ export function parseConditionLua(code: string): { mode: LuaConditionMode; condi
     return { mode: "all", conditions: [{ kind: "lua", code: src }] };
   }
   const mode: LuaConditionMode = ops.has("or") ? "any" : "all";
-  return { mode, conditions: parts.map(parseConditionClause) };
+  return { mode, conditions: parts.map((p) => parseConditionClause(p, functions)) };
 }
 
 // ---------------------------------------------------------------------------

@@ -35,6 +35,11 @@ export interface LuaFunctionInfo {
   returns?: "boolean" | "number" | "string";
   /** Set for functions usable as script actions. */
   action?: boolean;
+  /**
+   * Lua body the simulator runs in place of the game's function; parameters
+   * are in scope under their Lua names (luaParamName).
+   */
+  simulator?: string;
 }
 
 export const BUILTIN_LUA_FUNCTIONS: LuaFunctionInfo[] = [
