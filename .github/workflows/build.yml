@@ -1,0 +1,128 @@
+name: Build release files
+
+# Shared by nightly.yml and beta.yml: builds the files of one release and
+# uploads them as the "release" artifact of the calling run.
+#   freewrite.setup.exe     Windows installer
+#   freewrite.portable.exe  Windows, no install
+#   freewrite.tar.gz        the source code, with start.sh / start.bat to run the
+#                           web version on Linux, macOS and Windows (needs Node.js)
+#
+# The archive holds no symlinks (Windows extractors refuse them) and pins the
+# release version in version.json, so running it from source reports the same
+# version as the desktop app of that release.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Full version, e.g. 0.1.49n2 or 0.1.49b
+        required: true
+        type: string
+      semver:
+        description: Major.Minor.Week part, for the installers
+        required: true
+        type: string
+
+env:
+  NODE_VERSION: 20
+  PNPM_VERSION: 9
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      FREEWRITE_VERSION: ${{ inputs.version }}
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @freewrite/core build
+      - run: pnpm --filter @freewrite/web build
+      - run: pnpm --filter @freewrite/desktop build
+
+      - name: Package
+        working-directory: apps/desktop
+        shell: bash
+        run: npx electron-builder --win --publish never -c.extraMetadata.version=${{ inputs.semver }}
+
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item apps/desktop/release/freewrite.portable.exe out/
+          Copy-Item apps/desktop/release/freewrite.setup.exe out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: out/*
+          if-no-files-found: error
+
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Archive the source
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p out stage/freewrite
+          git archive --format=tar HEAD | tar -x -C stage/freewrite
+          node -e '
+            const fs = require("fs"), f = "stage/freewrite/version.json";
+            const v = JSON.parse(fs.readFileSync(f, "utf8"));
+            v.version = process.env.VERSION;
+            fs.writeFileSync(f, JSON.stringify(v, null, 2) + "\n");
+          '
+          links="$(find stage -type l)"
+          if [ -n "$links" ]; then echo "::error::Symlinks in the source archive:"; echo "$links"; exit 1; fi
+          tar -czf out/freewrite.tar.gz --owner=0 --group=0 --sort=name -C stage freewrite
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-source
+          path: out/*
+          if-no-files-found: error
+
+  # Unpacks the archive the way Windows users do (tar.exe and 7-Zip) and runs it
+  # far enough to prove start.bat finds everything.
+  check-archive:
+    needs: source
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-source
+      - name: Extract with tar.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force t1 | Out-Null
+          tar -xzf freewrite.tar.gz -C t1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path t1/freewrite/start.bat)) { throw "start.bat missing" }
+          if (-not (Test-Path t1/freewrite/start.sh)) { throw "start.sh missing" }
+      - name: Extract with 7-Zip
+        shell: pwsh
+        run: |
+          7z x freewrite.tar.gz -so | 7z x -si -ttar -ot2 -y
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path t2/freewrite/start.bat)) { throw "start.bat missing" }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Version from the archive
+        shell: pwsh
+        working-directory: t1/freewrite
+        run: |
+          $v = node scripts/version.cjs
+          Write-Host "Archive reports version $v"
+          if ($v -ne "${{ inputs.version }}") { throw "expected ${{ inputs.version }}" }

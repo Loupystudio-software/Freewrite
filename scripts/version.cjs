@@ -1,14 +1,18 @@
 #!/usr/bin/env node
-// Freewrite version: Major.Minor.Week, plus "nN" for the Nth nightly of that week.
+// Freewrite version: Major.Minor.Week, plus "nN" for the Nth nightly of that week
+// or a letter for a later weekly beta of the same week.
 //   0.1.49    a build made during ISO week 49
 //   0.1.49n2  the second nightly build of week 49
+//   0.1.49b   the second release of week 49 (0.1.49 counts as "a")
 //
-// Major and minor live in /version.json. The week is the ISO 8601 week number of
+// Major and minor live in /version.json. Release source archives also pin the
+// exact version there ("version"), so running them from source reports the
+// version they were released as. The week is the ISO 8601 week number of
 // the build date. Builds read the version from here, so every part of the app
 // (web client, desktop app, its built-in server, the standalone server) agrees.
 //
 // Environment overrides:
-//   FREEWRITE_VERSION  use this exact version (the nightly workflow sets it).
+//   FREEWRITE_VERSION  use this exact version (the release workflows set it).
 //   FREEWRITE_NIGHTLY  nightly number N: appends "nN" to the computed version.
 //
 // CLI:
@@ -29,14 +33,20 @@ function isoWeek(date = new Date()) {
   return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
 }
 
+function readVersionFile() {
+  return JSON.parse(fs.readFileSync(path.join(ROOT, "version.json"), "utf8"));
+}
+
 function baseVersion(date = new Date()) {
-  const { major, minor } = JSON.parse(fs.readFileSync(path.join(ROOT, "version.json"), "utf8"));
+  const { major, minor } = readVersionFile();
   return `${major}.${minor}.${isoWeek(date)}`;
 }
 
 function getVersion(date = new Date()) {
   const fixed = (process.env.FREEWRITE_VERSION || "").trim();
   if (fixed) return fixed;
+  const pinned = String(readVersionFile().version || "").trim();
+  if (pinned) return pinned;
   const nightly = Number(process.env.FREEWRITE_NIGHTLY);
   const base = baseVersion(date);
   return Number.isInteger(nightly) && nightly > 0 ? `${base}n${nightly}` : base;
@@ -48,7 +58,7 @@ function semverPart(version) {
   return m ? `${m[1]}.${m[2]}.${m[3]}` : "0.0.0";
 }
 
-module.exports = { isoWeek, baseVersion, getVersion, semverPart };
+module.exports = { isoWeek, baseVersion, getVersion, semverPart, readVersionFile };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

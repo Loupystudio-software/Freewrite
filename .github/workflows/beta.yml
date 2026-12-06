@@ -1,0 +1,122 @@
+name: Weekly beta
+
+# Publishes a full GitHub release (not a pre-release) every week at midnight at
+# the end of Sunday, Paris time, with every change since the previous release
+# that is not a nightly. Version: Major.Minor.Week of the week that just ended
+# (0.1.50 at the end of week 50); a second release in the same week takes the
+# next letter (0.1.49 counts as "a", so 0.1.49b). See scripts/release.cjs.
+# Same files as the nightly (build.yml).
+#
+# GitHub cron is in UTC: Monday 00:00 in Paris is Sunday 22:00 UTC in summer
+# and 23:00 UTC in winter, so there are two schedules and the "version" job
+# keeps the one that matches. Run it by hand from the Actions tab to release
+# one now. Leave the version empty to work it out as the schedule does: the
+# week of 12 hours ago, so a run on Monday morning still names last week.
+
+on:
+  schedule:
+    - cron: "0 22 * * 0" # Monday 00:00 in Paris during summer time (CEST, UTC+2)
+    - cron: "0 23 * * 0" # Monday 00:00 in Paris during winter time (CET, UTC+1)
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact version (e.g. 0.1.49b). Empty: worked out from the week."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: beta-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.gate.outputs.skip }}
+      version: ${{ steps.version.outputs.version }}
+      semver: ${{ steps.version.outputs.semver }}
+      tag: ${{ steps.version.outputs.tag }}
+      previous: ${{ steps.version.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Keep only the midnight Paris schedule
+        id: gate
+        run: |
+          skip=false
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if [ "$(TZ=Europe/Paris date +%z)" = "+0200" ]; then want="0 22 * * 0"; else want="0 23 * * 0"; fi
+            if [ "${{ github.event.schedule }}" != "$want" ]; then
+              echo "This schedule is not midnight in Paris today; skipping."
+              skip=true
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
+      - name: Work out the version
+        id: version
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          FIXED: ${{ github.event.inputs.version }}
+        run: |
+          node scripts/release.cjs beta --version "$FIXED" | tee -a "$GITHUB_OUTPUT"
+          tag="$(grep '^tag=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null || git rev-parse -q --verify "refs/tags/${tag#v}" >/dev/null; then
+            echo "::error::$tag already exists"; exit 1
+          fi
+
+  build:
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      semver: ${{ needs.version.outputs.semver }}
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PREVIOUS: ${{ needs.version.outputs.previous }}
+        run: |
+          ls -la dist
+          {
+            echo "Weekly beta **$VERSION** of Freewrite, built from \`${GITHUB_SHA::7}\`."
+            echo
+            cat .github/release-files.md
+            echo
+            if [ -n "$PREVIOUS" ]; then
+              echo "### Changes since $PREVIOUS"
+              node scripts/release.cjs changes "$PREVIOUS" "$GITHUB_SHA"
+              echo
+              echo "**Full changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/$PREVIOUS...$TAG"
+            else
+              echo "### Changes"
+              node scripts/release.cjs changes "" "$GITHUB_SHA"
+            fi
+          } > notes.md
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Freewrite $VERSION" \
+            --notes-file notes.md \
+            --latest

@@ -1,10 +1,10 @@
 name: Nightly build
 
-# Builds Freewrite for Windows, Linux, macOS and the web, and publishes them
-# as a GitHub pre-release tagged vMajor.Minor.WeeknN (e.g. v0.1.49n2: the
-# second nightly of ISO week 49). See scripts/version.cjs. Release files:
-#   freewrite.setup.exe, freewrite.portable.exe, freewrite.zip  Windows
-#   freewrite.tar.gz  Linux, macOS and web, one folder each
+# Publishes a GitHub pre-release tagged vMajor.Minor.WeeknN (e.g. v0.1.49n2: the
+# second nightly of ISO week 49). See scripts/version.cjs and scripts/release.cjs.
+# Release files (built by build.yml):
+#   freewrite.setup.exe, freewrite.portable.exe  Windows
+#   freewrite.tar.gz  the source code, run with start.sh / start.bat
 #
 # Runs every morning at 09:00 Paris time. GitHub cron is in UTC and Paris moves
 # between UTC+1 (winter) and UTC+2 (summer), so there are two schedules and the
@@ -21,8 +21,13 @@ on:
   pull_request:
     paths:
       - ".github/workflows/nightly.yml"
+      - ".github/workflows/beta.yml"
+      - ".github/workflows/build.yml"
       - "apps/desktop/**"
       - "scripts/version.cjs"
+      - "scripts/release.cjs"
+      - "start.sh"
+      - "start.bat"
       - "version.json"
 
 permissions:
@@ -31,10 +36,6 @@ permissions:
 concurrency:
   group: nightly-${{ github.event_name == 'pull_request' && github.ref || 'release' }}
   cancel-in-progress: false
-
-env:
-  NODE_VERSION: 20
-  PNPM_VERSION: 9
 
 jobs:
   version:
@@ -67,127 +68,19 @@ jobs:
         id: version
         if: steps.gate.outputs.skip != 'true'
         run: |
-          base="$(node scripts/version.cjs)"
-          # Next nightly number for this Major.Minor.Week.
-          last_n="$(git tag --list "v${base}n*" | sed -E "s/^v${base//./\\.}n([0-9]+)$/\1/;t;d" | sort -n | tail -1)"
-          n=$(( ${last_n:-0} + 1 ))
-          version="${base}n${n}"
-          previous="$(git tag --list 'v*n*' --sort=-creatordate | head -1)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "semver=$base" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "previous=$previous" >> "$GITHUB_OUTPUT"
-          echo "Nightly $version (previous nightly: ${previous:-none})"
+          node scripts/release.cjs nightly | tee -a "$GITHUB_OUTPUT"
 
-  web:
+  build:
     needs: version
     if: needs.version.outputs.skip != 'true'
-    runs-on: ubuntu-latest
-    env:
-      FREEWRITE_VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --no-frozen-lockfile
-      - run: pnpm --filter @freewrite/core build
-      - run: pnpm --filter @freewrite/web build
-
-      # Each non-Windows build is passed on as a tar (artifacts drop file
-      # modes and symlinks); the release job joins them into freewrite.tar.gz.
-      - name: Archive
-        run: |
-          mkdir -p out stage
-          cp -r apps/web/dist stage/web
-          tar -cf out/part-web.tar -C stage web
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web
-          path: out/*
-          if-no-files-found: error
-
-  desktop:
-    needs: version
-    if: needs.version.outputs.skip != 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            platform: windows
-            builder: --win
-          - os: ubuntu-latest
-            platform: linux
-            builder: --linux
-          - os: macos-latest
-            platform: macos
-            builder: --mac --universal
-    runs-on: ${{ matrix.os }}
-    env:
-      FREEWRITE_VERSION: ${{ needs.version.outputs.version }}
-      CSC_IDENTITY_AUTO_DISCOVERY: "false"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --no-frozen-lockfile
-      - run: pnpm --filter @freewrite/core build
-      - run: pnpm --filter @freewrite/web build
-      - run: pnpm --filter @freewrite/desktop build
-
-      - name: Package
-        working-directory: apps/desktop
-        shell: bash
-        run: npx electron-builder ${{ matrix.builder }} --publish never -c.extraMetadata.version=${{ needs.version.outputs.semver }}
-
-      - name: Archive (Windows)
-        if: matrix.platform == 'windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force out, stage | Out-Null
-          Copy-Item apps/desktop/release/freewrite.portable.exe out/
-          Copy-Item apps/desktop/release/freewrite.setup.exe out/
-          Copy-Item -Recurse apps/desktop/release/win-unpacked stage/freewrite
-          Compress-Archive -Path stage/freewrite -DestinationPath out/freewrite.zip
-
-      - name: Archive (Linux)
-        if: matrix.platform == 'linux'
-        run: |
-          mkdir -p out stage
-          cp -a apps/desktop/release/linux-unpacked stage/linux
-          tar -cf out/part-linux.tar -C stage linux
-
-      - name: Archive (macOS)
-        if: matrix.platform == 'macos'
-        run: |
-          mkdir -p out stage
-          app="$(ls -d apps/desktop/release/mac*/Freewrite.app | head -1)"
-          # Not notarized: an ad-hoc signature lets it run on Apple silicon after
-          # the user allows it (right-click > Open, or xattr -cr Freewrite.app).
-          codesign --force --deep --sign - "$app"
-          mkdir -p stage/macos
-          cp -R "$app" stage/macos/Freewrite.app
-          tar -cf out/part-macos.tar -C stage macos
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ matrix.platform }}
-          path: out/*
-          if-no-files-found: error
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      semver: ${{ needs.version.outputs.semver }}
 
   release:
-    needs: [version, web, desktop]
+    needs: [version, build]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -196,20 +89,11 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: dist
           merge-multiple: true
 
-      - name: Join Linux, macOS and web into freewrite.tar.gz
-        run: |
-          mkdir -p joined/freewrite
-          for part in dist/part-*.tar; do tar -xf "$part" -C joined/freewrite; done
-          rm dist/part-*.tar
-          cp LICENSE joined/freewrite/LICENSE
-          tar -czf dist/freewrite.tar.gz -C joined freewrite
-          tar -tzf dist/freewrite.tar.gz | cut -d/ -f2 | sort -u
-
       - name: Publish pre-release
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
@@ -220,20 +104,11 @@ jobs:
           {
             echo "Nightly build **$VERSION** of Freewrite, built from \`${GITHUB_SHA::7}\`. Nightlies are untested alpha builds."
             echo
-            echo "| Platform | Files |"
-            echo "|---|---|"
-            echo "| Windows | \`freewrite.setup.exe\` (installer), \`freewrite.portable.exe\` (no install), or \`freewrite.zip\` (unzip and run \`Freewrite.exe\`) |"
-            echo "| Linux (x64) | \`freewrite.tar.gz\`, folder \`linux\`: run \`freewrite\` |"
-            echo "| macOS (Intel and Apple silicon) | \`freewrite.tar.gz\`, folder \`macos\`. Not notarized: right-click the app and choose Open the first time. |"
-            echo "| Web | \`freewrite.tar.gz\`, folder \`web\`: a static site to host anywhere |"
-            echo
-            echo "Collaborators should use the same version: Freewrite warns when you join a server that runs another one."
-            echo
-            echo "Code signing policy: https://github.com/Loupystudio-software/Freewrite/blob/main/CODE_SIGNING_POLICY.md. Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)."
+            cat .github/release-files.md
             if [ -n "$PREVIOUS" ]; then
               echo
               echo "### Changes since $PREVIOUS"
-              git log --no-merges --pretty='- %s (%h)' "$PREVIOUS..$GITHUB_SHA" | head -50
+              node scripts/release.cjs changes "$PREVIOUS" "$GITHUB_SHA"
             fi
           } > notes.md
           gh release create "$TAG" dist/* \
