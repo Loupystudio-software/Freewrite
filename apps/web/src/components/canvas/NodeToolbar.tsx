@@ -31,8 +31,8 @@ export const ENTRY_BUTTONS: {
   },
   {
     type: "group",
-    label: "Group",
-    title: "Add a group entry: never shown, groups links behind one condition",
+    label: "Group entry",
+    title: "Add a group entry (DS4U IsGroup): never shown, groups links behind one condition. To box nodes together on the canvas, Ctrl-drag instead.",
     icon: <GitBranch size={12} />,
     color: "hover:bg-amber-500/20 hover:text-amber-400 border-amber-700/40",
   },

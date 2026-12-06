@@ -74,6 +74,7 @@ export function convertSectionToConversation(
     entries,
     links,
     notes: [],
+    frames: [],
     fields: [],
     metadata: {},
   };

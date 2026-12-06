@@ -807,3 +807,27 @@ fieldset:disabled :is(input, textarea, select) {
 }
 .fw-skin-preview { width: 32px; height: 32px; }
 .fw-skin-preview > svg { width: 32px; height: 32px; }
+
+/* Node groups (canvas boxes): only the title bar and resize handles catch the
+   pointer, so the body lets clicks through to the canvas and the nodes. */
+.react-flow__node-frame {
+  pointer-events: none !important;
+}
+.react-flow__node-frame .fw-frame-handle,
+.react-flow__node-frame .react-flow__resize-control {
+  pointer-events: all;
+}
+.react-flow__node-frame .fw-frame-handle {
+  cursor: grab;
+}
+.react-flow__node-frame.dragging .fw-frame-handle {
+  cursor: grabbing;
+}
+/* The box drawn while Ctrl-dragging on the canvas. */
+.fw-frame-draft {
+  position: absolute;
+  pointer-events: none;
+  border: 2px dashed rgb(var(--fw-accent) / 0.8);
+  background: rgb(var(--fw-accent) / 0.08);
+  border-radius: 8px;
+}

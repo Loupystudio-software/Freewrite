@@ -113,6 +113,7 @@ export function readChatMapperXMLDatabase(xmlText: string): ImportedDatabase {
       entries: [],
       links: [],
       notes: [],
+      frames: [],
       fields: [],
       metadata: {},
     };

@@ -73,6 +73,22 @@ export const NoteSchema = z.object({
 });
 export type Note = z.infer<typeof NoteSchema>;
 
+/**
+ * Node group: a titled box drawn on the canvas (Ctrl-drag) to keep related
+ * nodes together. Moving it moves the nodes inside it. Purely visual, like
+ * the node groups of the DS4U editor: unlike a group entry (IsGroup) it has
+ * no effect on the dialogue and is never exported.
+ */
+export const FrameSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().default("Group"),
+  /** Accent name from FRAME_COLORS. */
+  color: z.string().nullable().default(null),
+  position: z.object({ x: z.number(), y: z.number() }),
+  size: z.object({ width: z.number().positive(), height: z.number().positive() }),
+});
+export type Frame = z.infer<typeof FrameSchema>;
+
 export const EntryConversationSchema = z.object({
   id: z.string().uuid(),
   externalId: z.number().int().optional().nullable(),
@@ -84,6 +100,8 @@ export const EntryConversationSchema = z.object({
   entries: z.array(EntrySchema).default([]),
   links: z.array(LinkSchema).default([]),
   notes: z.array(NoteSchema).default([]),
+  /** Node groups (canvas only, never exported). */
+  frames: z.array(FrameSchema).default([]),
   fields: z.array(CustomFieldSchema).default([]),
   metadata: z.record(z.unknown()).default({}),
 });

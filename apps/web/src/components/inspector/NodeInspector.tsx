@@ -6,10 +6,12 @@ import {
   type Entry,
   type FalseConditionAction,
   type Note,
+  type Frame,
 } from "@freewrite/core";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { LuaField } from "../lua/LuaField";
+import { FRAME_COLORS, frameRgb } from "../canvas/nodes/FrameNode";
 import { Trash2, Code, Film, Plus, FileText, Sparkles, ArrowRight, Info } from "lucide-react";
 
 const SEQUENCE_PRESETS = [
@@ -400,6 +402,59 @@ export function NoteInspector({ note }: { note: Note }) {
         className={`${input} py-1.5 resize-y leading-relaxed`}
       />
       <div className="text-[10px] text-fw-muted">Notes stay in Freewrite and are never exported.</div>
+    </div>
+  );
+}
+
+/** A node group: a titled box on the canvas. Visual only, never exported. */
+export function FrameInspector({ frame }: { frame: Frame }) {
+  const { updateFrame, removeNode } = useConversationStore();
+  return (
+    <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+      <div className="flex items-center justify-between pb-2 border-b border-fw-border">
+        <span className="text-sm font-semibold text-fw-text">Node group</span>
+        <button
+          onClick={() => removeNode(frame.id)}
+          className="p-1.5 text-fw-muted hover:text-fw-error hover:bg-fw-bg rounded transition-colors"
+          title="Remove the group box (Del). The nodes inside stay."
+        >
+          <Trash2 size={14} />
+        </button>
+      </div>
+      <div>
+        <label className="text-fw-muted block mb-1">Title</label>
+        <input
+          value={frame.title}
+          onChange={(e) => updateFrame(frame.id, { title: e.target.value })}
+          className={`${input} py-1`}
+        />
+      </div>
+      <div>
+        <label className="text-fw-muted block mb-1">Color</label>
+        <div className="flex flex-wrap gap-1.5">
+          {FRAME_COLORS.map((c) => {
+            const active = (frame.color ?? "slate") === c;
+            return (
+              <button
+                key={c}
+                onClick={() => updateFrame(frame.id, { color: c === "slate" ? null : c })}
+                title={c}
+                aria-pressed={active}
+                className={`h-5 w-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                  active ? "border-fw-text" : "border-transparent"
+                }`}
+                style={{ background: frameRgb({ color: c }, 400) }}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <div className="text-[10px] text-fw-muted leading-relaxed">
+        Drag the title bar to move the group with the nodes inside it, and the corners to resize it. Ctrl-drag on
+        the canvas draws a new group; Ctrl+G groups the selected nodes. Groups only organize the canvas: they never
+        change the dialogue and are not exported. For a DS4U group entry (links behind one condition), add a Group
+        entry instead.
+      </div>
     </div>
   );
 }
