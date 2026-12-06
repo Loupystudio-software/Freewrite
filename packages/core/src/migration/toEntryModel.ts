@@ -279,10 +279,23 @@ function migrateConversation(conv: Conversation, project: Project, warn: (msg: s
       continue;
     }
 
-    const priorities = rankPriorities(valid.map((c) => c.priority ?? 0), () =>
-      warn("a node had links with more than two different positive (or negative) priorities; some ordering was merged.")
-    );
-    valid.forEach((c, i) => pending.push({ link: makeLink(c, priorities[i]), condition: linkConditionLua(c, project) }));
+    // The old simulator tried links by descending priority and showed every
+    // valid player response at once. DS4U only uses the highest level with a
+    // valid entry, so responses keep one level and the order carries the rest.
+    const sorted = [...valid].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+    const toResponse = sorted.map((c) => nodeById.get(c.targetNodeId)?.type === "player_response");
+    let priorities: LinkPriority[];
+    if (toResponse.some(Boolean)) {
+      priorities = sorted.map(() => "Normal");
+      if (!toResponse.every(Boolean)) {
+        warn("a node links to both player responses and NPC lines; DS4U plays the NPC line first, where Freewrite used to show the responses.");
+      }
+    } else {
+      priorities = rankPriorities(sorted.map((c) => c.priority ?? 0), () =>
+        warn("a node had links with more than two different positive (or negative) priorities; some ordering was merged.")
+      );
+    }
+    sorted.forEach((c, i) => pending.push({ link: makeLink(c, priorities[i]), condition: linkConditionLua(c, project) }));
   }
   if (droppedLinks > 0) warn(`${droppedLinks} link(s) to removed nodes (End, notes) or missing nodes were dropped.`);
 

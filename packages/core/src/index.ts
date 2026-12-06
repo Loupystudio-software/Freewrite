@@ -28,3 +28,4 @@ export * from "./lua/functions.js";
 export * from "./lua/packs.js";
 export * from "./models/entry.js";
 export * from "./migration/toEntryModel.js";
+export * from "./simulation/entryEngine.js";
