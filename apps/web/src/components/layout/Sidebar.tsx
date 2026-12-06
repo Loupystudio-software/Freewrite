@@ -22,6 +22,7 @@ import { collaborationManager } from "../../features/collaboration/collaboration
 import { roleCan, useLockedFiles, useMyRole } from "../../features/collaboration/roles";
 import {
   useFileOccupants,
+  useHoverTypingSound,
   useSidebarRumbles,
   type FileOccupant,
   type Rumble,
@@ -204,6 +205,11 @@ export function Sidebar({
   const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
   const rumbles = useSidebarRumbles();
   const occupants = useFileOccupants();
+  const hoverFile = useHoverTypingSound();
+  const hoverProps = (id: string) => ({
+    onMouseEnter: () => hoverFile(id),
+    onMouseLeave: () => hoverFile(null),
+  });
   const showBadges = useSettingsStore((s) => s.fileBadges);
   const badge = (id: string) => (showBadges ? <FileBadge people={occupants[id]} /> : null);
   // Readers can't create files.
@@ -317,6 +323,7 @@ export function Sidebar({
                     <li
                       key={conv.id}
                       onClick={() => openConversation(conv.id)}
+                      {...hoverProps(conv.id)}
                       className={`${rumbles[conv.id] ? "fw-rumble " : ""}group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${isActive
                         ? "bg-fw-bg text-fw-accent font-medium border-l-2 border-fw-accent"
                         : "text-fw-text hover:bg-fw-bg"
@@ -381,6 +388,7 @@ export function Sidebar({
                     <li
                       key={doc.id}
                       onClick={() => openDocument(doc.id)}
+                      {...hoverProps(doc.id)}
                       className={`${rumbles[doc.id] ? "fw-rumble " : ""}group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
                         isActive
                           ? "bg-fw-bg text-sky-400 font-medium border-l-2 border-sky-400"
@@ -459,6 +467,7 @@ export function Sidebar({
                     <li
                       key={loc.id}
                       onClick={() => openLocation(loc.id)}
+                      {...hoverProps(loc.id)}
                       className={`${rumbles[loc.id] ? "fw-rumble " : ""}group flex items-center justify-between py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
                         isChild ? "pl-5 pr-2" : "px-2"
                       } ${

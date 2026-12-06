@@ -216,6 +216,8 @@ export function useRemoteSelections(workspace: string | null): RemoteSelection[]
 
 export interface RemoteRipple {
   key: string;
+  /** The clicker, so the ripple can follow the cursor color display mode. */
+  clientId: number;
   x: number;
   y: number;
   color: string;
@@ -236,7 +238,7 @@ export function useRemoteRipples(workspace: string | null, zoom = 1): RemoteRipp
         playUiSound("click", { remote: true, gain: distanceGain(workspace, a, zoom) });
       }
       if (!settings.actionEffects) return;
-      const ripple = { key: `${c.clientId}:${a.seq}`, x: a.x, y: a.y, color: c.color, kind: a.kind };
+      const ripple = { key: `${c.clientId}:${a.seq}`, clientId: c.clientId, x: a.x, y: a.y, color: c.color, kind: a.kind };
       setRipples((r) => [...r, ripple]);
       setTimeout(() => setRipples((r) => r.filter((x) => x.key !== ripple.key)), 900);
     });
@@ -376,4 +378,49 @@ export function useFileOccupants(): Record<string, FileOccupant[]> {
     }
     return out;
   }, [key]);
+}
+
+/** Typing is reported about every 1.2 s, so each report plays a short patter over that span. */
+const HOVER_PATTER_MS = 1100;
+const HOVER_PATTER_KEYS = 5;
+/** Hover typing is quieter than the collaborators' volume alone. */
+const HOVER_TYPE_GAIN = 0.45;
+
+/**
+ * Faint typing sounds while your pointer rests on a sidebar file that a
+ * collaborator is typing in (Settings > Collaboration > Typing on hover).
+ * Returns the hover handler: call it with the file id on enter, null on leave.
+ */
+export function useHoverTypingSound(): (fileId: string | null) => void {
+  const [hover] = useState(() => ({
+    fileId: null as string | null,
+    timers: [] as ReturnType<typeof setTimeout>[],
+    stop() {
+      this.timers.forEach(clearTimeout);
+      this.timers = [];
+    },
+  }));
+  useEffect(() => {
+    const off = onRemoteAction((_c, a) => {
+      if (a.kind !== "type" || !hover.fileId) return;
+      if (!useSettingsStore.getState().hoverTypingSound) return;
+      if (a.workspace.slice(a.workspace.indexOf(":") + 1) !== hover.fileId) return;
+      hover.stop();
+      // Uneven gaps, like real keystrokes.
+      for (let i = 0; i < HOVER_PATTER_KEYS; i++) {
+        const at = (i / HOVER_PATTER_KEYS) * HOVER_PATTER_MS + Math.random() * 120;
+        hover.timers.push(
+          setTimeout(() => playUiSound("type", { remote: true, gain: HOVER_TYPE_GAIN }), at)
+        );
+      }
+    });
+    return () => {
+      off();
+      hover.stop();
+    };
+  }, [hover]);
+  return (fileId) => {
+    if (fileId !== hover.fileId) hover.stop();
+    hover.fileId = fileId;
+  };
 }

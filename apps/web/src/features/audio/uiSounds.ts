@@ -24,7 +24,11 @@ export type UiSoundName =
   | "simChoice"
   | "simEnd"
   | "type"
-  | "typeEnter";
+  | "typeEnter"
+  | "drag"
+  | "drop"
+  | "scroll"
+  | "select";
 
 let ctx: AudioContext | null = null;
 
@@ -218,6 +222,18 @@ const RECIPES: Record<UiSoundName, Recipe> = {
   },
   type: (v) => v.tone({ freq: 2400, to: 1900, dur: 0.018, gain: 0.014 }),
   typeEnter: (v) => v.tone({ freq: 900, to: 700, dur: 0.04, gain: 0.022 }),
+  // Picking something up: a short soft lift. Putting it down: a lower thud.
+  drag: (v) => v.tone({ freq: 380, to: 560, type: "triangle", dur: 0.05, gain: 0.03 }),
+  drop: (v) => {
+    v.tone({ freq: 300, to: 200, type: "triangle", dur: 0.06, gain: 0.035 });
+    v.noise({ from: 900, to: 400, dur: 0.05, gain: 0.012 });
+  },
+  // A faint ratchet tick, throttled by initMotionSounds().
+  scroll: (v) => v.tone({ freq: 1300, to: 1100, dur: 0.012, gain: 0.008 }),
+  select: (v) => {
+    v.tone({ freq: 700, dur: 0.035, gain: 0.03 });
+    v.tone({ freq: 1050, dur: 0.05, gain: 0.025, at: 0.03 });
+  },
 };
 
 const lastPlayed = new Map<UiSoundName, number>();
@@ -252,8 +268,8 @@ export function playUiSound(name: UiSoundName, options: PlayOptions = {}): void 
     const now = performance.now();
     const last = lastPlayed.get(name) ?? 0;
     if (now - last < 35) return;
-    // Typing is fast by nature; only other sounds climb in pitch on repeats.
-    const isTyping = name === "type" || name === "typeEnter";
+    // Typing and scrolling are fast by nature; only other sounds climb in pitch on repeats.
+    const isTyping = name === "type" || name === "typeEnter" || name === "scroll";
     const combo =
       !isTyping && now - last < 220 ? Math.min((streak.get(name) ?? 0) + 1, 6) : 0;
     streak.set(name, combo);
@@ -336,6 +352,75 @@ export function initTypingSounds(): void {
       if (!target?.closest?.(TEXT_INPUT) || target.closest('[data-sound="off"]')) return;
       if (e.key === "Enter") playUiSound("typeEnter");
       else if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete") playUiSound("type");
+    },
+    { capture: true, passive: true }
+  );
+}
+
+/** Things that can be picked up and moved: canvas nodes, map elements, drag handles. */
+const DRAGGABLE = '.react-flow__node, [draggable="true"], [data-fw-draggable]';
+/** Pointer travel (px) before a press counts as a drag. */
+const DRAG_THRESHOLD = 4;
+/** At most one scroll tick this often, so a fast wheel reads as a soft ratchet. */
+const SCROLL_TICK_MS = 90;
+
+/**
+ * Optional sounds for moving things around: picking up and dropping a node or
+ * map element, scrolling and zooming, and choosing from a dropdown menu.
+ * Elements marked data-sound="off" are skipped.
+ */
+export function initMotionSounds(): void {
+  const enabled = () => useSettingsStore.getState().motionSounds;
+  const quiet = (el: Element | null) => !!el?.closest?.('[data-sound="off"]');
+
+  let press: { x: number; y: number; dragging: boolean } | null = null;
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      press = null;
+      if (e.button !== 0) return;
+      const target = e.target as Element | null;
+      if (!target?.closest?.(DRAGGABLE) || target.closest(TEXT_INPUT) || quiet(target)) return;
+      press = { x: e.clientX, y: e.clientY, dragging: false };
+    },
+    { capture: true, passive: true }
+  );
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      if (!press || press.dragging || !(e.buttons & 1)) return;
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_THRESHOLD) return;
+      press.dragging = true;
+      if (enabled()) playUiSound("drag");
+    },
+    { capture: true, passive: true }
+  );
+  const release = () => {
+    if (press?.dragging && enabled()) playUiSound("drop");
+    press = null;
+  };
+  document.addEventListener("pointerup", release, { capture: true, passive: true });
+  document.addEventListener("pointercancel", () => (press = null), { capture: true, passive: true });
+
+  let lastScroll = 0;
+  document.addEventListener(
+    "wheel",
+    (e) => {
+      if (!enabled() || quiet(e.target as Element | null)) return;
+      const now = performance.now();
+      if (now - lastScroll < SCROLL_TICK_MS) return;
+      lastScroll = now;
+      playUiSound("scroll");
+    },
+    { capture: true, passive: true }
+  );
+
+  document.addEventListener(
+    "change",
+    (e) => {
+      const target = e.target as Element | null;
+      if (!enabled() || !(target instanceof HTMLSelectElement) || quiet(target)) return;
+      playUiSound("select");
     },
     { capture: true, passive: true }
   );

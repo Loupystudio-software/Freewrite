@@ -1,5 +1,5 @@
 import { createContext, useEffect, useState } from "react";
-import { collaborationManager, type RoomInfo } from "./collaborationManager";
+import { collaborationManager, type Collaborator, type RoomInfo } from "./collaborationManager";
 
 // Collaborator roles (issue #18). The server enforces the same rules in
 // apps/server/src/roomPolicy.ts; keep the two in sync. Offline, you are the
@@ -22,6 +22,21 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   manager: "Writer, plus deleting files and locking or unlocking them.",
   host: "Full control: roles, the default role, the room password and session settings.",
 };
+
+/** Cursor colors for the "By role" display mode (Settings > Collaboration). */
+export const ROLE_COLORS: Record<Role, string> = {
+  reader: "#38bdf8",
+  writer: "#34d399",
+  manager: "#f59e0b",
+  host: "#f472b6",
+};
+
+/** A collaborator's role as the server gives it, or null when unknown (offline). */
+export function roleOfCollaborator(room: RoomInfo | null, c: Pick<Collaborator, "userId">): Role | null {
+  if (!room || !c.userId) return null;
+  if (c.userId === room.hostUserId) return "host";
+  return room.roles[c.userId] ?? room.defaultRole;
+}
 
 export type Permission =
   | "edit" // change unlocked content, create files

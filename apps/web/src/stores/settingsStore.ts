@@ -12,6 +12,8 @@ const UI_THEME_KEY = "fw_ui_theme";
 const SOUND_THEME_KEY = "fw_sound_theme";
 const REMOTE_VOLUME_KEY = "fw_remote_sound_volume";
 const TYPING_SOUNDS_KEY = "fw_typing_sounds";
+const MOTION_SOUNDS_KEY = "fw_motion_sounds";
+const HOVER_TYPING_KEY = "fw_hover_typing_sound";
 const COLLAB_ALERTS_KEY = "fw_collab_alerts";
 const SHOW_CURSORS_KEY = "fw_show_cursors";
 const CURSOR_LABELS_KEY = "fw_cursor_labels";
@@ -52,8 +54,8 @@ export type InlineDialogueField = "dialogueText" | "menuText";
  */
 export type MotionPreference = "system" | "reduced" | "full";
 
-/** How remote cursors are colored: each user's own color, or one shared color. */
-export type CursorColorMode = "user" | "single";
+/** How remote cursors are colored: each user's own color, their role's color, or one shared color. */
+export type CursorColorMode = "user" | "role" | "single";
 
 /** Grid spacing of the dialogue canvas, shared by the background dots and snapping. */
 export const CANVAS_GRID_SIZE = 20;
@@ -126,6 +128,12 @@ interface SettingsStoreState {
   setRemoteSoundVolume: (value: number) => void;
   typingSounds: boolean;
   setTypingSounds: (value: boolean) => void;
+  /** Sounds for dragging, scrolling and picking from dropdown menus. */
+  motionSounds: boolean;
+  setMotionSounds: (value: boolean) => void;
+  /** Faint typing when hovering a sidebar file a collaborator is typing in. */
+  hoverTypingSound: boolean;
+  setHoverTypingSound: (value: boolean) => void;
   /** Id of a theme in UI_THEMES. Unknown ids fall back to "default". */
   uiTheme: string;
   setUiTheme: (value: string) => void;
@@ -264,6 +272,18 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     set({ typingSounds: value });
   },
 
+  motionSounds: readBool(MOTION_SOUNDS_KEY, true),
+  setMotionSounds: (value) => {
+    write(MOTION_SOUNDS_KEY, String(value));
+    set({ motionSounds: value });
+  },
+
+  hoverTypingSound: readBool(HOVER_TYPING_KEY, true),
+  setHoverTypingSound: (value) => {
+    write(HOVER_TYPING_KEY, String(value));
+    set({ hoverTypingSound: value });
+  },
+
   uiTheme: read(UI_THEME_KEY) ?? "default",
   setUiTheme: (value) => {
     write(UI_THEME_KEY, value);
@@ -294,7 +314,7 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     set({ cursorLabels: value });
   },
 
-  cursorColorMode: read(CURSOR_COLOR_MODE_KEY) === "single" ? "single" : "user",
+  cursorColorMode: ((v) => (v === "single" || v === "role" ? v : "user"))(read(CURSOR_COLOR_MODE_KEY)),
   setCursorColorMode: (value) => {
     write(CURSOR_COLOR_MODE_KEY, value);
     set({ cursorColorMode: value });

@@ -25,6 +25,7 @@ import {
   ROLES,
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
+  roleOfCollaborator,
   useMyRole,
   useRoomInfo,
   type Role,
@@ -81,11 +82,7 @@ export function CollaborationModal({ onClose }: Props) {
   const myRole = useMyRole();
   const isHost = status === "connected" && myRole === "host";
   /** A collaborator's role as the server would give it. */
-  const roleOf = (c: Collaborator): Role | null => {
-    if (!room || !c.userId) return null;
-    if (c.userId === room.hostUserId) return "host";
-    return room.roles[c.userId] ?? room.defaultRole;
-  };
+  const roleOf = (c: Collaborator): Role | null => roleOfCollaborator(room, c);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
   useEffect(() => {

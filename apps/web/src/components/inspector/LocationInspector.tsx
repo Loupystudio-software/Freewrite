@@ -10,6 +10,7 @@ import type {
 import { useLocationStore } from "../../stores/locationStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
+import { DEFAULT_MAP_BACKGROUNDS } from "../../features/theme/themes";
 
 interface LocationInspectorProps {
   location: Location;
@@ -308,10 +309,24 @@ export function LocationInspector({
           />
         </div>
         <div>
-          <label className="text-fw-muted block mb-1">Canvas Background</label>
+          <label className="text-fw-muted mb-1 flex items-center justify-between">
+            <span>Canvas Background</span>
+            {DEFAULT_MAP_BACKGROUNDS.includes((location.backgroundColor || "").toLowerCase()) ? (
+              <span className="text-[10px] text-fw-muted/70">Theme</span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => updateLocation(location.id, { backgroundColor: "#14161b" })}
+                className="text-[10px] text-fw-accent hover:underline"
+                title="Follow the visual theme again"
+              >
+                Use theme
+              </button>
+            )}
+          </label>
           <input
             type="color"
-            value={location.backgroundColor}
+            value={location.backgroundColor || "#14161b"}
             onChange={(e) =>
               updateLocation(location.id, { backgroundColor: e.target.value })
             }

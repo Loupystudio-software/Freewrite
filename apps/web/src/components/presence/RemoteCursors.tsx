@@ -2,7 +2,9 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import type { Collaborator } from "../../features/collaboration/collaborationManager";
 import { useCursorFx, type CursorFx, type RemoteRipple } from "../../features/presence/presence";
-import { useSettingsStore } from "../../stores/settingsStore";
+import { useSettingsStore, type CursorColorMode } from "../../stores/settingsStore";
+import { ROLE_COLORS, ROLE_LABELS, roleOfCollaborator, useRoomInfo } from "../../features/collaboration/roles";
+import type { RoomInfo } from "../../features/collaboration/collaborationManager";
 import { DEFAULT_SKIN, getSkin, nextSkinUid, safeColor } from "../../features/cursors/cursorSkins";
 import {
   TrailRenderer,
@@ -13,6 +15,16 @@ import {
 
 /** Shared color for every remote cursor in "single" display mode. */
 const SINGLE_COLOR = "#94a3b8";
+
+/** A remote cursor's color in the chosen display mode. "By role" falls back to the person's color offline. */
+function cursorColor(mode: CursorColorMode, room: RoomInfo | null, c: Collaborator | undefined, own: string): string {
+  if (mode === "single") return SINGLE_COLOR;
+  if (mode === "role" && c) {
+    const role = roleOfCollaborator(room, c);
+    if (role) return ROLE_COLORS[role];
+  }
+  return safeColor(own);
+}
 
 interface Props {
   /** Collaborators in this workspace; only those with a cursor here are drawn. */
@@ -33,6 +45,13 @@ export function RemoteCursors({ collaborators, workspace, ripples, zoom }: Props
   const { showCursors, cursorLabels, cursorColorMode, actionEffects, showTrails, showSkins } =
     useSettingsStore();
   const fx = useCursorFx();
+  const room = useRoomInfo();
+  const colorOf = (c: Collaborator) => cursorColor(cursorColorMode, room, c, c.color);
+  const roleTag = (c: Collaborator) => {
+    if (cursorColorMode !== "role") return null;
+    const role = roleOfCollaborator(room, c);
+    return role ? ROLE_LABELS[role] : null;
+  };
   const scale = 1 / (zoom || 1);
   /** Each drawn cursor's element, so the trail layer can follow it on screen. */
   const cursorEls = useRef(new Map<number, HTMLElement>());
@@ -44,7 +63,7 @@ export function RemoteCursors({ collaborators, workspace, ripples, zoom }: Props
       if (!kind) continue;
       trails.set(c.clientId, {
         kind,
-        color: cursorColorMode === "single" ? SINGLE_COLOR : safeColor(c.color),
+        color: colorOf(c),
         at: `${c.cursor.x},${c.cursor.y}`,
       });
     }
@@ -61,7 +80,12 @@ export function RemoteCursors({ collaborators, workspace, ripples, zoom }: Props
             style={{
               left: r.x,
               top: r.y,
-              color: cursorColorMode === "single" ? SINGLE_COLOR : safeColor(r.color),
+              color: cursorColor(
+                cursorColorMode,
+                room,
+                collaborators.find((c) => c.clientId === r.clientId),
+                r.color
+              ),
               transform: `scale(${scale})`,
             }}
           />
@@ -75,7 +99,8 @@ export function RemoteCursors({ collaborators, workspace, ripples, zoom }: Props
               c={c}
               fx={fx.get(c.clientId)}
               scale={scale}
-              color={cursorColorMode === "single" ? SINGLE_COLOR : safeColor(c.color)}
+              color={colorOf(c)}
+              roleTag={roleTag(c)}
               label={cursorLabels}
               effects={actionEffects}
               elRef={(el) => {
@@ -95,9 +120,11 @@ function RemoteCursor({
   scale,
   color,
   label,
+  roleTag,
   effects,
   elRef,
 }: {
+  roleTag: string | null;
   elRef: (el: HTMLDivElement | null) => void;
   c: Collaborator;
   fx: CursorFx | undefined;
@@ -141,6 +168,7 @@ function RemoteCursor({
           style={{ backgroundColor: color }}
         >
           {label && c.name}
+          {label && roleTag && <span className="font-normal opacity-80">· {roleTag}</span>}
           {effects && fx?.typing && <span className="fw-typing-dots" aria-label="typing" />}
           {effects && fx?.scrolling && !fx?.typing && <span aria-label="scrolling">↕</span>}
         </span>
