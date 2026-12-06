@@ -23,8 +23,8 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
   const speaker = project?.actors.find((a) => a.id === speakerId);
   const actorColor = speaker?.color || (isPlayer ? "#a78bfa" : "#3b82f6");
   const c = isPlayer
-    ? { bg: "--fw-node-response", border: "border-purple-500/70", ring: "border-purple-400 ring-2 ring-purple-400/40", text: "text-purple-400", line: "border-purple-500/30", handle: "!bg-purple-400", input: "border-purple-500/50" }
-    : { bg: "--fw-node-dialogue", border: "border-blue-500/70", ring: "border-blue-400 ring-2 ring-blue-400/40", text: "text-blue-400", line: "border-blue-500/30", handle: "!bg-blue-400", input: "border-blue-500/50" };
+    ? { bg: "bg-[var(--fw-node-response)]", border: "border-purple-500/70", ring: "border-purple-400 ring-2 ring-purple-400/40", text: "text-purple-400", line: "border-purple-500/30", handle: "!bg-purple-400", input: "border-purple-500/50" }
+    : { bg: "bg-[var(--fw-node-dialogue)]", border: "border-blue-500/70", ring: "border-blue-400 ring-2 ring-blue-400/40", text: "text-blue-400", line: "border-blue-500/30", handle: "!bg-blue-400", input: "border-blue-500/50" };
   const passthrough = node?.falseConditionAction === "Passthrough";
   const updateNode = useConversationStore((s) => s.updateNode);
   const editField = useSettingsStore((s) => s.inlineDialogueField);
@@ -38,7 +38,7 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
         e.stopPropagation();
         if (!readOnly) setEditing(true);
       }}
-      className={`relative min-w-[220px] max-w-[280px] rounded border bg-[var(${c.bg})] p-2.5 text-xs text-fw-text transition-all ${
+      className={`relative min-w-[220px] max-w-[280px] rounded border ${c.bg} p-2.5 text-xs text-fw-text transition-all ${
         passthrough ? "border-dashed" : ""
       } ${selected ? c.ring : `${c.border} shadow-sm`}`}
     >
