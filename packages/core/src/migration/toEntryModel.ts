@@ -361,6 +361,7 @@ function migrateConversation(conv: Conversation, project: Project, warn: (msg: s
     entries,
     links,
     notes,
+    frames: [],
     fields: conv.fields,
     metadata: { ...conv.metadata },
   };

@@ -19,7 +19,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { isPlayerEntry, type Conversation, type Link, type Project } from "@freewrite/core";
+import { isPlayerEntry, type Conversation, type Frame, type Link, type Project } from "@freewrite/core";
 import {
   useConversationStore,
   dropUsesOtherParticipant,
@@ -49,6 +49,7 @@ import {
 import { RemoteCursors } from "../presence/RemoteCursors";
 import { OffscreenPings } from "../presence/OffscreenPings";
 import { isMotionReduced } from "../../features/motion/motion";
+import { FRAME_MIN } from "./nodes/FrameNode";
 
 interface DialogueCanvasProps {
   conversation: Conversation;
@@ -62,6 +63,7 @@ const NODE_COLORS: Record<string, string> = {
   group: "#fbbf24",
   note: "#eab308",
   jump: "#f59e0b",
+  frame: "#64748b",
 };
 
 /** Data handed to the node components. */
@@ -76,6 +78,47 @@ export interface CanvasNodeData {
   targetTitle?: string;
   targetText?: string;
   targetConversationId?: string;
+  /** Node groups: how many nodes sit inside. */
+  memberCount?: number;
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+/** Size of a node as last measured on the canvas, or a typical entry size. */
+type SizeOf = (id: string) => { w: number; h: number };
+const DEFAULT_SIZE: SizeOf = () => ({ w: 200, h: 60 });
+
+/** Room above the nodes for a node group's title bar, and around them. */
+const FRAME_PAD = { side: 30, top: 50 };
+
+function frameBox(f: Frame): Box {
+  return { x: f.position.x, y: f.position.y, w: f.size.width, h: f.size.height };
+}
+
+/**
+ * Whether a canvas item belongs to a node group: a node when its center is
+ * inside the box, a group when it fits entirely inside.
+ */
+function insideBox(outer: Box, inner: Box, whole: boolean): boolean {
+  if (whole) {
+    return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+  }
+  const cx = inner.x + inner.w / 2;
+  const cy = inner.y + inner.h / 2;
+  return cx >= outer.x && cy >= outer.y && cx <= outer.x + outer.w && cy <= outer.y + outer.h;
+}
+
+/** Ids of the entries, notes and smaller node groups inside a node group. */
+export function frameMembers(conv: Conversation, frame: Frame, sizeOf: SizeOf = DEFAULT_SIZE): string[] {
+  const outer = frameBox(frame);
+  const ids: string[] = [];
+  for (const item of [...conv.entries, ...conv.notes]) {
+    const { w, h } = sizeOf(item.id);
+    if (insideBox(outer, { x: item.position.x, y: item.position.y, w, h }, false)) ids.push(item.id);
+  }
+  for (const other of conv.frames ?? []) {
+    if (other.id !== frame.id && insideBox(outer, frameBox(other), true)) ids.push(other.id);
+  }
+  return ids;
 }
 
 // Down and to the right of the source, clear of the entries usually placed below it.
@@ -112,7 +155,8 @@ function coreNodesToRF(
   project: Project | null,
   selectedNodeId: string | null,
   fx?: CanvasFx,
-  remote?: RemoteSelections
+  remote?: RemoteSelections,
+  sizeOf: SizeOf = DEFAULT_SIZE
 ): Node[] {
   const actors = project?.actors ?? [];
   const incoming = new Map<string, string[]>();
@@ -128,7 +172,29 @@ function coreNodesToRF(
   const cls = (id: string) =>
     [fx ? nodeClass(id, fx) : undefined, remote?.get(id) && "fw-remote-selected"].filter(Boolean).join(" ") || undefined;
 
-  const nodes: Node[] = conv.entries.map((entry) => ({
+  // Node groups come first and sit below everything, bigger ones below
+  // smaller ones so a group drawn inside another stays reachable. The offset
+  // keeps them below plain nodes even when selection lifts them by 1000.
+  const frames = [...(conv.frames ?? [])].sort((a, b) => b.size.width * b.size.height - a.size.width * a.size.height);
+  const nodes: Node[] = frames.map((frame, i) => ({
+    id: frame.id,
+    type: "frame",
+    position: frame.position,
+    width: frame.size.width,
+    height: frame.size.height,
+    zIndex: -2000 + i,
+    dragHandle: ".fw-frame-handle",
+    data: {
+      coreNode: frame,
+      memberCount: frameMembers(conv, frame, sizeOf).filter((id) => !(conv.frames ?? []).some((f) => f.id === id)).length,
+    } satisfies CanvasNodeData,
+    selected: frame.id === selectedNodeId,
+    connectable: false,
+    className: cls(frame.id),
+    style: remoteStyle(remote?.get(frame.id)),
+  }));
+
+  nodes.push(...conv.entries.map((entry) => ({
     id: entry.id,
     type: entry.kind === "start" ? "start" : entry.kind === "group" ? "group" : isPlayerEntry(entry, conv, actors) ? "player" : "entry",
     position: entry.position,
@@ -137,7 +203,7 @@ function coreNodesToRF(
     deletable: entry.kind !== "start",
     className: cls(entry.id),
     style: remoteStyle(remote?.get(entry.id)),
-  }));
+  })));
 
   for (const note of conv.notes) {
     nodes.push({
@@ -288,7 +354,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     setSelectedConnectionId,
     addNode,
     addLinkedEntry,
-    moveNode,
+    moveNodes,
+    addFrame,
     removeNode,
     addConnection,
     removeConnection,
@@ -296,7 +363,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     clearFocusNode,
   } = useConversationStore();
 
-  const { screenToFlowPosition, fitView, setCenter, getInternalNode, getZoom } = useReactFlow();
+  const { screenToFlowPosition, fitView, setCenter, getInternalNode, getZoom, getNodes } = useReactFlow();
   const project = useProjectStore((s) => s.project);
 
   // --- Collaborators: cursors, clicks and selections -----------------------
@@ -348,10 +415,10 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     []
   );
 
-  // Entries and notes are both canvas nodes.
+  // Entries, notes and node groups are all canvas nodes.
   const canvasItems = useMemo(
-    () => [...conversation.entries, ...conversation.notes],
-    [conversation.entries, conversation.notes]
+    () => [...conversation.entries, ...conversation.notes, ...(conversation.frames ?? [])],
+    [conversation.entries, conversation.notes, conversation.frames]
   );
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -369,6 +436,10 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   });
   // Last known box of every node, so a deleted one can leave a ghost behind.
   const boxes = useRef(new Map<string, { x: number; y: number; w: number; h: number; type?: string }>());
+  const sizeOf = useCallback<SizeOf>((id) => {
+    const box = boxes.current.get(id);
+    return box ? { w: box.w, h: box.h } : DEFAULT_SIZE(id);
+  }, []);
 
   useEffect(() => {
     for (const n of nodes) {
@@ -459,10 +530,19 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     }
   }, [conversation.id, canvasItems, conversation.links, flash, getZoom]);
 
+  // Once nodes are measured, recount what each node group holds (once per
+  // conversation: re-running on every flip would drop a box selection).
+  const measuredFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!nodesInitialized || measuredFor.current === conversation.id) return;
+    measuredFor.current = conversation.id;
+    if ((conversation.frames ?? []).length) setFxVersion((v) => v + 1);
+  }, [nodesInitialized, conversation.id, conversation.frames]);
+
   // Synchronize when conversation data updates externally
   useEffect(() => {
-    setNodes(coreNodesToRF(conversation, project, selectedNodeId, fx.current, remoteSelections));
-  }, [conversation, project, selectedNodeId, setNodes, fxVersion, remoteSelections]);
+    setNodes(coreNodesToRF(conversation, project, selectedNodeId, fx.current, remoteSelections, sizeOf));
+  }, [conversation, project, selectedNodeId, setNodes, fxVersion, remoteSelections, sizeOf]);
 
   useEffect(() => {
     setEdges(coreConnectionsToRF(conversation, fx.current, selectedConnectionId));
@@ -491,16 +571,169 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     return () => cancelAnimationFrame(frame);
   }, [focusNodeId, nodesInitialized, getInternalNode, setCenter, getZoom, clearFocusNode, flash]);
 
-  const onNodeDragStop = useCallback(
-    (_: unknown, node: Node) => {
-      if (node.type === "jump") return;
-      moveNode(node.id, {
-        x: Math.round(node.position.x),
-        y: Math.round(node.position.y),
-      });
-    },
-    [moveNode]
+  // --- Node groups: dragging one carries the nodes inside it ---------------
+  const carried = useRef<{ anchorId: string; anchor: { x: number; y: number }; start: Map<string, { x: number; y: number }> } | null>(
+    null
   );
+
+  const onNodeDragStart = useCallback(
+    (_: unknown, node: Node, dragged: Node[]) => {
+      carried.current = null;
+      const frames = (conversation.frames ?? []).filter((f) => dragged.some((d) => d.id === f.id));
+      if (!frames.length) return;
+      const draggedIds = new Set(dragged.map((d) => d.id));
+      const start = new Map<string, { x: number; y: number }>();
+      const byId = new Map(getNodes().map((n) => [n.id, n]));
+      for (const frame of frames) {
+        for (const id of frameMembers(conversation, frame, sizeOf)) {
+          const member = byId.get(id);
+          if (member && !draggedIds.has(id)) start.set(id, { ...member.position });
+        }
+      }
+      if (start.size) carried.current = { anchorId: node.id, anchor: { ...node.position }, start };
+    },
+    [conversation, getNodes, sizeOf]
+  );
+
+  const onNodeDrag = useCallback(
+    (_: unknown, node: Node) => {
+      const c = carried.current;
+      if (!c || node.id !== c.anchorId) return;
+      const dx = node.position.x - c.anchor.x;
+      const dy = node.position.y - c.anchor.y;
+      setNodes((nds) =>
+        nds.map((n) => {
+          const from = c.start.get(n.id);
+          return from ? { ...n, position: { x: from.x + dx, y: from.y + dy } } : n;
+        })
+      );
+    },
+    [setNodes]
+  );
+
+  const onNodeDragStop = useCallback(
+    (_: unknown, node: Node, dragged: Node[]) => {
+      const positions: Record<string, { x: number; y: number }> = {};
+      const round = (p: { x: number; y: number }) => ({ x: Math.round(p.x), y: Math.round(p.y) });
+      for (const n of dragged.length ? dragged : [node]) {
+        if (n.type !== "jump") positions[n.id] = round(n.position);
+      }
+      const c = carried.current;
+      if (c) {
+        const anchor = dragged.find((n) => n.id === c.anchorId) ?? node;
+        const dx = anchor.position.x - c.anchor.x;
+        const dy = anchor.position.y - c.anchor.y;
+        for (const [id, from] of c.start) positions[id] = round({ x: from.x + dx, y: from.y + dy });
+        carried.current = null;
+      }
+      moveNodes(positions);
+    },
+    [moveNodes]
+  );
+
+  /** Wraps a node group around the selected nodes (Ctrl+G, or the context menu). */
+  const groupSelection = useCallback(() => {
+    const picked = getNodes().filter((n) => n.selected && n.type !== "jump");
+    if (!picked.length) return false;
+    const x0 = Math.min(...picked.map((n) => n.position.x));
+    const y0 = Math.min(...picked.map((n) => n.position.y));
+    const x1 = Math.max(...picked.map((n) => n.position.x + (n.measured?.width ?? n.width ?? 200)));
+    const y1 = Math.max(...picked.map((n) => n.position.y + (n.measured?.height ?? n.height ?? 60)));
+    addFrame({
+      x: x0 - FRAME_PAD.side,
+      y: y0 - FRAME_PAD.top,
+      width: Math.max(FRAME_MIN.width, x1 - x0 + FRAME_PAD.side * 2),
+      height: Math.max(FRAME_MIN.height, y1 - y0 + FRAME_PAD.top + FRAME_PAD.side),
+    });
+    return true;
+  }, [getNodes, addFrame]);
+
+  // Ctrl-drag (Cmd-drag on a Mac) on empty canvas draws a new node group.
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || !editable) return;
+    let drawing: { from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
+    let swallowClick = false;
+    const onDown = (e: PointerEvent | MouseEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (!target?.classList.contains("react-flow__pane")) return;
+      // Keep the canvas from panning or box-selecting.
+      e.stopPropagation();
+      e.preventDefault();
+      if (e.type === "mousedown" || drawing) return;
+      const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      drawing = { from: p, to: p };
+      setDraft(drawing);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("keydown", onKey);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!drawing) return;
+      drawing = { ...drawing, to: screenToFlowPosition({ x: e.clientX, y: e.clientY }) };
+      setDraft(drawing);
+    };
+    const stop = () => {
+      drawing = null;
+      setDraft(null);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("keydown", onKey);
+    };
+    const onUp = () => {
+      const d = drawing;
+      stop();
+      if (!d) return;
+      swallowClick = true;
+      setTimeout(() => (swallowClick = false), 0);
+      const a = placeOnGrid({ x: Math.min(d.from.x, d.to.x), y: Math.min(d.from.y, d.to.y) });
+      const b = placeOnGrid({ x: Math.max(d.from.x, d.to.x), y: Math.max(d.from.y, d.to.y) });
+      // A plain Ctrl-click (or a tiny box) creates nothing.
+      if (b.x - a.x < 40 || b.y - a.y < 40) return;
+      addFrame({
+        x: a.x,
+        y: a.y,
+        width: Math.max(FRAME_MIN.width, b.x - a.x),
+        height: Math.max(FRAME_MIN.height, b.y - a.y),
+      });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") stop();
+    };
+    // The click that ends a drawing would otherwise deselect the new group.
+    const onClick = (e: MouseEvent) => {
+      if (swallowClick) {
+        e.stopPropagation();
+        swallowClick = false;
+      }
+    };
+    el.addEventListener("pointerdown", onDown, true);
+    el.addEventListener("mousedown", onDown, true);
+    el.addEventListener("click", onClick, true);
+    return () => {
+      stop();
+      el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("mousedown", onDown, true);
+      el.removeEventListener("click", onClick, true);
+    };
+  }, [editable, screenToFlowPosition, placeOnGrid, addFrame]);
+
+  // Ctrl+G groups the selected nodes.
+  useEffect(() => {
+    if (!editable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "g" || e.shiftKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      if (!wrapperRef.current?.isConnected) return;
+      if (groupSelection()) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editable, groupSelection]);
 
   const onNodesDelete = useCallback(
     (deletedNodes: Node[]) => {
@@ -621,6 +854,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   return (
     <div
+      ref={wrapperRef}
       className="w-full h-full relative"
       onContextMenu={(e) => e.preventDefault()}
       onPointerMove={trackPointer}
@@ -648,6 +882,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onNodeDragStart={onNodeDragStart}
+        onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
@@ -673,6 +909,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           {ghosts.map((g) => (
             <DeleteGhost key={g.key} ghost={g} />
           ))}
+          {draft && (
+            <div
+              className="fw-frame-draft"
+              style={{
+                left: Math.min(draft.from.x, draft.to.x),
+                top: Math.min(draft.from.y, draft.to.y),
+                width: Math.abs(draft.to.x - draft.from.x),
+                height: Math.abs(draft.to.y - draft.from.y),
+              }}
+            />
+          )}
           <CanvasPresence workspace={workspace} />
         </ViewportPortal>
         <Background
@@ -684,7 +931,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         />
         <Controls className="!bg-fw-panel !border-fw-border !fill-fw-text !shadow-md" />
         <MiniMap
-          nodeColor={(n) => NODE_COLORS[n.type ?? ""] ?? "#666666"}
+          nodeColor={(n) => (n.type === "frame" ? "rgba(100, 116, 139, 0.25)" : NODE_COLORS[n.type ?? ""] ?? "#666666")}
           className="!bg-fw-panel !border-fw-border"
           maskColor="var(--fw-minimap-mask)"
         />
@@ -697,6 +944,9 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           x={contextMenu.x}
           y={contextMenu.y}
           onAddNode={editable ? handleAddNodeFromContext : undefined}
+          onGroupSelection={
+            editable && nodes.some((n) => n.selected && n.type !== "jump") ? () => groupSelection() : undefined
+          }
           onFitView={() => fitView({ duration: isMotionReduced() ? 0 : 300 })}
           onClose={() => setContextMenu(null)}
         />

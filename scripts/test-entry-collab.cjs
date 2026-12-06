@@ -16,6 +16,9 @@ const {
   syncLinkToYDoc,
   syncNoteToYDoc,
   removeNoteFromYDoc,
+  syncFrameToYDoc,
+  removeFrameFromYDoc,
+  ProjectSchema,
   deserialize,
   validateProject,
 } = core;
@@ -126,6 +129,40 @@ test("entries, links and notes sync one at a time", () => {
   seen = extractProjectFromYDoc(a).conversations[0];
   assert.ok(!seen.entries.some((e) => e.id === entry.id));
   assert.strictEqual(seen.notes.length, 0);
+});
+
+test("node groups sync, also in rooms made before they existed", () => {
+  const { project } = deserialize(JSON.stringify(legacy));
+  const [a, b] = pair();
+  initYDocFromProject(project, a);
+  const conv = project.conversations[0];
+  // A 2.0.0 room from before node groups: no "frames" map yet.
+  a.transact(() => a.getMap("conversations").get(conv.id).delete("frames"));
+  assert.deepStrictEqual(extractProjectFromYDoc(b).conversations[0].frames, []);
+  const frame = {
+    id: "33333333-3333-4333-8333-333333333333",
+    title: "Shop talk",
+    color: "teal",
+    position: { x: -40, y: 10 },
+    size: { width: 600, height: 300 },
+  };
+  syncFrameToYDoc(b, conv.id, frame);
+  assert.deepStrictEqual(extractProjectFromYDoc(a).conversations[0].frames, [frame]);
+  syncFrameToYDoc(a, conv.id, { ...frame, position: { x: 0, y: 0 } });
+  assert.deepStrictEqual(extractProjectFromYDoc(b).conversations[0].frames[0].position, { x: 0, y: 0 });
+  removeFrameFromYDoc(b, conv.id, frame.id);
+  assert.strictEqual(extractProjectFromYDoc(a).conversations[0].frames.length, 0);
+});
+
+test("node groups are saved, and older 2.0.0 files load without them", () => {
+  const { project } = deserialize(JSON.stringify(legacy));
+  const conv = project.conversations[0];
+  const frame = { id: "44444444-4444-4444-8444-444444444444", title: "Intro", color: null, position: { x: 0, y: 0 }, size: { width: 300, height: 200 } };
+  const saved = JSON.parse(JSON.stringify({ ...project, conversations: [{ ...conv, frames: [frame] }] }));
+  assert.deepStrictEqual(ProjectSchema.parse(saved).conversations[0].frames, [frame]);
+  delete saved.conversations[0].frames;
+  assert.deepStrictEqual(ProjectSchema.parse(saved).conversations[0].frames, []);
+  assert.deepStrictEqual(deserialize(JSON.stringify(saved)).project.conversations[0].frames, []);
 });
 
 (async () => {

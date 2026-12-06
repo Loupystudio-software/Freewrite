@@ -9,6 +9,8 @@ import {
   removeLinkFromYDoc,
   syncNoteToYDoc,
   removeNoteFromYDoc,
+  syncFrameToYDoc,
+  removeFrameFromYDoc,
   upgradeYDocToEntryModel,
   syncDocumentToYDoc,
   removeDocumentFromYDoc,
@@ -21,6 +23,7 @@ import {
   type Entry,
   type Link,
   type Note,
+  type Frame,
   type NarrativeDocument,
   type Location,
   type Conversation,
@@ -622,6 +625,16 @@ class CollaborationManager {
   public removeNote(conversationId: string, noteId: string): void {
     if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
     removeNoteFromYDoc(this.doc, conversationId, noteId);
+  }
+
+  public syncFrame(conversationId: string, frame: Frame): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
+    syncFrameToYDoc(this.doc, conversationId, frame);
+  }
+
+  public removeFrame(conversationId: string, frameId: string): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
+    removeFrameFromYDoc(this.doc, conversationId, frameId);
   }
 
   /** Creates a conversation, or updates its title, start node and other metadata. */

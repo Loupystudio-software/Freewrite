@@ -3,7 +3,7 @@ import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
-import { NodeInspector, NoteInspector } from "../inspector/NodeInspector";
+import { FrameInspector, NodeInspector, NoteInspector } from "../inspector/NodeInspector";
 import { ConversationInspector } from "../inspector/ConversationInspector";
 import { DocumentInspector } from "../inspector/DocumentInspector";
 import { LocationInspector } from "../inspector/LocationInspector";
@@ -20,7 +20,8 @@ export function Inspector() {
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
   const selectedNode =
     activeConv?.entries.find((n) => n.id === selectedNodeId) ??
-    activeConv?.notes.find((n) => n.id === selectedNodeId);
+    activeConv?.notes.find((n) => n.id === selectedNodeId) ??
+    activeConv?.frames?.find((f) => f.id === selectedNodeId);
   const selectedConnection = selectedNode
     ? undefined
     : activeConv?.links.find((c) => c.id === selectedConnectionId);
@@ -80,7 +81,7 @@ export function Inspector() {
             : viewMode === "document" && activeDoc
             ? "Document"
             : selectedNode
-            ? "kind" in selectedNode ? "Entry" : "Note"
+            ? "kind" in selectedNode ? "Entry" : "size" in selectedNode ? "Node group" : "Note"
             : selectedConnection
             ? "Link"
             : activeConv
@@ -120,6 +121,8 @@ export function Inspector() {
       ) : selectedNode ? (
         "kind" in selectedNode ? (
           <NodeInspector key={selectedNode.id} node={selectedNode} conversation={activeConv!} />
+        ) : "size" in selectedNode ? (
+          <FrameInspector key={selectedNode.id} frame={selectedNode} />
         ) : (
           <NoteInspector key={selectedNode.id} note={selectedNode} />
         )

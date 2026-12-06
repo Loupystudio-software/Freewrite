@@ -197,6 +197,7 @@ export function readDialogueSystemCSVDatabase(csvText: string): ImportedDatabase
           entries: [],
           links: [],
           notes: [],
+          frames: [],
           fields: [],
           metadata: {},
         };

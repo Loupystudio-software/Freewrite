@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
-import type { Conversation, Entry, Link, Note, Project } from "@freewrite/core";
+import type { Conversation, Entry, Frame, Link, Note, Project } from "@freewrite/core";
 import { useProjectStore } from "./projectStore";
 import { useDocumentStore } from "./documentStore";
 import { useSettingsStore } from "./settingsStore";
@@ -40,9 +40,15 @@ interface ConversationStoreState {
   addLinkedEntry: (sourceId: string, position: { x: number; y: number }, otherParticipant: boolean) => string;
   updateNode: (nodeId: string, patch: Partial<Entry>) => void;
   updateNote: (noteId: string, patch: Partial<Note>) => void;
-  /** Removes an entry (not START) or a note, with the links to and from it. */
+  /** Removes an entry (not START), a note or a node group (not the nodes in it), with the links to and from it. */
   removeNode: (nodeId: string) => void;
   moveNode: (nodeId: string, position: { x: number; y: number }) => void;
+  /** Moves several canvas items at once (a node group and what it holds). */
+  moveNodes: (positions: Record<string, { x: number; y: number }>) => void;
+
+  /** Adds a node group (canvas box, never exported); returns its id. */
+  addFrame: (rect: { x: number; y: number; width: number; height: number }, title?: string) => string;
+  updateFrame: (frameId: string, patch: Partial<Frame>) => void;
 
   /** Links two entries; `destConversationId` for an entry of another conversation. */
   addConnection: (sourceEntryId: string, destEntryId: string, destConversationId?: string | null) => void;
@@ -168,6 +174,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
       entries: [start, first],
       links: [newLink(start.id, first.id)],
       notes: [],
+      frames: [],
       fields: [],
       metadata: {},
     };
@@ -312,6 +319,12 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     if (conv.notes.some((n) => n.id === nodeId)) {
       useProjectStore.getState().updateConversation(activeConversationId, { notes: conv.notes.filter((n) => n.id !== nodeId) });
       collaborationManager.removeNote(activeConversationId, nodeId);
+    } else if ((conv.frames ?? []).some((f) => f.id === nodeId)) {
+      // Only the box goes: the nodes it held stay where they are.
+      useProjectStore.getState().updateConversation(activeConversationId, {
+        frames: (conv.frames ?? []).filter((f) => f.id !== nodeId),
+      });
+      collaborationManager.removeFrame(activeConversationId, nodeId);
     } else {
       const entry = conv.entries.find((e) => e.id === nodeId);
       if (!entry || entry.kind === "start") return;
@@ -348,7 +361,65 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
       get().updateNote(nodeId, { position });
       return;
     }
+    if ((conv.frames ?? []).some((f) => f.id === nodeId)) {
+      get().updateFrame(nodeId, { position });
+      return;
+    }
     get().updateNode(nodeId, { position });
+  },
+
+  moveNodes: (positions) => {
+    const { activeConversationId } = get();
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
+    const moved = <T extends { id: string; position: { x: number; y: number } }>(list: T[], changed: T[]) =>
+      list.map((item) => {
+        const position = positions[item.id];
+        if (!position || (position.x === item.position.x && position.y === item.position.y)) return item;
+        const next = { ...item, position };
+        changed.push(next);
+        return next;
+      });
+    const changedEntries: Entry[] = [];
+    const changedNotes: Note[] = [];
+    const changedFrames: Frame[] = [];
+    const entries = moved(conv.entries, changedEntries);
+    const notes = moved(conv.notes, changedNotes);
+    const frames = moved(conv.frames ?? [], changedFrames);
+    if (!changedEntries.length && !changedNotes.length && !changedFrames.length) return;
+    useProjectStore.getState().updateConversation(activeConversationId, { entries, notes, frames });
+    for (const e of changedEntries) collaborationManager.syncEntry(activeConversationId, e);
+    for (const n of changedNotes) collaborationManager.syncNote(activeConversationId, n);
+    for (const f of changedFrames) collaborationManager.syncFrame(activeConversationId, f);
+  },
+
+  addFrame: (rect, title = "Group") => {
+    const { activeConversationId } = get();
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return "";
+    const frame: Frame = {
+      id: uuidv4(),
+      title,
+      color: null,
+      position: { x: Math.round(rect.x), y: Math.round(rect.y) },
+      size: { width: Math.max(1, Math.round(rect.width)), height: Math.max(1, Math.round(rect.height)) },
+    };
+    useProjectStore.getState().updateConversation(activeConversationId, { frames: [...(conv.frames ?? []), frame] });
+    set({ selectedNodeId: frame.id, selectedConnectionId: null });
+    collaborationManager.syncFrame(activeConversationId, frame);
+    collaborationManager.updatePresence({ activeConversationId, selectedNodeId: frame.id });
+    return frame.id;
+  },
+
+  updateFrame: (frameId, patch) => {
+    const { activeConversationId } = get();
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
+    let target: Frame | null = null;
+    const frames = (conv.frames ?? []).map((f) => (f.id === frameId ? (target = { ...f, ...patch }) : f));
+    if (!target) return;
+    useProjectStore.getState().updateConversation(activeConversationId, { frames });
+    collaborationManager.syncFrame(activeConversationId, target);
   },
 
   addConnection: (sourceEntryId, destEntryId, destConversationId = null) => {

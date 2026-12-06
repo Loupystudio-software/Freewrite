@@ -89,6 +89,7 @@ function build(base: EntryProject, rawEntries: RawEntry[], rawLinks: RawLink[], 
       entries: [],
       links: [],
       notes: [],
+      frames: [],
       fields: c.fields,
       metadata: c.metadata,
     };

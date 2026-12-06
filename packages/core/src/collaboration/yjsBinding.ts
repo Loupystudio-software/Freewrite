@@ -7,6 +7,7 @@ import {
   type Entry,
   type Link,
   type Note,
+  type Frame,
   type Project,
 } from "../models/entry.js";
 import { migrateProjectToEntryModel } from "../migration/toEntryModel.js";
@@ -131,6 +132,9 @@ function conversationToYMap(conv: Conversation): Y.Map<unknown> {
   const notes = new Y.Map<Note>();
   for (const n of conv.notes) notes.set(n.id, n);
   convMap.set("notes", notes);
+  const frames = new Y.Map<Frame>();
+  for (const f of conv.frames ?? []) frames.set(f.id, f);
+  convMap.set("frames", frames);
   return convMap;
 }
 
@@ -255,6 +259,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
       entries: values<Entry>("entries"),
       links: values<Link>("links"),
       notes: values<Note>("notes"),
+      frames: values<Frame>("frames"),
     });
   });
 
@@ -300,11 +305,21 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
   };
 }
 
-function childMap(doc: Y.Doc, conversationId: string, key: "entries" | "links" | "notes"): Y.Map<unknown> | null {
+function childMap(
+  doc: Y.Doc,
+  conversationId: string,
+  key: "entries" | "links" | "notes" | "frames",
+  create = false
+): Y.Map<unknown> | null {
   const convMap = doc.getMap("conversations").get(conversationId);
   if (!(convMap instanceof Y.Map)) return null;
   const m = convMap.get(key);
-  return m instanceof Y.Map ? m : null;
+  if (m instanceof Y.Map) return m;
+  if (!create) return null;
+  // Rooms created before a key existed (frames) get it on first use.
+  const fresh = new Y.Map<unknown>();
+  convMap.set(key, fresh);
+  return fresh;
 }
 
 /** Syncs one entry of a conversation into a shared Y.Doc. */
@@ -331,6 +346,15 @@ export function syncNoteToYDoc(doc: Y.Doc, conversationId: string, note: Note): 
 
 export function removeNoteFromYDoc(doc: Y.Doc, conversationId: string, noteId: string): void {
   doc.transact(() => childMap(doc, conversationId, "notes")?.delete(noteId), "local_client");
+}
+
+/** Syncs one node group (canvas box) into a shared Y.Doc. */
+export function syncFrameToYDoc(doc: Y.Doc, conversationId: string, frame: Frame): void {
+  doc.transact(() => childMap(doc, conversationId, "frames", true)?.set(frame.id, frame), "local_client");
+}
+
+export function removeFrameFromYDoc(doc: Y.Doc, conversationId: string, frameId: string): void {
+  doc.transact(() => childMap(doc, conversationId, "frames")?.delete(frameId), "local_client");
 }
 
 /**
