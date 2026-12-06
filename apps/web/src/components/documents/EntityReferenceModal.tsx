@@ -48,7 +48,7 @@ export function EntityReferenceModal({
           list.push({
             kind: "conv",
             label: c.title,
-            subtitle: `${c.nodes.length} nodes`,
+            subtitle: `${c.entries.length - 1} entries`,
             token: `[[conv:${c.id}|${c.title}]]`,
           });
         }
@@ -57,12 +57,10 @@ export function EntityReferenceModal({
 
     if (tab === "all" || tab === "node") {
       for (const c of project.conversations) {
-        for (const n of c.nodes) {
-          let preview = "";
-          if (n.type === "dialogue") preview = n.dialogueText;
-          else if (n.type === "player_response") preview = n.responseText;
-          else if (n.type === "comment") preview = n.text;
-          else continue;
+        for (const n of c.entries) {
+          if (n.kind === "start") continue;
+          const preview = n.dialogueText || n.menuText || n.description;
+          const kindName = n.kind === "group" ? "group" : "entry";
 
           const shortText = preview.slice(0, 48).replace(/\|/g, "/");
           if (
@@ -72,9 +70,9 @@ export function EntityReferenceModal({
           ) {
             list.push({
               kind: "node",
-              label: shortText || n.type,
-              subtitle: `in "${c.title}" (${n.type})`,
-              token: `[[node:${c.id}:${n.id}|${shortText || n.type}]]`,
+              label: shortText || kindName,
+              subtitle: `in "${c.title}" (${kindName})`,
+              token: `[[node:${c.id}:${n.id}|${shortText || kindName}]]`,
             });
           }
         }

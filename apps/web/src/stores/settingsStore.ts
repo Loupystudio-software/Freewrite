@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 const SNAP_KEY = "fw_snap_to_grid";
+const SHIFT_DRAG_KEY = "fw_shift_drag_same_actor";
 const INLINE_FIELD_KEY = "fw_inline_dialogue_field";
 const SOUND_ENABLED_KEY = "fw_sound_enabled";
 const SOUND_VOLUME_KEY = "fw_sound_volume";
@@ -91,6 +92,12 @@ interface SettingsStoreState {
   snapToGrid: boolean;
   setSnapToGrid: (value: boolean) => void;
   toggleSnapToGrid: () => void;
+  /**
+   * A link dropped on empty canvas creates an entry with the same actor, or
+   * with Shift the other participant. When true, the two are swapped.
+   */
+  shiftDragSameActor: boolean;
+  setShiftDragSameActor: (value: boolean) => void;
   inlineDialogueField: InlineDialogueField;
   setInlineDialogueField: (value: InlineDialogueField) => void;
 
@@ -174,6 +181,11 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     set({ snapToGrid: value });
   },
   toggleSnapToGrid: () => get().setSnapToGrid(!get().snapToGrid),
+  shiftDragSameActor: readBool(SHIFT_DRAG_KEY, false),
+  setShiftDragSameActor: (value) => {
+    write(SHIFT_DRAG_KEY, String(value));
+    set({ shiftDragSameActor: value });
+  },
 
   inlineDialogueField: read(INLINE_FIELD_KEY) === "menuText" ? "menuText" : "dialogueText",
   setInlineDialogueField: (value) => {

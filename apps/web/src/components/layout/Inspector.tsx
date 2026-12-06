@@ -3,7 +3,7 @@ import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
-import { NodeInspector } from "../inspector/NodeInspector";
+import { NodeInspector, NoteInspector } from "../inspector/NodeInspector";
 import { ConversationInspector } from "../inspector/ConversationInspector";
 import { DocumentInspector } from "../inspector/DocumentInspector";
 import { LocationInspector } from "../inspector/LocationInspector";
@@ -18,10 +18,12 @@ export function Inspector() {
   const { activeLocationId, selectedElementId } = useLocationStore();
 
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
-  const selectedNode = activeConv?.nodes.find((n) => n.id === selectedNodeId);
+  const selectedNode =
+    activeConv?.entries.find((n) => n.id === selectedNodeId) ??
+    activeConv?.notes.find((n) => n.id === selectedNodeId);
   const selectedConnection = selectedNode
     ? undefined
-    : activeConv?.connections.find((c) => c.id === selectedConnectionId);
+    : activeConv?.links.find((c) => c.id === selectedConnectionId);
   const activeDoc = project?.documents?.find((d) => d.id === activeDocumentId);
   const activeLoc = project?.locations?.find((l) => l.id === activeLocationId);
   const selectedLocElement = activeLoc?.elements?.find(
@@ -78,7 +80,7 @@ export function Inspector() {
             : viewMode === "document" && activeDoc
             ? "Document"
             : selectedNode
-            ? "Node Properties"
+            ? "kind" in selectedNode ? "Entry" : "Note"
             : selectedConnection
             ? "Link"
             : activeConv
@@ -116,7 +118,11 @@ export function Inspector() {
       ) : viewMode === "document" && activeDoc ? (
         <DocumentInspector key={activeDoc.id} document={activeDoc} project={project} />
       ) : selectedNode ? (
-        <NodeInspector key={selectedNode.id} node={selectedNode} />
+        "kind" in selectedNode ? (
+          <NodeInspector key={selectedNode.id} node={selectedNode} conversation={activeConv!} />
+        ) : (
+          <NoteInspector key={selectedNode.id} note={selectedNode} />
+        )
       ) : selectedConnection && activeConv ? (
         <ConnectionInspector key={selectedConnection.id} connection={selectedConnection} conversation={activeConv} />
       ) : activeConv ? (

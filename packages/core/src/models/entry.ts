@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ActorSchema } from "./actor.js";
 import { CustomFieldSchema } from "./customField.js";
 import { FalseConditionActionSchema } from "./node.js";
-import { ProjectSchema } from "./project.js";
+import { LegacyProjectSchema } from "./project.js";
 
 /**
  * Schema 2.0.0: the DS4U entry model.
@@ -88,11 +88,17 @@ export const EntryConversationSchema = z.object({
 });
 export type EntryConversation = z.infer<typeof EntryConversationSchema>;
 
-export const EntryProjectSchema = ProjectSchema.extend({
+export const EntryProjectSchema = LegacyProjectSchema.extend({
   schemaVersion: z.literal(ENTRY_SCHEMA_VERSION),
   conversations: z.array(EntryConversationSchema).default([]),
 });
 export type EntryProject = z.infer<typeof EntryProjectSchema>;
+
+/** The current project model (schema 2.0.0). */
+export const ProjectSchema = EntryProjectSchema;
+export type Project = EntryProject;
+export const ConversationSchema = EntryConversationSchema;
+export type Conversation = EntryConversation;
 
 // ---------------------------------------------------------------------------
 // Helpers

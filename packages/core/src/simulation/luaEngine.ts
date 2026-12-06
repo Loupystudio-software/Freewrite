@@ -1,5 +1,5 @@
 import { lua, lauxlib, lualib, to_luastring, to_jsstring } from "fengari";
-import type { Project } from "../models/project.js";
+import type { LegacyProject as Project } from "../models/project.js";
 import type { Entry, EntryProject } from "../models/entry.js";
 import type { Actor } from "../models/actor.js";
 import type { Item } from "../models/item.js";

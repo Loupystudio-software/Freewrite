@@ -1,9 +1,18 @@
 import * as Y from "yjs";
-import type { Project } from "../models/project.js";
 import type { Actor } from "../models/actor.js";
-import type { Conversation } from "../models/conversation.js";
 import type { AnyDialogueNode } from "../models/node.js";
 import type { Connection } from "../models/connection.js";
+import type { LegacyConversation } from "../models/conversation.js";
+import { LegacyProjectSchema } from "../models/project.js";
+import {
+  ENTRY_SCHEMA_VERSION,
+  type Conversation,
+  type Entry,
+  type Link,
+  type Note,
+  type Project,
+} from "../models/entry.js";
+import { migrateProjectToEntryModel } from "../migration/toEntryModel.js";
 import type { Variable } from "../models/variable.js";
 import type { Item } from "../models/item.js";
 import type { NarrativeDocument } from "../models/document.js";
@@ -78,34 +87,7 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     convsMap.clear();
 
     for (const conv of project.conversations) {
-      const convMap = new Y.Map();
-      convMap.set("id", conv.id);
-      convMap.set("externalId", conv.externalId ?? null);
-      convMap.set("title", conv.title);
-      convMap.set("description", conv.description);
-      convMap.set("actorId", conv.actorId ?? null);
-      convMap.set("conversantId", conv.conversantId ?? null);
-      convMap.set("locationId", conv.locationId ?? null);
-      convMap.set("startNodeId", conv.startNodeId ?? null);
-      convMap.set("priority", conv.priority || "Normal");
-      convMap.set("fields", conv.fields || []);
-      convMap.set("metadata", conv.metadata || {});
-
-      // Nodes map inside conversation
-      const nodesMap = new Y.Map<AnyDialogueNode>();
-      for (const node of conv.nodes) {
-        nodesMap.set(node.id, node);
-      }
-      convMap.set("nodes", nodesMap);
-
-      // Connections map inside conversation
-      const connsMap = new Y.Map<Connection>();
-      for (const conn of conv.connections) {
-        connsMap.set(conn.id, conn);
-      }
-      convMap.set("connections", connsMap);
-
-      convsMap.set(conv.id, convMap);
+      convsMap.set(conv.id, conversationToYMap(conv));
     }
   }, "local_client");
 
@@ -120,8 +102,6 @@ const CONVERSATION_META_KEYS = [
   "actorId",
   "conversantId",
   "locationId",
-  "startNodeId",
-  "priority",
   "fields",
   "metadata",
 ] as const;
@@ -135,20 +115,34 @@ function conversationMeta(conv: Conversation): Record<string, unknown> {
     actorId: conv.actorId ?? null,
     conversantId: conv.conversantId ?? null,
     locationId: conv.locationId ?? null,
-    startNodeId: conv.startNodeId ?? null,
-    priority: conv.priority || "Normal",
     fields: conv.fields || [],
     metadata: conv.metadata || {},
   };
 }
 
+/** Entries, links and notes are Y.Maps keyed by id, so they sync one by one. */
+function conversationToYMap(conv: Conversation): Y.Map<unknown> {
+  const convMap = new Y.Map<unknown>();
+  const meta = conversationMeta(conv);
+  for (const key of CONVERSATION_META_KEYS) convMap.set(key, meta[key]);
+  const entries = new Y.Map<Entry>();
+  for (const e of conv.entries) entries.set(e.id, e);
+  convMap.set("entries", entries);
+  const links = new Y.Map<Link>();
+  for (const l of conv.links) links.set(l.id, l);
+  convMap.set("links", links);
+  const notes = new Y.Map<Note>();
+  for (const n of conv.notes) notes.set(n.id, n);
+  convMap.set("notes", notes);
+  return convMap;
+}
+
 /**
  * Adds a conversation to a shared Y.Doc, or updates the metadata (title,
- * actors, start node...) of one that already exists. Unlike
- * initYDocFromProject, this touches only that conversation and only the keys
- * that changed, so it doesn't overwrite other people's concurrent edits.
- * Nodes and connections of an existing conversation are left alone; they sync
- * one by one through syncNodeToYDoc / syncConnectionToYDoc.
+ * actors...) of one that already exists. Unlike initYDocFromProject, this
+ * touches only that conversation and only the keys that changed, so it
+ * doesn't overwrite other people's concurrent edits. Entries, links and notes
+ * of an existing conversation are left alone; they sync one by one.
  */
 export function syncConversationToYDoc(doc: Y.Doc, conv: Conversation): void {
   doc.transact(() => {
@@ -163,15 +157,7 @@ export function syncConversationToYDoc(doc: Y.Doc, conv: Conversation): void {
       }
       return;
     }
-    const convMap = new Y.Map();
-    for (const key of CONVERSATION_META_KEYS) convMap.set(key, meta[key]);
-    const nodesMap = new Y.Map<AnyDialogueNode>();
-    for (const node of conv.nodes) nodesMap.set(node.id, node);
-    convMap.set("nodes", nodesMap);
-    const connsMap = new Y.Map<Connection>();
-    for (const c of conv.connections) connsMap.set(c.id, c);
-    convMap.set("connections", connsMap);
-    convsMap.set(conv.id, convMap);
+    convsMap.set(conv.id, conversationToYMap(conv));
   }, "local_client");
 }
 
@@ -234,44 +220,67 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
 
   const convsMap = doc.getMap("conversations");
   const conversations: Conversation[] = [];
+  const legacy: LegacyConversation[] = [];
 
   convsMap.forEach((convMapRaw) => {
-    if (convMapRaw instanceof Y.Map) {
-      const convMap = convMapRaw;
-      const nodes: AnyDialogueNode[] = [];
-      const connections: Connection[] = [];
-
-      const nodesMap = convMap.get("nodes");
-      if (nodesMap instanceof Y.Map) {
-        nodesMap.forEach((node) => nodes.push(node as AnyDialogueNode));
-      }
-
-      const connsMap = convMap.get("connections");
-      if (connsMap instanceof Y.Map) {
-        connsMap.forEach((conn) => connections.push(conn as Connection));
-      }
-
-      conversations.push({
-        id: convMap.get("id") as string,
-        externalId: (convMap.get("externalId") as number) ?? null,
-        title: (convMap.get("title") as string) || "Untitled Conversation",
-        description: (convMap.get("description") as string) || "",
-        actorId: (convMap.get("actorId") as string) ?? null,
-        conversantId: (convMap.get("conversantId") as string) ?? null,
-        locationId: (convMap.get("locationId") as string) ?? null,
+    if (!(convMapRaw instanceof Y.Map)) return;
+    const convMap = convMapRaw;
+    const values = <T,>(key: string): T[] => {
+      const out: T[] = [];
+      const m = convMap.get(key);
+      if (m instanceof Y.Map) m.forEach((v) => out.push(v as T));
+      return out;
+    };
+    const meta = {
+      id: convMap.get("id") as string,
+      externalId: (convMap.get("externalId") as number) ?? null,
+      title: (convMap.get("title") as string) || "Untitled Conversation",
+      description: (convMap.get("description") as string) || "",
+      actorId: (convMap.get("actorId") as string) ?? null,
+      conversantId: (convMap.get("conversantId") as string) ?? null,
+      locationId: (convMap.get("locationId") as string) ?? null,
+      fields: (convMap.get("fields") as any) || [],
+      metadata: (convMap.get("metadata") as Record<string, unknown>) || {},
+    };
+    if (!convMap.has("entries") && convMap.has("nodes")) {
+      // A room still on schema 1.0.0.
+      legacy.push({
+        ...meta,
         priority: (convMap.get("priority") as any) || "Normal",
         startNodeId: (convMap.get("startNodeId") as string) ?? null,
-        fields: (convMap.get("fields") as any) || [],
-        metadata: (convMap.get("metadata") as Record<string, unknown>) || {},
-        nodes,
-        connections,
+        nodes: values<AnyDialogueNode>("nodes"),
+        connections: values<Connection>("connections"),
       });
+      return;
     }
+    conversations.push({
+      ...meta,
+      entries: values<Entry>("entries"),
+      links: values<Link>("links"),
+      notes: values<Note>("notes"),
+    });
   });
+
+  if (legacy.length) {
+    // Same migration on every client (ids it creates are derived), so a
+    // reader sees what an editor will write with upgradeYDocToEntryModel.
+    const legacyProject = LegacyProjectSchema.parse({
+      format: "freewrite",
+      schemaVersion: "1.0.0",
+      project: { id: projectId, name, description, author, createdAt, updatedAt },
+      actors,
+      variables,
+      items,
+      locations,
+      conversations: legacy,
+      metadata: { applicationVersion: "0.1.0" },
+    });
+    conversations.push(...migrateProjectToEntryModel(legacyProject).project.conversations);
+  }
 
   return {
     format: "freewrite",
-    schemaVersion: "1.0.0",
+    schemaVersion: ENTRY_SCHEMA_VERSION,
     project: {
       id: projectId,
       name,
@@ -294,84 +303,66 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
   };
 }
 
-/**
- * Syncs a single node directly into a shared Y.Doc.
- */
-export function syncNodeToYDoc(
-  doc: Y.Doc,
-  conversationId: string,
-  node: AnyDialogueNode
-): void {
-  doc.transact(() => {
-    const convsMap = doc.getMap("conversations");
-    const convMap = convsMap.get(conversationId);
-    if (convMap instanceof Y.Map) {
-      const nodesMap = convMap.get("nodes");
-      if (nodesMap instanceof Y.Map) {
-        nodesMap.set(node.id, node);
-      }
-    }
-  }, "local_client");
+function childMap(doc: Y.Doc, conversationId: string, key: "entries" | "links" | "notes"): Y.Map<unknown> | null {
+  const convMap = doc.getMap("conversations").get(conversationId);
+  if (!(convMap instanceof Y.Map)) return null;
+  const m = convMap.get(key);
+  return m instanceof Y.Map ? m : null;
+}
+
+/** Syncs one entry of a conversation into a shared Y.Doc. */
+export function syncEntryToYDoc(doc: Y.Doc, conversationId: string, entry: Entry): void {
+  doc.transact(() => childMap(doc, conversationId, "entries")?.set(entry.id, entry), "local_client");
+}
+
+export function removeEntryFromYDoc(doc: Y.Doc, conversationId: string, entryId: string): void {
+  doc.transact(() => childMap(doc, conversationId, "entries")?.delete(entryId), "local_client");
+}
+
+/** Syncs one link (held by its source entry's conversation) into a shared Y.Doc. */
+export function syncLinkToYDoc(doc: Y.Doc, conversationId: string, link: Link): void {
+  doc.transact(() => childMap(doc, conversationId, "links")?.set(link.id, link), "local_client");
+}
+
+export function removeLinkFromYDoc(doc: Y.Doc, conversationId: string, linkId: string): void {
+  doc.transact(() => childMap(doc, conversationId, "links")?.delete(linkId), "local_client");
+}
+
+export function syncNoteToYDoc(doc: Y.Doc, conversationId: string, note: Note): void {
+  doc.transact(() => childMap(doc, conversationId, "notes")?.set(note.id, note), "local_client");
+}
+
+export function removeNoteFromYDoc(doc: Y.Doc, conversationId: string, noteId: string): void {
+  doc.transact(() => childMap(doc, conversationId, "notes")?.delete(noteId), "local_client");
 }
 
 /**
- * Removes a single node from a shared Y.Doc.
+ * Rewrites the conversations of a room still on schema 1.0.0 as DS4U
+ * entries, in one transaction. Returns false when there was nothing to do.
+ * Safe to run on several clients at once: they all write the same data.
  */
-export function removeNodeFromYDoc(
-  doc: Y.Doc,
-  conversationId: string,
-  nodeId: string
-): void {
-  doc.transact(() => {
-    const convsMap = doc.getMap("conversations");
-    const convMap = convsMap.get(conversationId);
-    if (convMap instanceof Y.Map) {
-      const nodesMap = convMap.get("nodes");
-      if (nodesMap instanceof Y.Map) {
-        nodesMap.delete(nodeId);
-      }
+export function upgradeYDocToEntryModel(doc: Y.Doc): boolean {
+  const convsMap = doc.getMap("conversations");
+  let legacy = false;
+  convsMap.forEach((c) => {
+    if (c instanceof Y.Map && !c.has("entries") && c.has("nodes")) legacy = true;
+  });
+  if (!legacy) {
+    if (doc.getMap("metadata").get("schemaVersion") === "1.0.0" && convsMap.size === 0) {
+      doc.transact(() => doc.getMap("metadata").set("schemaVersion", ENTRY_SCHEMA_VERSION), "local_client");
     }
-  }, "local_client");
-}
-
-/**
- * Syncs a connection directly into a shared Y.Doc.
- */
-export function syncConnectionToYDoc(
-  doc: Y.Doc,
-  conversationId: string,
-  connection: Connection
-): void {
+    return false;
+  }
+  const project = extractProjectFromYDoc(doc);
   doc.transact(() => {
-    const convsMap = doc.getMap("conversations");
-    const convMap = convsMap.get(conversationId);
-    if (convMap instanceof Y.Map) {
-      const connsMap = convMap.get("connections");
-      if (connsMap instanceof Y.Map) {
-        connsMap.set(connection.id, connection);
-      }
+    for (const conv of project.conversations) {
+      const existing = convsMap.get(conv.id);
+      if (existing instanceof Y.Map && existing.has("entries")) continue;
+      convsMap.set(conv.id, conversationToYMap(conv));
     }
+    doc.getMap("metadata").set("schemaVersion", ENTRY_SCHEMA_VERSION);
   }, "local_client");
-}
-
-/**
- * Removes a connection from a shared Y.Doc.
- */
-export function removeConnectionFromYDoc(
-  doc: Y.Doc,
-  conversationId: string,
-  connectionId: string
-): void {
-  doc.transact(() => {
-    const convsMap = doc.getMap("conversations");
-    const convMap = convsMap.get(conversationId);
-    if (convMap instanceof Y.Map) {
-      const connsMap = convMap.get("connections");
-      if (connsMap instanceof Y.Map) {
-        connsMap.delete(connectionId);
-      }
-    }
-  }, "local_client");
+  return true;
 }
 
 /**

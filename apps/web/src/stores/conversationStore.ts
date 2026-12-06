@@ -1,16 +1,17 @@
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
-import type {
-  AnyDialogueNode,
-  Connection,
-  Conversation,
-} from "@freewrite/core";
+import type { Conversation, Entry, Link, Note, Project } from "@freewrite/core";
 import { useProjectStore } from "./projectStore";
 import { useDocumentStore } from "./documentStore";
+import { useSettingsStore } from "./settingsStore";
 import { collaborationManager } from "../features/collaboration/collaborationManager";
+
+/** What the toolbar and context menu can add to a conversation. */
+export type NewEntryKind = "entry" | "player" | "group" | "note";
 
 interface ConversationStoreState {
   activeConversationId: string | null;
+  /** Selected entry or note. */
   selectedNodeId: string | null;
   /** Link selected on the canvas, edited in the inspector. */
   selectedConnectionId: string | null;
@@ -29,79 +30,69 @@ interface ConversationStoreState {
   renameConversation: (id: string, title: string) => void;
   deleteConversation: (id: string) => void;
 
-  addNode: (type: AnyDialogueNode["type"], position: { x: number; y: number }) => string;
-  updateNode: (nodeId: string, patch: Partial<AnyDialogueNode>) => void;
+  /** Adds an entry, a group or a note; returns its id. */
+  addNode: (kind: NewEntryKind, position: { x: number; y: number }) => string;
+  /**
+   * Adds an entry linked from `sourceId` (a link dropped on empty canvas).
+   * With `otherParticipant` the new entry is spoken by the other side of the
+   * conversation, else by the same actor as the source.
+   */
+  addLinkedEntry: (sourceId: string, position: { x: number; y: number }, otherParticipant: boolean) => string;
+  updateNode: (nodeId: string, patch: Partial<Entry>) => void;
+  updateNote: (noteId: string, patch: Partial<Note>) => void;
+  /** Removes an entry (not START) or a note, with the links to and from it. */
   removeNode: (nodeId: string) => void;
   moveNode: (nodeId: string, position: { x: number; y: number }) => void;
 
-  addConnection: (sourceNodeId: string, targetNodeId: string) => void;
+  /** Links two entries; `destConversationId` for an entry of another conversation. */
+  addConnection: (sourceEntryId: string, destEntryId: string, destConversationId?: string | null) => void;
   removeConnection: (connectionId: string) => void;
-  updateConnection: (connectionId: string, patch: Partial<Connection>) => void;
-  setStartNode: (nodeId: string | null) => void;
+  updateConnection: (connectionId: string, patch: Partial<Link>) => void;
 }
 
-function createDefaultNode(
-  type: AnyDialogueNode["type"],
-  position: { x: number; y: number }
-): AnyDialogueNode {
-  const id = uuidv4();
-  const base = { id, position, metadata: {} };
+const isPlayerActor = (project: Project | null, id: string | null | undefined) =>
+  !!id && !!project?.actors.find((a) => a.id === id)?.isPlayer;
 
-  switch (type) {
-    case "start":
-      return { ...base, type: "start", label: "Start" };
-    case "dialogue":
-      return {
-        ...base,
-        type: "dialogue",
-        speakerId: null,
-        conversantId: null,
-        menuText: "",
-        dialogueText: "Enter dialogue here...",
-        conditions: [],
-        actions: [],
-        conditionsString: "",
-        script: "",
-        sequence: "",
-        falseConditionAction: "Block",
-        priority: "Normal",
-        fields: [],
-      };
-    case "player_response":
-      return {
-        ...base,
-        type: "player_response",
-        speakerId: null,
-        conversantId: null,
-        responseText: "Option text...",
-        menuText: "",
-        conditions: [],
-        actions: [],
-        conditionsString: "",
-        script: "",
-        sequence: "",
-        falseConditionAction: "Block",
-        priority: "Normal",
-        fields: [],
-      };
-    case "condition":
-      return {
-        ...base,
-        type: "condition",
-        expression: "variable == true",
-      };
-    case "action":
-      return {
-        ...base,
-        type: "action",
-        actionType: "set_variable",
-        parameters: {},
-      };
-    case "end":
-      return { ...base, type: "end", label: "End" };
-    case "comment":
-      return { ...base, type: "comment", text: "Note / comment..." };
-  }
+/** The conversation's NPC and player participants. */
+export function participantsOf(conv: Conversation, project: Project | null): { npc: string | null; player: string | null } {
+  const ids = [conv.actorId, conv.conversantId].filter((x): x is string => !!x);
+  return {
+    npc: ids.find((id) => !isPlayerActor(project, id)) ?? project?.actors.find((a) => !a.isPlayer)?.id ?? null,
+    player: ids.find((id) => isPlayerActor(project, id)) ?? project?.actors.find((a) => a.isPlayer)?.id ?? null,
+  };
+}
+
+/** Next DS4U entry ID in a conversation (START is 0). */
+function nextExternalId(conv: Conversation): number {
+  return conv.entries.reduce((max, e) => Math.max(max, e.externalId ?? 0), 0) + 1;
+}
+
+export function newEntry(partial: Partial<Entry> & Pick<Entry, "position">): Entry {
+  return {
+    id: uuidv4(),
+    externalId: null,
+    kind: "entry",
+    actorId: null,
+    conversantId: null,
+    menuText: "",
+    dialogueText: "",
+    sequence: "",
+    conditions: "",
+    script: "",
+    falseConditionAction: "Block",
+    description: "",
+    fields: [],
+    metadata: {},
+    ...partial,
+  };
+}
+
+function newLink(sourceEntryId: string, destEntryId: string, destConversationId: string | null = null): Link {
+  return { id: uuidv4(), sourceEntryId, destConversationId, destEntryId, priority: "Normal", metadata: {} };
+}
+
+function activeConv(id: string | null): Conversation | undefined {
+  return id ? useProjectStore.getState().project?.conversations.find((c) => c.id === id) : undefined;
 }
 
 /** Sends one conversation's current metadata to collaborators. */
@@ -160,9 +151,13 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     const playerActor = project?.actors.find((a) => a.isPlayer) ?? null;
     const npcActor = project?.actors.find((a) => !a.isPlayer) ?? null;
 
-    const startId = uuidv4();
-    const dialogueId = uuidv4();
-    const endId = uuidv4();
+    const start = newEntry({ kind: "start", externalId: 0, position: { x: 100, y: 180 } });
+    const first = newEntry({
+      externalId: 1,
+      actorId: npcActor?.id ?? null,
+      dialogueText: "Hello! Edit this dialogue...",
+      position: { x: 380, y: 180 },
+    });
 
     const newConv: Conversation = {
       id,
@@ -170,65 +165,9 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
       description: "",
       actorId: playerActor?.id ?? null,
       conversantId: npcActor?.id ?? null,
-      priority: "Normal",
-      startNodeId: startId,
-      nodes: [
-        {
-          id: startId,
-          externalId: 0,
-          type: "start",
-          label: "Start",
-          position: { x: 100, y: 180 },
-          metadata: {},
-        },
-        {
-          id: dialogueId,
-          externalId: 1,
-          type: "dialogue",
-          position: { x: 380, y: 180 },
-          speakerId: npcActor?.id ?? null,
-          conversantId: playerActor?.id ?? null,
-          menuText: "",
-          dialogueText: "Hello! Edit this dialogue...",
-          conditions: [],
-          actions: [],
-          conditionsString: "",
-          script: "",
-          sequence: "",
-          falseConditionAction: "Block",
-          priority: "Normal",
-          fields: [],
-          metadata: {},
-        },
-        {
-          id: endId,
-          externalId: 2,
-          type: "end",
-          label: "End",
-          position: { x: 700, y: 180 },
-          metadata: {},
-        },
-      ],
-      connections: [
-        {
-          id: uuidv4(),
-          sourceNodeId: startId,
-          targetNodeId: dialogueId,
-          conditions: [],
-          conditionsString: "",
-          priority: 0,
-          metadata: {},
-        },
-        {
-          id: uuidv4(),
-          sourceNodeId: dialogueId,
-          targetNodeId: endId,
-          conditions: [],
-          conditionsString: "",
-          priority: 0,
-          metadata: {},
-        },
-      ],
+      entries: [start, first],
+      links: [newLink(start.id, first.id)],
+      notes: [],
       fields: [],
       metadata: {},
     };
@@ -252,6 +191,14 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
 
   deleteConversation: (id) => {
     const { activeConversationId } = get();
+    // Links from other conversations into this one go with it.
+    const project = useProjectStore.getState().project;
+    for (const other of project?.conversations ?? []) {
+      const dangling = other.links.filter((l) => l.destConversationId === id);
+      if (other.id === id || dangling.length === 0) continue;
+      useProjectStore.getState().updateConversation(other.id, { links: other.links.filter((l) => l.destConversationId !== id) });
+      for (const l of dangling) collaborationManager.removeLink(other.id, l.id);
+    }
     useProjectStore.getState().removeConversation(id);
     if (activeConversationId === id) {
       set({ activeConversationId: null, selectedNodeId: null });
@@ -263,153 +210,166 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     collaborationManager.removeConversation(id);
   },
 
-  addNode: (type, position) => {
+  addNode: (kind, position) => {
     const { activeConversationId } = get();
-    if (!activeConversationId) return "";
-
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return "";
     const project = useProjectStore.getState().project;
-    const conv = project?.conversations.find((c) => c.id === activeConversationId);
-    if (!conv) return "";
 
-    const newNode = createDefaultNode(type, position);
-    const updatedNodes = [...conv.nodes, newNode];
-    const patch: Partial<Conversation> = { nodes: updatedNodes };
-
-    if (newNode.type === "start" && !conv.startNodeId) {
-      patch.startNodeId = newNode.id;
+    if (kind === "note") {
+      const note: Note = { id: uuidv4(), position, text: "Note...", color: null };
+      useProjectStore.getState().updateConversation(activeConversationId, { notes: [...conv.notes, note] });
+      set({ selectedNodeId: note.id, selectedConnectionId: null });
+      collaborationManager.syncNote(activeConversationId, note);
+      collaborationManager.updatePresence({ activeConversationId, selectedNodeId: note.id });
+      return note.id;
     }
 
-    useProjectStore.getState().updateConversation(activeConversationId, patch);
-    set({ selectedNodeId: newNode.id });
-
-    // Sync node to Y.Doc
-    collaborationManager.syncNode(activeConversationId, newNode);
-    collaborationManager.updatePresence({
-      activeConversationId,
-      selectedNodeId: newNode.id,
+    const { npc, player } = participantsOf(conv, project);
+    const entry = newEntry({
+      kind: kind === "group" ? "group" : "entry",
+      externalId: nextExternalId(conv),
+      actorId: kind === "player" ? player : kind === "entry" ? npc : null,
+      dialogueText: kind === "group" ? "" : kind === "player" ? "Response..." : "Enter dialogue here...",
+      position,
     });
+    useProjectStore.getState().updateConversation(activeConversationId, { entries: [...conv.entries, entry] });
+    set({ selectedNodeId: entry.id, selectedConnectionId: null });
+    collaborationManager.syncEntry(activeConversationId, entry);
+    collaborationManager.updatePresence({ activeConversationId, selectedNodeId: entry.id });
+    return entry.id;
+  },
 
-    return newNode.id;
+  addLinkedEntry: (sourceId, position, otherParticipant) => {
+    const { activeConversationId } = get();
+    const conv = activeConv(activeConversationId);
+    const source = conv?.entries.find((e) => e.id === sourceId);
+    if (!activeConversationId || !conv || !source) return "";
+    const project = useProjectStore.getState().project;
+    const { npc, player } = participantsOf(conv, project);
+
+    let actorId: string | null;
+    if (source.kind === "start") {
+      // The first line is usually the NPC's.
+      actorId = otherParticipant ? player : npc;
+    } else {
+      // Group entries speak for nobody; use the conversation's NPC as "same".
+      const sourceActor = source.kind === "group" ? npc : source.actorId ?? conv.actorId;
+      const other = sourceActor === conv.actorId ? conv.conversantId : conv.actorId;
+      actorId = otherParticipant ? other : sourceActor;
+    }
+    const player_ = isPlayerActor(project, actorId);
+    const entry = newEntry({
+      externalId: nextExternalId(conv),
+      actorId,
+      dialogueText: player_ ? "Response..." : "Enter dialogue here...",
+      position,
+    });
+    const link = newLink(source.id, entry.id);
+    useProjectStore.getState().updateConversation(activeConversationId, {
+      entries: [...conv.entries, entry],
+      links: [...conv.links, link],
+    });
+    set({ selectedNodeId: entry.id, selectedConnectionId: null });
+    collaborationManager.syncEntry(activeConversationId, entry);
+    collaborationManager.syncLink(activeConversationId, link);
+    collaborationManager.updatePresence({ activeConversationId, selectedNodeId: entry.id });
+    return entry.id;
   },
 
   updateNode: (nodeId, patch) => {
     const { activeConversationId } = get();
-    if (!activeConversationId) return;
-
-    const project = useProjectStore.getState().project;
-    const conv = project?.conversations.find((c) => c.id === activeConversationId);
-    if (!conv) return;
-
-    let targetNode: AnyDialogueNode | null = null;
-    const updatedNodes = conv.nodes.map((node) => {
-      if (node.id !== nodeId) return node;
-      const updated = { ...node, ...patch } as AnyDialogueNode;
-      targetNode = updated;
-      return updated;
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
+    let target: Entry | null = null;
+    const entries = conv.entries.map((e) => {
+      if (e.id !== nodeId) return e;
+      // START stays START.
+      target = { ...e, ...patch, kind: e.kind === "start" ? "start" : patch.kind === "start" ? e.kind : patch.kind ?? e.kind };
+      return target;
     });
+    if (!target) return;
+    useProjectStore.getState().updateConversation(activeConversationId, { entries });
+    collaborationManager.syncEntry(activeConversationId, target);
+  },
 
-    useProjectStore.getState().updateConversation(activeConversationId, {
-      nodes: updatedNodes,
-    });
-
-    // Sync node to Y.Doc
-    if (targetNode) {
-      collaborationManager.syncNode(activeConversationId, targetNode);
-    }
+  updateNote: (noteId, patch) => {
+    const { activeConversationId } = get();
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
+    let target: Note | null = null;
+    const notes = conv.notes.map((n) => (n.id === noteId ? (target = { ...n, ...patch }) : n));
+    if (!target) return;
+    useProjectStore.getState().updateConversation(activeConversationId, { notes });
+    collaborationManager.syncNote(activeConversationId, target);
   },
 
   removeNode: (nodeId) => {
     const { activeConversationId, selectedNodeId } = get();
-    if (!activeConversationId) return;
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
 
-    const project = useProjectStore.getState().project;
-    const conv = project?.conversations.find((c) => c.id === activeConversationId);
-    if (!conv) return;
-
-    const updatedNodes = conv.nodes.filter((node) => node.id !== nodeId);
-    const updatedConns = conv.connections.filter(
-      (conn) => conn.sourceNodeId !== nodeId && conn.targetNodeId !== nodeId
-    );
-
-    const patch: Partial<Conversation> = {
-      nodes: updatedNodes,
-      connections: updatedConns,
-    };
-
-    if (conv.startNodeId === nodeId) {
-      const nextStart = updatedNodes.find((n) => n.type === "start");
-      patch.startNodeId = nextStart ? nextStart.id : null;
+    if (conv.notes.some((n) => n.id === nodeId)) {
+      useProjectStore.getState().updateConversation(activeConversationId, { notes: conv.notes.filter((n) => n.id !== nodeId) });
+      collaborationManager.removeNote(activeConversationId, nodeId);
+    } else {
+      const entry = conv.entries.find((e) => e.id === nodeId);
+      if (!entry || entry.kind === "start") return;
+      const gone = conv.links.filter(
+        (l) => l.sourceEntryId === nodeId || (l.destEntryId === nodeId && (l.destConversationId ?? conv.id) === conv.id)
+      );
+      useProjectStore.getState().updateConversation(activeConversationId, {
+        entries: conv.entries.filter((e) => e.id !== nodeId),
+        links: conv.links.filter((l) => !gone.includes(l)),
+      });
+      collaborationManager.removeEntry(activeConversationId, nodeId);
+      for (const l of gone) collaborationManager.removeLink(activeConversationId, l.id);
+      // Links from other conversations into this entry.
+      for (const other of useProjectStore.getState().project?.conversations ?? []) {
+        if (other.id === conv.id) continue;
+        const dangling = other.links.filter((l) => l.destConversationId === conv.id && l.destEntryId === nodeId);
+        if (!dangling.length) continue;
+        useProjectStore.getState().updateConversation(other.id, { links: other.links.filter((l) => !dangling.includes(l)) });
+        for (const l of dangling) collaborationManager.removeLink(other.id, l.id);
+      }
     }
-
-    useProjectStore.getState().updateConversation(activeConversationId, patch);
 
     if (selectedNodeId === nodeId) {
       set({ selectedNodeId: null });
-      collaborationManager.updatePresence({
-        activeConversationId,
-        selectedNodeId: null,
-      });
+      collaborationManager.updatePresence({ activeConversationId, selectedNodeId: null });
     }
-
-    // Sync removal to Y.Doc
-    collaborationManager.removeNode(activeConversationId, nodeId);
   },
 
   moveNode: (nodeId, position) => {
     const { activeConversationId } = get();
-    if (!activeConversationId) return;
-
-    const project = useProjectStore.getState().project;
-    const conv = project?.conversations.find((c) => c.id === activeConversationId);
-    if (!conv) return;
-
-    let targetNode: AnyDialogueNode | null = null;
-    const updatedNodes = conv.nodes.map((node) => {
-      if (node.id !== nodeId) return node;
-      const updated = { ...node, position };
-      targetNode = updated;
-      return updated;
-    });
-
-    useProjectStore.getState().updateConversation(activeConversationId, {
-      nodes: updatedNodes,
-    });
-
-    // Sync position to Y.Doc
-    if (targetNode) {
-      collaborationManager.syncNode(activeConversationId, targetNode);
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
+    if (conv.notes.some((n) => n.id === nodeId)) {
+      get().updateNote(nodeId, { position });
+      return;
     }
+    get().updateNode(nodeId, { position });
   },
 
-  addConnection: (sourceNodeId, targetNodeId) => {
+  addConnection: (sourceEntryId, destEntryId, destConversationId = null) => {
     const { activeConversationId } = get();
-    if (!activeConversationId) return;
-
-    const project = useProjectStore.getState().project;
-    const conv = project?.conversations.find((c) => c.id === activeConversationId);
-    if (!conv) return;
-
-    const exists = conv.connections.some(
-      (c) => c.sourceNodeId === sourceNodeId && c.targetNodeId === targetNodeId
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
+    const destConv = destConversationId && destConversationId !== conv.id ? destConversationId : null;
+    const source = conv.entries.find((e) => e.id === sourceEntryId);
+    if (!source) return;
+    // Nothing links into START from its own conversation, notes take no links.
+    if (!destConv) {
+      const dest = conv.entries.find((e) => e.id === destEntryId);
+      if (!dest || dest.kind === "start") return;
+    }
+    const exists = conv.links.some(
+      (l) => l.sourceEntryId === sourceEntryId && l.destEntryId === destEntryId && (l.destConversationId ?? null) === destConv
     );
     if (exists) return;
-
-    const newConn: Connection = {
-      id: uuidv4(),
-      sourceNodeId,
-      targetNodeId,
-      priority: 0,
-      conditions: [],
-      conditionsString: "",
-      metadata: {},
-    };
-
-    useProjectStore.getState().updateConversation(activeConversationId, {
-      connections: [...conv.connections, newConn],
-    });
-
-    // Sync connection to Y.Doc
-    collaborationManager.syncConnection(activeConversationId, newConn);
+    const link = newLink(sourceEntryId, destEntryId, destConv);
+    useProjectStore.getState().updateConversation(activeConversationId, { links: [...conv.links, link] });
+    collaborationManager.syncLink(activeConversationId, link);
   },
 
   setSelectedConnectionId: (id) => {
@@ -420,40 +380,30 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
 
   updateConnection: (connectionId, patch) => {
     const { activeConversationId } = get();
-    if (!activeConversationId) return;
-    const conv = useProjectStore.getState().project?.conversations.find((c) => c.id === activeConversationId);
-    const existing = conv?.connections.find((c) => c.id === connectionId);
-    if (!conv || !existing) return;
-    const updated = { ...existing, ...patch };
+    const conv = activeConv(activeConversationId);
+    const existing = conv?.links.find((l) => l.id === connectionId);
+    if (!activeConversationId || !conv || !existing) return;
+    const updated: Link = { ...existing, ...patch };
+    if (updated.destConversationId === conv.id) updated.destConversationId = null;
     useProjectStore.getState().updateConversation(activeConversationId, {
-      connections: conv.connections.map((c) => (c.id === connectionId ? updated : c)),
+      links: conv.links.map((l) => (l.id === connectionId ? updated : l)),
     });
-    collaborationManager.syncConnection(activeConversationId, updated);
+    collaborationManager.syncLink(activeConversationId, updated);
   },
 
   removeConnection: (connectionId) => {
     const { activeConversationId } = get();
-    if (!activeConversationId) return;
-
-    const project = useProjectStore.getState().project;
-    const conv = project?.conversations.find((c) => c.id === activeConversationId);
-    if (!conv) return;
-
-    const updatedConns = conv.connections.filter((c) => c.id !== connectionId);
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
     useProjectStore.getState().updateConversation(activeConversationId, {
-      connections: updatedConns,
+      links: conv.links.filter((l) => l.id !== connectionId),
     });
-
-    // Sync removal to Y.Doc
-    collaborationManager.removeConnection(activeConversationId, connectionId);
-  },
-
-  setStartNode: (nodeId) => {
-    const { activeConversationId } = get();
-    if (!activeConversationId) return;
-    useProjectStore.getState().updateConversation(activeConversationId, {
-      startNodeId: nodeId,
-    });
-    syncConversationById(activeConversationId);
+    collaborationManager.removeLink(activeConversationId, connectionId);
   },
 }));
+
+/** Whether Shift on a link dropped on empty canvas means "other participant" (default) or "same actor". */
+export function dropUsesOtherParticipant(shiftKey: boolean): boolean {
+  const inverted = useSettingsStore.getState().shiftDragSameActor;
+  return inverted ? !shiftKey : shiftKey;
+}

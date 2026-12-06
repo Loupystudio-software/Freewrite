@@ -1,10 +1,12 @@
 import React from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import type { StartNode as CoreStartNode } from "@freewrite/core";
-import { Play } from "lucide-react";
+import type { Entry } from "@freewrite/core";
+import { Play, Code, Sparkles } from "lucide-react";
+import type { CanvasNodeData } from "../DialogueCanvas";
 
+/** The conversation's START entry (DS4U entry 0). */
 export function StartNodeComponent({ data, selected }: NodeProps) {
-  const node = (data as { coreNode: CoreStartNode }).coreNode;
+  const node = (data as CanvasNodeData).coreNode as Entry;
 
   return (
     <div
@@ -15,11 +17,21 @@ export function StartNodeComponent({ data, selected }: NodeProps) {
       <div className="flex items-center gap-1.5 font-semibold text-green-400">
         <Play size={12} fill="currentColor" />
         <span className="uppercase tracking-wider">Start</span>
-        {node?.label && (
-          <span className="ml-auto text-[10px] text-green-300/80 font-normal truncate max-w-[90px]">
-            {node.label}
-          </span>
-        )}
+        <span className="ml-auto flex items-center gap-1 text-[9px] font-mono font-normal">
+          {node?.conditions && (
+            <span className="flex items-center gap-0.5 text-amber-400/90" title={`Condition: ${node.conditions}`}>
+              <Code size={10} /> Cond
+            </span>
+          )}
+          {node?.script && (
+            <span className="flex items-center gap-0.5 text-sky-400/90" title={`Script: ${node.script}`}>
+              <Sparkles size={10} /> Script
+            </span>
+          )}
+          {node?.sequence && (
+            <span className="text-purple-400/80" title={`Sequence: ${node.sequence}`}>Seq</span>
+          )}
+        </span>
       </div>
 
       <Handle

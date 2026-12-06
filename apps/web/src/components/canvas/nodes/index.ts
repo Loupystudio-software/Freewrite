@@ -1,18 +1,16 @@
 import type { NodeTypes } from "@xyflow/react";
 import { StartNodeComponent } from "./StartNode";
-import { DialogueNodeComponent } from "./DialogueNode";
-import { PlayerResponseNodeComponent } from "./PlayerResponseNode";
-import { ConditionNodeComponent } from "./ConditionNode";
-import { ActionNodeComponent } from "./ActionNode";
-import { EndNodeComponent } from "./EndNode";
-import { CommentNodeComponent } from "./CommentNode";
+import { EntryNodeComponent } from "./EntryNode";
+import { GroupNodeComponent } from "./GroupNode";
+import { NoteNodeComponent } from "./NoteNode";
+import { JumpNodeComponent } from "./JumpNode";
 
+/** Canvas node types: DS4U entries (start, entry, player, group), notes, and jump stubs. */
 export const nodeTypes: NodeTypes = {
   start: StartNodeComponent,
-  dialogue: DialogueNodeComponent,
-  player_response: PlayerResponseNodeComponent,
-  condition: ConditionNodeComponent,
-  action: ActionNodeComponent,
-  end: EndNodeComponent,
-  comment: CommentNodeComponent,
+  entry: EntryNodeComponent,
+  player: EntryNodeComponent,
+  group: GroupNodeComponent,
+  note: NoteNodeComponent,
+  jump: JumpNodeComponent,
 };

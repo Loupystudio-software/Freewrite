@@ -154,6 +154,13 @@ function LocalTab() {
         <Row label="Snap nodes to grid" htmlFor="set-snap">
           <Toggle id="set-snap" checked={s.snapToGrid} onChange={s.setSnapToGrid} />
         </Row>
+        <Row
+          label="Shift + drag keeps the same actor"
+          hint="Dropping a link on empty canvas creates a new entry. By default it has the same actor, and Shift gives it the other participant. Turn this on to swap the two."
+          htmlFor="set-shift-drag"
+        >
+          <Toggle id="set-shift-drag" checked={s.shiftDragSameActor} onChange={s.setShiftDragSameActor} />
+        </Row>
         <Row label="Double-click edits" htmlFor="set-inline">
           <select
             id="set-inline"

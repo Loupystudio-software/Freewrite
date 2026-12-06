@@ -7,7 +7,9 @@ const core = require(path.join(__dirname, "../packages/core/dist/index.js"));
 const {
   DS4ULuaRuntime,
   DialogueSimulationEngine,
-  ProjectSchema,
+  EntrySimulationEngine,
+  migrateProjectToEntryModel,
+  LegacyProjectSchema: ProjectSchema,
   LUA_PACKS,
   projectLuaFunctions,
   parseConditionLua,
@@ -139,14 +141,21 @@ test("link conditions steer the simulator", () => {
   assert.strictEqual(poor.start().history[0].text, "Poor path");
   const rich = new DialogueSimulationEngine(project.conversations[0], project, { Gold: 150 });
   assert.strictEqual(rich.start().history[0].text, "Rich path");
+  // Migrated to entries, the link condition lives on a group and still steers.
+  const entries = migrateProjectToEntryModel(project).project;
+  const cid = entries.conversations[0].id;
+  const said = (state) => state.history.filter((h) => h.text).map((h) => h.text);
+  assert.ok(said(new EntrySimulationEngine(entries, cid).start()).includes("Poor path"));
+  assert.ok(said(new EntrySimulationEngine(entries, cid, { Gold: 150 }).start()).includes("Rich path"));
 });
 
-test("Lua settings and link conditions sync through the shared document", () => {
-  const doc = initYDocFromProject(project);
+test("Lua settings and migrated link conditions sync through the shared document", () => {
+  const entries = migrateProjectToEntryModel(project).project;
+  const doc = initYDocFromProject(entries);
   const back = extractProjectFromYDoc(doc);
   assert.deepStrictEqual(back.lua, project.lua);
-  assert.strictEqual(back.conversations[0].connections.find((c) => c.id === id(50)).conditionsString, 'Variable["Gold"] >= 100');
-  syncProjectGlobalsToYDoc(doc, { ...project, lua: { ...project.lua, enabledPacks: ["invector"] } });
+  assert.ok(back.conversations[0].entries.some((e) => e.conditions === 'Variable["Gold"] >= 100'));
+  syncProjectGlobalsToYDoc(doc, { ...entries, lua: { ...project.lua, enabledPacks: ["invector"] } });
   assert.deepStrictEqual(extractProjectFromYDoc(doc).lua.enabledPacks, ["invector"]);
 });
 

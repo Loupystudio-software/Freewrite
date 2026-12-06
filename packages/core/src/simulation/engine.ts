@@ -1,5 +1,5 @@
-import type { Conversation } from "../models/conversation.js";
-import type { Project } from "../models/project.js";
+import type { LegacyConversation as Conversation } from "../models/conversation.js";
+import type { LegacyProject as Project } from "../models/project.js";
 import type { AnyDialogueNode } from "../models/node.js";
 import {
   createVariableEnvironment,

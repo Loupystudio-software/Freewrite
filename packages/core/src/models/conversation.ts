@@ -3,7 +3,8 @@ import { DialogueNodeUnionSchema, DialogueNodePrioritySchema } from "./node.js";
 import { ConnectionSchema } from "./connection.js";
 import { CustomFieldSchema } from "./customField.js";
 
-export const ConversationSchema = z.object({
+/** Schema 1.0.0 conversation (typed nodes and connections). */
+export const LegacyConversationSchema = z.object({
   id: z.string().uuid(),
   externalId: z.number().int().optional().nullable(),
   title: z.string().min(1),
@@ -19,4 +20,4 @@ export const ConversationSchema = z.object({
   metadata: z.record(z.unknown()).default({}),
 });
 
-export type Conversation = z.infer<typeof ConversationSchema>;
+export type LegacyConversation = z.infer<typeof LegacyConversationSchema>;

@@ -188,7 +188,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
     );
     addConversation(conv);
     collaborationManager.syncConversation(conv);
-    setConvertedBanner(`Converted "${section.title}" to Flow "${conv.title}" (${conv.nodes.length} nodes).`);
+    setConvertedBanner(`Converted "${section.title}" to Flow "${conv.title}" (${conv.entries.length - 1} entries).`);
     openConversation(conv.id);
     setViewMode("canvas");
   };

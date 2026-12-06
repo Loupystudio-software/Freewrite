@@ -7,7 +7,7 @@ const core = require(path.join(__dirname, "../packages/core/dist/index.js"));
 const {
   DS4ULuaRuntime,
   DialogueSimulationEngine,
-  ProjectSchema,
+  LegacyProjectSchema: ProjectSchema,
   generateConditionLua,
   parseConditionLua,
   generateScriptLua,
