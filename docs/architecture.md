@@ -12,6 +12,7 @@ Pure TypeScript data model, Zod validation schemas, and serialization utilities.
 - **Models**: `Project`, `Actor`, `Conversation`, `Entry`, `Link`, `Note`, `Frame`, `Variable`, `Item`, `Location`, `NarrativeDocument`
 - **Simulation**: `EntrySimulationEngine` (DS4U link rules) on top of `DS4ULuaRuntime` (fengari)
 - **Dialogue System for Unity**: `exportEntryProjectToDialogueSystemCSV`, `exportEntryProjectToChatMapperXML` and the matching `importEntryProject…` functions
+- **DS4U database (.asset)**: `importEntryProjectFromDS4UAsset` / `exportEntryProjectToDS4UAsset` read and write the DialogueDatabase ScriptableObject (Unity text serialization, `unityYaml.ts`). Data Freewrite does not model is kept in each record's `metadata.ds4u` and in `metadata.exportSettings.ds4uAsset`, so an untouched database is written back byte for byte
 - **Collaboration**: Yjs bindings (`initYDocFromProject`, per-entry/link/note/frame sync, `upgradeYDocToEntryModel`)
 - **Validation**: `validateProject()` — returns structured errors and warnings
 - **Serialization**: `serialize()`, `deserialize()`, `createEmptyProject()`

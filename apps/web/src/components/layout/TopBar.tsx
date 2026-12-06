@@ -229,7 +229,7 @@ export function TopBar({
           <button
             onClick={() => onOpenImportExport("export")}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
-            title="Export / Import Dialogue System for Unity (CSV / Chat Mapper XML)"
+            title="Export / Import Dialogue System for Unity (database .asset, CSV, Chat Mapper XML)"
           >
             <ArrowDownUp size={13} className="text-amber-400" />
             <span>Unity DS4U</span>
