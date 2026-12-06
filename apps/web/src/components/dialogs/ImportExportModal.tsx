@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import {
-  exportProjectToDialogueSystemCSV,
+  exportEntryProjectToDialogueSystemCSV,
   importProjectFromDialogueSystemCSV,
-  exportProjectToChatMapperXML,
+  exportEntryProjectToChatMapperXML,
   importProjectFromChatMapperXML,
+  migrateProjectToEntryModel,
+  type EntryExportResult,
   validateProject,
   type Project,
 } from "@freewrite/core";
@@ -20,6 +22,18 @@ import {
   FolderArchive,
 } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { toast } from "../../stores/feedbackStore";
+
+/**
+ * Exports go through the DS4U entry model so they carry groups, Passthrough,
+ * link priorities and links between conversations. Notes are left out.
+ */
+function exportViaEntries(project: Project, run: (p: ReturnType<typeof migrateProjectToEntryModel>["project"]) => EntryExportResult): string {
+  const { project: entries } = migrateProjectToEntryModel(project);
+  const { content, warnings } = run(entries);
+  if (warnings.length) toast(`Exported with ${warnings.length} warning(s): ${warnings[0]}`, "warning");
+  return content;
+}
 
 interface Props {
   onClose: () => void;
@@ -41,14 +55,14 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
 
   const handleExportCSV = () => {
     if (!project) return;
-    const csv = exportProjectToDialogueSystemCSV(project);
+    const csv = exportViaEntries(project, (p) => exportEntryProjectToDialogueSystemCSV(p));
     const fileName = `${project.project.name.replace(/\s+/g, "_")}_DS4U.csv`;
     downloadProjectFile(csv, fileName);
   };
 
   const handleExportXML = () => {
     if (!project) return;
-    const xml = exportProjectToChatMapperXML(project);
+    const xml = exportViaEntries(project, (p) => exportEntryProjectToChatMapperXML(p));
     const fileName = `${project.project.name.replace(/\s+/g, "_")}_ChatMapper.xml`;
     downloadProjectFile(xml, fileName);
   };
