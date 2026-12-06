@@ -1,6 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
 import { v4 as uuidv4 } from "uuid";
-import type { LegacyProject as Project } from "../../models/project.js";
 import type { CustomField } from "../../models/customField.js";
 import {
   ENTRY_SCHEMA_VERSION,
@@ -12,13 +11,13 @@ import {
   type Link,
 } from "../../models/entry.js";
 import { parseCSVRows } from "./csvUtils.js";
-import { importProjectFromDialogueSystemCSV } from "./csvImporter.js";
-import { importProjectFromChatMapperXML } from "./xmlImporter.js";
+import { readDialogueSystemCSVDatabase } from "./csvDatabase.js";
+import { readChatMapperXMLDatabase } from "./xmlDatabase.js";
 
 /**
  * DS4U CSV and Chat Mapper XML import into the entry model (schema 2.0.0).
- * Actors, variables and conversation headers are read by the 1.0.0
- * importers; entries and links are read here with every DS4U field,
+ * Actors, variables and conversation headers are read by csvDatabase.ts and
+ * xmlDatabase.ts; entries and links are read here with every DS4U field,
  * including group entries, Passthrough, link priority and links into other
  * conversations.
  */
@@ -70,7 +69,7 @@ function priorityOf(v: unknown): number {
   return n === null ? 2 : Math.max(0, Math.min(4, n));
 }
 
-function build(base: Project, rawEntries: RawEntry[], rawLinks: RawLink[], convActors: Map<number, { actor: number | null; conversant: number | null }>, warnings: string[]): EntryProject {
+function build(base: EntryProject, rawEntries: RawEntry[], rawLinks: RawLink[], convActors: Map<number, { actor: number | null; conversant: number | null }>, warnings: string[]): EntryProject {
   const actorByExt = new Map<number, string>();
   for (const a of base.actors) if (typeof a.externalId === "number") actorByExt.set(a.externalId, a.id);
   const locationByName = new Map(base.locations.map((l) => [l.name, l.id]));
@@ -182,8 +181,8 @@ function build(base: Project, rawEntries: RawEntry[], rawLinks: RawLink[], convA
 // CSV
 
 export function importEntryProjectFromDialogueSystemCSV(csvText: string): EntryImportResult {
-  const base = importProjectFromDialogueSystemCSV(csvText);
-  const warnings = base.warnings.filter((w) => !w.startsWith("Could not resolve link"));
+  const base = readDialogueSystemCSVDatabase(csvText);
+  const warnings = [...base.warnings];
   const rows = parseCSVRows(csvText);
 
   const rawEntries: RawEntry[] = [];
@@ -266,7 +265,7 @@ export function importEntryProjectFromDialogueSystemCSV(csvText: string): EntryI
 const KNOWN_ENTRY_FIELDS = new Set(["menu text", "menutext", "sequence", "canvasrect", "description", "location", "title", "dialogue text"]);
 
 export function importEntryProjectFromChatMapperXML(xmlText: string): EntryImportResult {
-  const base = importProjectFromChatMapperXML(xmlText);
+  const base = readChatMapperXMLDatabase(xmlText);
   const warnings = [...base.warnings];
   const parser = new XMLParser({
     ignoreAttributes: false,

@@ -9,7 +9,10 @@ Freewrite is a monorepo organized into apps and packages.
 ### `@freewrite/core`
 Pure TypeScript data model, Zod validation schemas, and serialization utilities. No React, no browser APIs.
 
-- **Models**: `Project`, `Actor`, `Conversation`, `Node` (union type), `Connection`, `Variable`
+- **Models**: `Project`, `Actor`, `Conversation`, `Entry`, `Link`, `Note`, `Variable`, `Item`, `Location`, `NarrativeDocument`
+- **Simulation**: `EntrySimulationEngine` (DS4U link rules) on top of `DS4ULuaRuntime` (fengari)
+- **Dialogue System for Unity**: `exportEntryProjectToDialogueSystemCSV`, `exportEntryProjectToChatMapperXML` and the matching `importEntryProject…` functions
+- **Collaboration**: Yjs bindings (`initYDocFromProject`, per-entry/link/note sync, `upgradeYDocToEntryModel`)
 - **Validation**: `validateProject()` — returns structured errors and warnings
 - **Serialization**: `serialize()`, `deserialize()`, `createEmptyProject()`
 
@@ -33,16 +36,28 @@ Node.js skeleton for Milestone 4 (Yjs + Hocuspocus real-time collaboration).
 ```json
 {
   "format": "freewrite",
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "2.0.0",
   "project": { "id": "uuid", "name": "...", ... },
   "actors": [...],
   "conversations": [...],
   "variables": [...],
   "items": [],
   "locations": [],
+  "documents": [],
+  "lua": { "customFunctions": [], "enabledPacks": [] },
   "metadata": { "applicationVersion": "0.1.0", "exportSettings": {} }
 }
 ```
+
+## Dialogue model (schema 2.0.0)
+
+Conversations follow Pixel Crushers' Dialogue System for Unity (DS4U): everything in a conversation is a dialogue entry.
+
+- **Entry**: `kind` is `start` (DS4U entry 0, one per conversation), `entry` or `group` (DS4U IsGroup). Each entry has an actor and conversant (empty means the conversation's), menu text, dialogue text, sequence, Lua `conditions` and `script`, `falseConditionAction` (Block or Passthrough), description, location and custom fields. An entry is a player line when its actor is marked as the player; there is no separate response node.
+- **Link**: from an entry to an entry, with a DS4U priority (`Low` to `High`). `destConversationId` points into another conversation (DS4U IsConnector); `null` means the same one. Links have no conditions: put the check on the destination entry or on a group.
+- **Note**: canvas text for the team. Never exported.
+
+Files and shared rooms saved as schema 1.0.0 (typed nodes: dialogue, player response, condition, action, end, comment) are migrated when they load (`migration/toEntryModel.ts`). Ids the migration creates are derived from existing ids, so every client upgrading the same room writes the same data.
 
 ## Milestones
 

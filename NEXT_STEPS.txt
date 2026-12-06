@@ -30,15 +30,15 @@ Dialogue System for Unity (DS4U), and Crowdin (CAT translation mode).
 --------------------------------------------------------------------------------
 2. POLISHING & ENHANCING EXISTING FEATURES
 --------------------------------------------------------------------------------
-[ ] Rich Markdown support for Comment Nodes:
-    - Support bold, italics, code blocks, lists, and checklists inside Comment nodes.
+[ ] Rich Markdown support for canvas Notes:
+    - Support bold, italics, code blocks, lists, and checklists inside notes.
     - Clean inline preview / toggleable edit mode for design annotations.
 [ ] Procedural Web Audio UI Sound System:
     - Lightweight, zero-latency Web Audio API sound generator (no heavy assets).
     - Audio feedback cues:
-      * Node creation / spawn sound
-      * Node deletion sound
-      * Node selection / focus click
+      * Entry creation / spawn sound
+      * Entry deletion sound
+      * Entry selection / focus click
       * Edge connection / snap sound
       * Simulation step / player choice click
       * Error / warning alert chime
@@ -62,9 +62,11 @@ Dialogue System for Unity (DS4U), and Crowdin (CAT translation mode).
 [x] Locations & World Entities Repository:
     - Dedicated Locations Manager (ID, name, description, sub-locations, custom fields).
     - Direct linkage between dialogue nodes, conversations, and Locations.
-[ ] Sub-Flows, Group Nodes & Jump Nodes:
-    - Group node / sub-conversation containers to nest complex sub-branches.
-    - Jump / Portal nodes to link across different conversation graphs seamlessly.
+[x] DS4U group entries and links across conversations (schema 2.0.0):
+    - Group entries gather links under one condition or script.
+    - Links can lead into another conversation; the canvas shows a jump stub.
+[ ] Sub-Flows:
+    - Sub-conversation containers to nest complex sub-branches.
 [ ] Namespaced Variables System:
     - Organize variables into folder sets (e.g., Player.Stats.Gold, Quests.Chapter1).
 

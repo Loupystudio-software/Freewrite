@@ -3,7 +3,7 @@ const assert = require("assert");
 
 // Load built @freewrite/core
 const core = require(path.join(__dirname, "../packages/core/dist/index.js"));
-const { DS4ULuaRuntime, DialogueSimulationEngine } = core;
+const { DS4ULuaRuntime, EntrySimulationEngine } = core;
 
 console.log("=== Testing DS4U Lua Engine Interoperability ===");
 
@@ -138,7 +138,13 @@ assert.strictEqual(runtime.getSimStatus(1, 1), "WasOffered");
 assert.strictEqual(runtime.getSimStatus(1, 99), "Untouched");
 
 // 7. Test Simulation Engine Integration
-console.log("6. Checking DialogueSimulationEngine with Lua...");
+console.log("6. Checking the simulator (EntrySimulationEngine) with Lua...");
+const entry = (id, externalId, extra) => ({
+  id, externalId, kind: "entry", actorId: null, conversantId: null, menuText: "", dialogueText: "", sequence: "",
+  conditions: "", script: "", falseConditionAction: "Block", description: "", fields: [], position: { x: 0, y: 0 }, metadata: {},
+  ...extra,
+});
+const link = (id, sourceEntryId, destEntryId) => ({ id, sourceEntryId, destConversationId: null, destEntryId, priority: "Normal", metadata: {} });
 const testConv = {
   id: "conv-1",
   externalId: 1,
@@ -146,84 +152,40 @@ const testConv = {
   description: "",
   actorId: "22222222-2222-2222-2222-222222222222", // Merchant
   conversantId: "11111111-1111-1111-1111-111111111111", // Player
-  priority: "Normal",
-  startNodeId: "node-start",
-  nodes: [
-    {
-      id: "node-start",
-      externalId: 0,
-      type: "start",
-      label: "Start",
-      position: { x: 0, y: 0 },
-      metadata: {},
-    },
-    {
-      id: "node-greeting",
-      externalId: 1,
-      type: "dialogue",
-      speakerId: "22222222-2222-2222-2222-222222222222",
-      conversantId: "11111111-1111-1111-1111-111111111111",
-      menuText: "",
+  entries: [
+    entry("node-start", 0, { kind: "start" }),
+    entry("node-greeting", 1, {
+      actorId: "22222222-2222-2222-2222-222222222222",
       dialogueText: "Welcome! You currently have [var=Gold] gold.",
-      conditions: [],
-      actions: [],
-      conditionsString: "",
       script: "ShowAlert('Merchant waves.')",
       sequence: "Camera(Closeup); Delay({{end}})",
-      falseConditionAction: "Block",
-      priority: "Normal",
-      fields: [],
-      position: { x: 100, y: 0 },
-    },
-    {
-      id: "node-choice-buy",
-      externalId: 2,
-      type: "player_response",
-      speakerId: "11111111-1111-1111-1111-111111111111",
-      conversantId: "22222222-2222-2222-2222-222222222222",
+    }),
+    entry("node-choice-buy", 2, {
+      actorId: "11111111-1111-1111-1111-111111111111",
       menuText: "Buy Magic Ring (50 gold)",
-      responseText: "I would like to buy the Magic Ring.",
-      conditions: [],
-      actions: [],
-      conditionsString: "Variable['Gold'] >= 50",
+      dialogueText: "I would like to buy the Magic Ring.",
+      conditions: "Variable['Gold'] >= 50",
       script: "Variable['Gold'] = Variable['Gold'] - 50; ShowAlert('Bought Ring!')",
-      sequence: "",
-      falseConditionAction: "Block",
-      priority: "Normal",
-      fields: [],
-      position: { x: 200, y: 50 },
-    },
+    }),
   ],
-  connections: [
-    {
-      id: "conn-1",
-      sourceNodeId: "node-start",
-      targetNodeId: "node-greeting",
-      conditions: [],
-      priority: 0,
-    },
-    {
-      id: "conn-2",
-      sourceNodeId: "node-greeting",
-      targetNodeId: "node-choice-buy",
-      conditions: [],
-      priority: 0,
-    },
-  ],
+  links: [link("conn-1", "node-start", "node-greeting"), link("conn-2", "node-greeting", "node-choice-buy")],
+  notes: [],
   fields: [],
   metadata: {},
 };
 
+testProject.schemaVersion = "2.0.0";
 testProject.conversations = [testConv];
 
-const engine = new DialogueSimulationEngine(testConv, testProject);
+const engine = new EntrySimulationEngine(testProject, testConv.id);
 const startState = engine.start();
+const spoken = (state) => state.history.filter((h) => h.nodeType === "dialogue" || h.nodeType === "player_response");
 
 console.log("   Current Speaker:", startState.currentSpeakerName);
-console.log("   Dialogue Line:", startState.history[0]?.text);
+console.log("   Dialogue Line:", spoken(startState)[0]?.text);
 console.log("   Alerts queued:", startState.alerts);
 assert.strictEqual(startState.currentSpeakerName, "Merchant");
-assert.strictEqual(startState.history[0]?.text, "Welcome! You currently have 100 gold.");
+assert.strictEqual(spoken(startState)[0]?.text, "Welcome! You currently have 100 gold.");
 assert.strictEqual(startState.alerts.includes("Merchant waves."), true);
 assert.strictEqual(startState.availableChoices.length, 1);
 assert.strictEqual(startState.availableChoices[0].menuText, "Buy Magic Ring (50 gold)");

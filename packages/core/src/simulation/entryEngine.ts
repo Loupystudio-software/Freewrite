@@ -7,7 +7,7 @@ import {
   type EntryProject,
   type Link,
 } from "../models/entry.js";
-import { createVariableEnvironment, type VariableEnvironment, type VariableValue } from "./evaluator.js";
+import { createVariableEnvironment, type VariableEnvironment, type VariableValue } from "./variables.js";
 import { DS4ULuaRuntime } from "./luaEngine.js";
 import { luaIndex } from "../lua/wizard.js";
 

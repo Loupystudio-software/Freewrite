@@ -1,5 +1,12 @@
 import { z } from "zod";
 import { CustomFieldSchema } from "./customField.js";
+import { ProjectBaseSchema } from "./project.js";
+
+/**
+ * Schema 1.0.0 (typed nodes and connections). Only read to migrate old
+ * project files and shared rooms to the entry model (see migration/).
+ */
+
 
 const BaseNodeSchema = z.object({
   id: z.string().uuid(),
@@ -22,8 +29,7 @@ export const DialogueNodePrioritySchema = z.enum([
 ]);
 export type DialogueNodePriority = z.infer<typeof DialogueNodePrioritySchema>;
 
-export const FalseConditionActionSchema = z.enum(["Block", "Passthrough"]);
-export type FalseConditionAction = z.infer<typeof FalseConditionActionSchema>;
+const FalseConditionActionSchema = z.enum(["Block", "Passthrough"]);
 
 export const DialogueNodeSchema = BaseNodeSchema.extend({
   type: z.literal("dialogue"),
@@ -98,3 +104,46 @@ export type ActionNode = z.infer<typeof ActionNodeSchema>;
 export type EndNode = z.infer<typeof EndNodeSchema>;
 export type CommentNode = z.infer<typeof CommentNodeSchema>;
 export type AnyDialogueNode = z.infer<typeof DialogueNodeUnionSchema>;
+
+
+export const ConnectionSchema = z.object({
+  id: z.string().uuid(),
+  sourceNodeId: z.string().uuid(),
+  targetNodeId: z.string().uuid(),
+  priority: z.number().int().default(0),
+  conditions: z.array(z.unknown()).default([]),
+  /**
+   * Lua condition on the link itself (Freewrite extension: DS4U has no link
+   * conditions, so exports leave it out).
+   */
+  conditionsString: z.string().default(""),
+  metadata: z.record(z.unknown()).default({}),
+});
+
+export type Connection = z.infer<typeof ConnectionSchema>;
+
+
+/** Schema 1.0.0 conversation (typed nodes and connections). */
+export const LegacyConversationSchema = z.object({
+  id: z.string().uuid(),
+  externalId: z.number().int().optional().nullable(),
+  title: z.string().min(1),
+  description: z.string().default(""),
+  actorId: z.string().uuid().nullable().default(null),
+  conversantId: z.string().uuid().nullable().default(null),
+  locationId: z.string().uuid().nullable().optional(),
+  priority: DialogueNodePrioritySchema.default("Normal"),
+  startNodeId: z.string().uuid().nullable().default(null),
+  nodes: z.array(DialogueNodeUnionSchema).default([]),
+  connections: z.array(ConnectionSchema).default([]),
+  fields: z.array(CustomFieldSchema).default([]),
+  metadata: z.record(z.unknown()).default({}),
+});
+
+export type LegacyConversation = z.infer<typeof LegacyConversationSchema>;
+
+export const LegacyProjectSchema = ProjectBaseSchema.extend({
+  schemaVersion: z.literal("1.0.0"),
+  conversations: z.array(LegacyConversationSchema).default([]),
+});
+export type LegacyProject = z.infer<typeof LegacyProjectSchema>;

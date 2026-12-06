@@ -6,10 +6,9 @@ const assert = require("assert");
 const core = require(path.join(__dirname, "../packages/core/dist/index.js"));
 const {
   DS4ULuaRuntime,
-  DialogueSimulationEngine,
   EntrySimulationEngine,
   migrateProjectToEntryModel,
-  LegacyProjectSchema: ProjectSchema,
+  LegacyProjectSchema,
   LUA_PACKS,
   projectLuaFunctions,
   parseConditionLua,
@@ -19,6 +18,9 @@ const {
   extractProjectFromYDoc,
   syncProjectGlobalsToYDoc,
 } = core;
+
+// Fixtures are written as 1.0.0 projects (shorter) and migrated to entries.
+const ProjectSchema = { parse: (raw) => migrateProjectToEntryModel(LegacyProjectSchema.parse(raw)).project };
 
 let passed = 0;
 function test(name, fn) {
@@ -136,13 +138,8 @@ test("wizard parses calls to project functions", () => {
   assert.deepStrictEqual(parseScriptLua('PlayCutscene("intro"); vAddHealth(5)').map((a) => a.kind), ["call", "call"]);
 });
 
-test("link conditions steer the simulator", () => {
-  const poor = new DialogueSimulationEngine(project.conversations[0], project);
-  assert.strictEqual(poor.start().history[0].text, "Poor path");
-  const rich = new DialogueSimulationEngine(project.conversations[0], project, { Gold: 150 });
-  assert.strictEqual(rich.start().history[0].text, "Rich path");
-  // Migrated to entries, the link condition lives on a group and still steers.
-  const entries = migrateProjectToEntryModel(project).project;
+test("migrated 1.0.0 link conditions still steer the simulator", () => {
+  const entries = project;
   const cid = entries.conversations[0].id;
   const said = (state) => state.history.filter((h) => h.text).map((h) => h.text);
   assert.ok(said(new EntrySimulationEngine(entries, cid).start()).includes("Poor path"));
@@ -150,7 +147,7 @@ test("link conditions steer the simulator", () => {
 });
 
 test("Lua settings and migrated link conditions sync through the shared document", () => {
-  const entries = migrateProjectToEntryModel(project).project;
+  const entries = project;
   const doc = initYDocFromProject(entries);
   const back = extractProjectFromYDoc(doc);
   assert.deepStrictEqual(back.lua, project.lua);

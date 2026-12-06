@@ -6,11 +6,13 @@ import { v5 as uuidv5 } from "uuid";
  */
 const MIGRATION_NAMESPACE = "6f1f3d4e-5a0b-4c8e-9d2a-7b3c1e0f9a42";
 const derivedId = (...parts: string[]) => uuidv5(parts.join(":"), MIGRATION_NAMESPACE);
-import type { LegacyProject as Project } from "../models/project.js";
-import { LegacyProjectSchema as ProjectSchema } from "../models/project.js";
-import type { LegacyConversation as Conversation } from "../models/conversation.js";
-import type { AnyDialogueNode } from "../models/node.js";
-import type { Connection } from "../models/connection.js";
+import {
+  LegacyProjectSchema as ProjectSchema,
+  type LegacyProject as Project,
+  type LegacyConversation as Conversation,
+  type AnyDialogueNode,
+  type Connection,
+} from "../models/legacy.js";
 import {
   ENTRY_SCHEMA_VERSION,
   EntryProjectSchema,
