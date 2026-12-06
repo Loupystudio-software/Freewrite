@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DialogueSimulationEngine, Project, SimulationState } from "@freewrite/core";
+import type { EntrySimulationEngine, EntrySimulationState, Project } from "@freewrite/core";
 import { AlertTriangle, Eye, Plus, X } from "lucide-react";
 import { playUiSound } from "../../features/audio/uiSounds";
 
@@ -30,8 +30,8 @@ export function SimulatorWatches({
   simState,
   project,
 }: {
-  engine: DialogueSimulationEngine | null;
-  simState: SimulationState | null;
+  engine: EntrySimulationEngine | null;
+  simState: EntrySimulationState | null;
   project: Project;
 }) {
   const [watches, setWatches] = useState<string[]>(() => loadWatches(project.project.id));

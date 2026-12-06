@@ -1,5 +1,6 @@
 import { lua, lauxlib, lualib, to_luastring, to_jsstring } from "fengari";
 import type { Project } from "../models/project.js";
+import type { Entry, EntryProject } from "../models/entry.js";
 import type { Actor } from "../models/actor.js";
 import type { Item } from "../models/item.js";
 import type { Location } from "../models/location.js";
@@ -31,12 +32,23 @@ function fieldValue(f: CustomField): boolean | number | string {
 }
 
 /** DS4U dialogue entry fields, readable with GetEntryText/Bool/Number. */
-function entryFields(node: AnyDialogueNode): Record<string, boolean | number | string> {
+function entryFields(node: AnyDialogueNode | Entry): Record<string, boolean | number | string> {
   const out: Record<string, boolean | number | string> = {};
   const put = (title: string, value: boolean | number | string) => {
     out[title] = value;
     out[luaIndex(title)] = value;
   };
+  if ("kind" in node) {
+    // Schema 2.0.0 entry.
+    put("Dialogue Text", node.dialogueText);
+    put("Menu Text", node.menuText);
+    put("Sequence", node.sequence);
+    put("Conditions", node.conditions);
+    put("Script", node.script);
+    if (node.description) put("Description", node.description);
+    for (const f of node.fields ?? []) put(f.title, fieldValue(f));
+    return out;
+  }
   if (node.type === "dialogue" || node.type === "player_response") {
     put("Dialogue Text", node.type === "dialogue" ? node.dialogueText : node.responseText);
     put("Menu Text", node.menuText);
@@ -58,14 +70,14 @@ export class DS4ULuaRuntime {
     return [...this.functionErrors];
   }
 
-  constructor(project?: Project) {
+  constructor(project?: Project | EntryProject) {
     this.init(project);
   }
 
   /**
    * Initialize or reset the Lua state with DS4U globals.
    */
-  public init(project?: Project): void {
+  public init(project?: Project | EntryProject): void {
     if (this.L) {
       lua.lua_close(this.L);
     }
@@ -78,7 +90,7 @@ export class DS4ULuaRuntime {
     this.setupDS4UEnvironment(project);
   }
 
-  private setupDS4UEnvironment(project?: Project): void {
+  private setupDS4UEnvironment(project?: Project | EntryProject): void {
     // 1. Initialize base tables
     const baseScript = `
       -- DS4U table index rule: spaces, hyphens, slashes, quotes and
@@ -353,7 +365,8 @@ export class DS4ULuaRuntime {
         `;
         this.runRawScript(convInit);
 
-        for (const node of conv.nodes) {
+        const convNodes: (AnyDialogueNode | Entry)[] = "entries" in conv ? (conv as { entries: Entry[] }).entries : conv.nodes;
+        for (const node of convNodes) {
           const nId = node.externalId ?? node.id;
           const nodeInit = `
             Conversation[${JSON.stringify(cId)}].Dialog[${JSON.stringify(nId)}] = {

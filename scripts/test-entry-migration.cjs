@@ -257,6 +257,18 @@ test("integer priorities map to DS4U levels by rank", () => {
   assert.ok(merged);
 });
 
+test("links to player responses keep one level, ordered by old priority", () => {
+  const p = project([
+    {
+      startNodeId: id(20),
+      nodes: [node(20, "start"), line(21, "Q"), reply(22, "Low"), reply(23, "High")],
+      connections: [link(40, 20, 21), link(41, 21, 22, { priority: 0 }), link(42, 21, 23, { priority: 3 })],
+    },
+  ]);
+  const conv = migrate(p).project.conversations[0];
+  assert.deepStrictEqual(linksFrom(conv, 21).map((l) => [l.destEntryId, l.priority]), [[id(23), "Normal"], [id(22), "Normal"]]);
+});
+
 test("action nodes become script entries", () => {
   const p = project(
     [

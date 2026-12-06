@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import type { Conversation, Project } from "@freewrite/core";
 import {
-  DialogueSimulationEngine,
-  type SimulationState,
+  EntrySimulationEngine,
+  migrateProjectToEntryModel,
+  type EntrySimulationState,
   type VariableValue,
 } from "@freewrite/core";
 import {
@@ -69,8 +70,8 @@ interface Props {
 
 export function DialogueSimulatorModal({ conversation, project, onClose }: Props) {
   useModalSound();
-  const [engine, setEngine] = useState<DialogueSimulationEngine | null>(null);
-  const [simState, setSimState] = useState<SimulationState | null>(null);
+  const [engine, setEngine] = useState<EntrySimulationEngine | null>(null);
+  const [simState, setSimState] = useState<EntrySimulationState | null>(null);
   const [variableOverrides, setVariableOverrides] = useState<Record<string, VariableValue>>({});
 
   // Right pane tabs: "vars" | "lua" | "trace"
@@ -86,7 +87,10 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
 
   // Initialize simulation engine
   const initSimulation = (overrides = variableOverrides) => {
-    const newEngine = new DialogueSimulationEngine(conversation, project, overrides);
+    // The simulator follows DS4U's rules on the entry model; projects still
+    // stored as typed nodes are converted on the fly.
+    const entryProject = migrateProjectToEntryModel(project).project;
+    const newEngine = new EntrySimulationEngine(entryProject, conversation.id, overrides);
     const initialState = newEngine.start();
     setEngine(newEngine);
     setSimState(initialState);
@@ -109,7 +113,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
     if (!grew) return;
     const last = history[history.length - 1];
     if (last.nodeType === "end") playUiSound("simEnd");
-    else if (last.nodeType !== "player_response") playUiSound("simLine");
+    else if (last.nodeType === "dialogue") playUiSound("simLine");
   }, [simState?.history.length]);
 
   const handleNext = () => {
@@ -233,8 +237,13 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
               {simState?.history.map((entry, idx) => {
                 const isPlayer = entry.nodeType === "player_response";
                 const isAction = entry.nodeType === "action";
-                const isCondition = entry.nodeType === "condition";
+                const isJump = entry.nodeType === "jump";
                 const isEnd = entry.nodeType === "end";
+
+                // START and group entries are never shown (they are in the trace).
+                if (entry.nodeType === "start" || entry.nodeType === "group") return null;
+                // Entries with no text only show when they ran a script.
+                if (isAction && !entry.text) return null;
 
                 if (isAction) {
                   return (
@@ -244,21 +253,20 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                     >
                       <Zap size={13} className="text-rose-400 shrink-0" />
                       <span>
-                        Action executed: {entry.text}{" "}
-                        {entry.executedActions?.length ? `(${entry.executedActions.join(", ")})` : ""}
+                        Script: <span className="font-mono">{entry.text}</span>
                       </span>
                     </div>
                   );
                 }
 
-                if (isCondition) {
+                if (isJump) {
                   return (
                     <div
                       key={idx}
-                      className="fw-line-in flex items-center gap-2 text-[11px] text-amber-300/80 bg-amber-950/20 border border-amber-900/40 px-3 py-1.5 rounded max-w-lg mx-auto font-mono"
+                      className="fw-line-in flex items-center gap-2 text-[11px] text-amber-300/80 bg-amber-950/20 border border-amber-900/40 px-3 py-1.5 rounded max-w-lg mx-auto"
                     >
                       <GitBranch size={13} className="text-amber-400 shrink-0" />
-                      <span>{entry.text}</span>
+                      <span>Continues in conversation “{entry.text}”</span>
                     </div>
                   );
                 }
