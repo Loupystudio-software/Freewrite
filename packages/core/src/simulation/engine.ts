@@ -10,6 +10,7 @@ import {
   type VariableValue,
 } from "./evaluator.js";
 import { DS4ULuaRuntime } from "./luaEngine.js";
+import { luaIndex } from "../lua/wizard.js";
 
 export interface SimulationChoice {
   targetNodeId: string;
@@ -494,9 +495,12 @@ export class DialogueSimulationEngine {
     const luaVars = this.luaRuntime.getAllVariables();
     for (const [k, v] of Object.entries(luaVars)) {
       this.state.variables[k] = v;
-      const found = this.project.variables.find((vObj) => vObj.name === k);
+      const found = this.project.variables.find(
+        (vObj) => vObj.name === k || luaIndex(vObj.name) === k
+      );
       if (found) {
         this.state.variables[found.id] = v;
+        this.state.variables[found.name] = v;
       }
     }
   }
