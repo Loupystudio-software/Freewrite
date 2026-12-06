@@ -29,3 +29,5 @@ export * from "./lua/packs.js";
 export * from "./models/entry.js";
 export * from "./migration/toEntryModel.js";
 export * from "./simulation/entryEngine.js";
+export * from "./integrations/dialogueSystem/entryExport.js";
+export * from "./integrations/dialogueSystem/entryImport.js";
