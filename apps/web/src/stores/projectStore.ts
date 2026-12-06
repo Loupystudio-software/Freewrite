@@ -43,6 +43,8 @@ interface ProjectState {
   removeVariable: (id: string) => void;
   /** Custom Lua functions and enabled third-party Lua packs. */
   updateLuaSettings: (patch: Partial<Project["lua"]>) => void;
+  /** Third-party sequencer packs, custom sequencer commands and shortcuts. */
+  updateSequencerSettings: (patch: Partial<Project["sequencer"]>) => void;
   addActor: (actor: Actor) => void;
   updateActor: (id: string, patch: Partial<Actor>) => void;
   removeActor: (id: string) => void;
@@ -169,6 +171,14 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (!project) return;
     const current = project.lua ?? { customFunctions: [], enabledPacks: [] };
     const updated: Project = { ...project, lua: { ...current, ...patch } };
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+  },
+
+  updateSequencerSettings: (patch) => {
+    const { project } = get();
+    if (!project) return;
+    const current = project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] };
+    const updated: Project = { ...project, sequencer: { ...current, ...patch } };
     set({ project: updated, isDirty: true, saveStatus: "unsaved" });
   },
 

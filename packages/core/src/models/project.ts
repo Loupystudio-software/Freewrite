@@ -5,6 +5,7 @@ import { ItemSchema } from "./item.js";
 import { DocumentSchema } from "./document.js";
 import { LocationSchema } from "./location.js";
 import { LuaSettingsSchema } from "./luaSettings.js";
+import { SequencerSettingsSchema } from "./sequencerSettings.js";
 
 /** What every schema version shares: project info, database and settings. */
 export const ProjectBaseSchema = z.object({
@@ -24,6 +25,8 @@ export const ProjectBaseSchema = z.object({
   documents: z.array(DocumentSchema).default([]),
   /** Custom Lua functions and third-party Lua packs (issue #21). */
   lua: LuaSettingsSchema.default({}),
+  /** Third-party sequencer packs, custom commands and shortcuts. */
+  sequencer: SequencerSettingsSchema.default({}),
   metadata: z.object({
     applicationVersion: z.string(),
     exportSettings: z.record(z.unknown()).default({}),
