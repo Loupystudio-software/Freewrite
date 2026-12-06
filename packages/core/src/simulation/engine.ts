@@ -58,6 +58,9 @@ export class DialogueSimulationEngine {
   private state: SimulationState;
   private luaRuntime: DS4ULuaRuntime;
 
+  private randomizeRequests = new Map<string, "any" | "noDuplicate">();
+  private lastRandomPick = new Map<string, string>();
+
   constructor(
     conversation: Conversation,
     project: Project,
@@ -141,6 +144,7 @@ export class DialogueSimulationEngine {
     this.state.status = "running";
     this.state.history = [];
     this.state.alerts = [];
+    this.luaRuntime.setActiveConversation(this.conversation.externalId ?? this.conversation.id);
 
     // Advance into starting node
     this.navigateToNode(startNodeId);
@@ -163,15 +167,13 @@ export class DialogueSimulationEngine {
       const speaker = this.resolveSpeaker(choiceNode.speakerId) || "Player";
       const conversant = this.resolveSpeaker(choiceNode.conversantId);
 
-      this.luaRuntime.setConversationContext(speaker, conversant);
+      this.applyLuaContext(speaker, conversant);
 
       // Execute Lua script if present
       let alerts: string[] = [];
       if (choiceNode.script) {
-        const scriptRes = this.luaRuntime.executeScript(choiceNode.script, {
-          actorName: speaker,
-          conversantName: conversant,
-        });
+        const scriptRes = this.luaRuntime.executeScript(choiceNode.script);
+        this.noteRandomizeRequest(choiceNode.id);
         if (scriptRes.alerts.length > 0) {
           alerts = scriptRes.alerts;
           this.state.alerts.push(...alerts);
@@ -317,14 +319,11 @@ export class DialogueSimulationEngine {
       this.state.currentSpeakerName = speaker;
       this.state.currentConversantName = conversant;
 
-      this.luaRuntime.setConversationContext(speaker, conversant);
+      this.applyLuaContext(speaker, conversant);
 
       // Check node condition if present
       if (node.conditionsString) {
-        const condRes = this.luaRuntime.evaluateCondition(node.conditionsString, {
-          actorName: speaker,
-          conversantName: conversant,
-        });
+        const condRes = this.luaRuntime.evaluateCondition(node.conditionsString);
         if (!condRes.passed && node.falseConditionAction === "Block") {
           this.state.status = "ended";
           this.state.error = `Condition blocked: ${node.conditionsString}`;
@@ -335,10 +334,8 @@ export class DialogueSimulationEngine {
       // Execute Lua script if present
       let alerts: string[] = [];
       if (node.script) {
-        const scriptRes = this.luaRuntime.executeScript(node.script, {
-          actorName: speaker,
-          conversantName: conversant,
-        });
+        const scriptRes = this.luaRuntime.executeScript(node.script);
+        this.noteRandomizeRequest(node.id);
         if (scriptRes.alerts.length > 0) {
           alerts = scriptRes.alerts;
           this.state.alerts.push(...alerts);
@@ -382,10 +379,7 @@ export class DialogueSimulationEngine {
           // Check condition on the response node
           let choiceAllowed = true;
           if (targetNode.conditionsString) {
-            const respCond = this.luaRuntime.evaluateCondition(
-              targetNode.conditionsString,
-              { actorName: speaker, conversantName: conversant }
-            );
+            const respCond = this.luaRuntime.evaluateCondition(targetNode.conditionsString);
             if (!respCond.passed && targetNode.falseConditionAction === "Block") {
               choiceAllowed = false;
             }
@@ -460,7 +454,38 @@ export class DialogueSimulationEngine {
       return;
     }
 
-    this.navigateToNode(validTargets[0]);
+    this.navigateToNode(this.pickNextEntry(nodeId, validTargets));
+  }
+
+  /** Remembers a RandomizeNextEntry() call made by the node's script. */
+  private noteRandomizeRequest(nodeId: string): void {
+    const mode = this.luaRuntime.takeRandomizeRequest();
+    if (mode) this.randomizeRequests.set(nodeId, mode);
+  }
+
+  /** First valid link, or a random one after RandomizeNextEntry(). */
+  private pickNextEntry(nodeId: string, targets: string[]): string {
+    const mode = this.randomizeRequests.get(nodeId);
+    this.randomizeRequests.delete(nodeId);
+    if (!mode || targets.length < 2) return targets[0];
+    let pool = targets;
+    if (mode === "noDuplicate") {
+      const last = this.lastRandomPick.get(nodeId);
+      pool = targets.filter((t) => t !== last);
+    }
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    this.lastRandomPick.set(nodeId, pick);
+    return pick;
+  }
+
+  /**
+   * DS4U participants: Actor/Conversant come from the conversation (falling
+   * back to the entry's), Speaker is the entry's speaker.
+   */
+  private applyLuaContext(speaker: string, conversant: string): void {
+    const convActor = this.resolveSpeaker(this.conversation.actorId);
+    const convConversant = this.resolveSpeaker(this.conversation.conversantId);
+    this.luaRuntime.setConversationContext(convActor || speaker, convConversant || conversant, speaker);
   }
 
   private getValidOutgoing(nodeId: string): string[] {
@@ -508,6 +533,8 @@ export class DialogueSimulationEngine {
   private resolveSpeaker(speakerId?: string | null): string {
     if (!speakerId) return "";
     const actor = this.project.actors.find((a) => a.id === speakerId);
-    return actor ? actor.name : "";
+    if (!actor) return "";
+    // ChangeActorName() overrides the display name at runtime.
+    return this.luaRuntime.getActorDisplayName(actor.name) ?? actor.name;
   }
 }

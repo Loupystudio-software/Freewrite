@@ -129,11 +129,11 @@ test("mixed and/or stays one raw row", () => {
   assert.deepStrictEqual(parseConditionLua(src), { mode: "all", conditions: [{ kind: "lua", code: src }] });
 });
 
-test("bare and negated variable checks parse", () => {
+test("bare variable checks stay raw (truthiness differs from == true)", () => {
   const r = parseConditionLua('Variable["A"] and not Variable["B"]');
   assert.deepStrictEqual(r.conditions, [
-    { kind: "variable", name: "A", op: "==", value: true },
-    { kind: "variable", name: "B", op: "==", value: false },
+    { kind: "lua", code: 'Variable["A"]' },
+    { kind: "lua", code: 'not Variable["B"]' },
   ]);
 });
 

@@ -1,6 +1,13 @@
 import { useMemo } from "react";
-import { luaIndex, type CustomField, type LuaLiteral } from "@freewrite/core";
+import {
+  BUILTIN_LUA_FUNCTIONS,
+  luaIndex,
+  type CustomField,
+  type LuaFunctionInfo,
+  type LuaLiteral,
+} from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
+import { useConversationStore } from "../../stores/conversationStore";
 import type { NameOption } from "./NamePicker";
 
 export type LuaValueType = "boolean" | "number" | "string";
@@ -14,12 +21,26 @@ export interface EntityInfo extends NameOption {
   fields: FieldInfo[];
 }
 
+export interface EntryInfo extends NameOption {
+  /** Dialog[] key: the imported DS4U id when there is one, else the node id. */
+  key: number | string;
+}
+
 export interface LuaCatalog {
   variables: (NameOption & { type: LuaValueType })[];
   quests: NameOption[];
   actors: EntityInfo[];
   items: EntityInfo[];
+  locations: EntityInfo[];
+  /** Dialogue entries of the open conversation. */
+  entries: EntryInfo[];
+  functions: LuaFunctionInfo[];
 }
+
+const LOCATION_FIELDS: FieldInfo[] = [
+  { name: "Name", type: "string" },
+  { name: "Description", type: "string" },
+];
 
 const ACTOR_FIELDS: FieldInfo[] = [
   { name: "Name", type: "string" },
@@ -50,6 +71,8 @@ function mergeFields(base: FieldInfo[], extra: FieldInfo[]): FieldInfo[] {
 /** Project data offered by the wizard dropdowns. */
 export function useLuaCatalog(): LuaCatalog {
   const project = useProjectStore((s) => s.project);
+  const activeConversationId = useConversationStore((s) => s.activeConversationId);
+  const conversation = project?.conversations.find((c) => c.id === activeConversationId);
   return useMemo(() => {
     const variables = (project?.variables ?? []).map((v) => ({
       value: luaIndex(v.name),
@@ -74,8 +97,28 @@ export function useLuaCatalog(): LuaCatalog {
       items: items
         .filter((i) => i.isItem)
         .map((i) => ({ value: luaIndex(i.name), label: i.name, fields: mergeFields(ITEM_FIELDS, customFields(i.fields)) })),
+      locations: (project?.locations ?? []).map((l) => ({
+        value: luaIndex(l.name),
+        label: l.name,
+        fields: mergeFields(LOCATION_FIELDS, customFields(l.fields)),
+      })),
+      entries: (conversation?.nodes ?? [])
+        .filter((n) => n.type === "dialogue" || n.type === "player_response")
+        .map((n) => {
+          const key = n.externalId ?? n.id;
+          const text =
+            (n.type === "dialogue" ? n.dialogueText : n.type === "player_response" ? n.responseText || n.menuText : "") ||
+            "(empty)";
+          const short = text.length > 40 ? text.slice(0, 40) + "…" : text;
+          return {
+            key,
+            value: String(key),
+            label: typeof key === "number" ? `#${key} ${short}` : short,
+          };
+        }),
+      functions: BUILTIN_LUA_FUNCTIONS,
     };
-  }, [project?.variables, project?.items, project?.actors]);
+  }, [project?.variables, project?.items, project?.actors, project?.locations, conversation?.nodes]);
 }
 
 /** Keeps a value the project no longer defines selectable instead of hiding it. */

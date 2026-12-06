@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import {
   type Item,
   type ItemQuestState,
+  ItemQuestStateEnum,
   type CustomField,
   type CustomFieldType,
 } from "@freewrite/core";
@@ -25,13 +26,7 @@ interface Props {
   onClose: () => void;
 }
 
-const QUEST_STATES: ItemQuestState[] = [
-  "unassigned",
-  "active",
-  "success",
-  "failure",
-  "abandoned",
-];
+const QUEST_STATES: ItemQuestState[] = ItemQuestStateEnum.options;
 
 export function QuestsModal({ onClose }: Props) {
   useModalSound();

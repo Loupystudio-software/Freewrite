@@ -23,3 +23,4 @@ export * from "./integrations/dialogueSystem/xmlExporter.js";
 export * from "./integrations/dialogueSystem/xmlImporter.js";
 export * from "./lua/wizard.js";
 export * from "./lua/syntax.js";
+export * from "./lua/functions.js";
