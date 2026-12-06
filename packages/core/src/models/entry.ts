@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { ActorSchema } from "./actor.js";
 import { CustomFieldSchema } from "./customField.js";
-import { FalseConditionActionSchema } from "./node.js";
-import { LegacyProjectSchema } from "./project.js";
+import { ProjectBaseSchema } from "./project.js";
 
 /**
  * Schema 2.0.0: the DS4U entry model.
@@ -11,12 +10,14 @@ import { LegacyProjectSchema } from "./project.js";
  * entry or a group), every edge is a DS4U link, and writer notes live in a
  * separate list that is never exported. Whether an entry is a player
  * response comes from its actor's `isPlayer`, not from a node type.
- *
- * This model sits beside the 1.0.0 one until the simulator, exporters and
- * canvas are switched over (see migrateProjectToV2).
+ * Files and rooms on schema 1.0.0 are migrated when they load.
  */
 
 export const ENTRY_SCHEMA_VERSION = "2.0.0" as const;
+
+/** DS4U FalseConditionAction: Block hides the link, Passthrough skips the entry. */
+export const FalseConditionActionSchema = z.enum(["Block", "Passthrough"]);
+export type FalseConditionAction = z.infer<typeof FalseConditionActionSchema>;
 
 /** start = entry 0 (IsRoot), group = IsGroup, entry = everything else. */
 export const EntryKindSchema = z.enum(["start", "entry", "group"]);
@@ -88,7 +89,7 @@ export const EntryConversationSchema = z.object({
 });
 export type EntryConversation = z.infer<typeof EntryConversationSchema>;
 
-export const EntryProjectSchema = LegacyProjectSchema.extend({
+export const EntryProjectSchema = ProjectBaseSchema.extend({
   schemaVersion: z.literal(ENTRY_SCHEMA_VERSION),
   conversations: z.array(EntryConversationSchema).default([]),
 });

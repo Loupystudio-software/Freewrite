@@ -1,27 +1,20 @@
 // Core package barrel exports
 export * from "./models/project.js";
+// Schema 1.0.0, kept only to migrate old files and rooms.
+export { LegacyProjectSchema, type LegacyProject } from "./models/legacy.js";
 export * from "./models/actor.js";
 export * from "./models/item.js";
 export * from "./models/customField.js";
-export * from "./models/conversation.js";
-export * from "./models/node.js";
-export * from "./models/connection.js";
 export * from "./models/variable.js";
 export * from "./models/document.js";
 export * from "./models/location.js";
 export * from "./models/luaSettings.js";
 export * from "./validation/projectValidator.js";
 export * from "./serialization/projectSerializer.js";
-export * from "./simulation/evaluator.js";
-export * from "./simulation/engine.js";
+export * from "./simulation/variables.js";
 export * from "./simulation/luaEngine.js";
 export * from "./collaboration/yjsBinding.js";
-export * from "./integrations/dialogueSystem/types.js";
 export * from "./integrations/dialogueSystem/csvUtils.js";
-export * from "./integrations/dialogueSystem/csvExporter.js";
-export * from "./integrations/dialogueSystem/csvImporter.js";
-export * from "./integrations/dialogueSystem/xmlExporter.js";
-export * from "./integrations/dialogueSystem/xmlImporter.js";
 export * from "./lua/wizard.js";
 export * from "./lua/syntax.js";
 export * from "./lua/functions.js";

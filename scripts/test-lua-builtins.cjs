@@ -6,8 +6,9 @@ const assert = require("assert");
 const core = require(path.join(__dirname, "../packages/core/dist/index.js"));
 const {
   DS4ULuaRuntime,
-  DialogueSimulationEngine,
-  LegacyProjectSchema: ProjectSchema,
+  LegacyProjectSchema,
+  EntrySimulationEngine,
+  migrateProjectToEntryModel,
   generateConditionLua,
   parseConditionLua,
   generateScriptLua,
@@ -15,6 +16,9 @@ const {
   checkLuaSyntax,
   BUILTIN_LUA_FUNCTIONS,
 } = core;
+
+// Fixtures are written as 1.0.0 projects (shorter) and migrated to entries.
+const ProjectSchema = { parse: (raw) => migrateProjectToEntryModel(LegacyProjectSchema.parse(raw)).project };
 
 let passed = 0;
 function test(name, fn) {
@@ -139,13 +143,15 @@ test("relationships and status", () => {
   rt.destroy();
 });
 
+const spoken = (state) => state.history.filter((h) => h.text && (h.nodeType === "dialogue" || h.nodeType === "player_response"));
+
 test("simulator: participants, entry fields, SimStatus, RandomizeNextEntry, ChangeActorName", () => {
   const seen = new Set();
   let lastPick = null;
   for (let run = 0; run < 30; run++) {
-    const engine = new DialogueSimulationEngine(project.conversations[0], project);
+    const engine = new EntrySimulationEngine(project, project.conversations[0].id);
     const st = engine.start();
-    assert.strictEqual(st.history[0].text, "Pick one");
+    assert.strictEqual(spoken(st)[0].text, "Pick one");
     const rt = engine.getLuaRuntime();
     assert.strictEqual(rt.getVariable("Who"), "Old Man/Player/Barkeep");
     assert.strictEqual(rt.runLua('GetEntryText(5, "Mood")').result, "grumpy");
@@ -155,12 +161,12 @@ test("simulator: participants, entry fields, SimStatus, RandomizeNextEntry, Chan
     assert.strictEqual(rt.evaluateCondition('Dialog[5].SimStatus == "WasDisplayed"').passed, true);
     assert.strictEqual(rt.evaluateCondition(`Dialog["${id(33)}"].SimStatus == "Untouched"`).passed, true);
     const after = engine.next();
-    seen.add(after.history[1].text);
-    lastPick = after.history[1].text;
+    seen.add(spoken(after)[1].text);
+    lastPick = spoken(after)[1].text;
   }
   assert.ok(seen.size >= 2, `random links: ${[...seen]}`);
 
-  const engine = new DialogueSimulationEngine(project.conversations[0], project);
+  const engine = new EntrySimulationEngine(project, project.conversations[0].id);
   engine.start();
   engine.getLuaRuntime().executeScript('ChangeActorName("Old Man", "Stranger")');
   const st = engine.next();

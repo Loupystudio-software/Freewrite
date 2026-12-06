@@ -1,9 +1,6 @@
 import * as Y from "yjs";
 import type { Actor } from "../models/actor.js";
-import type { AnyDialogueNode } from "../models/node.js";
-import type { Connection } from "../models/connection.js";
-import type { LegacyConversation } from "../models/conversation.js";
-import { LegacyProjectSchema } from "../models/project.js";
+import { LegacyProjectSchema, type AnyDialogueNode, type Connection, type LegacyConversation } from "../models/legacy.js";
 import {
   ENTRY_SCHEMA_VERSION,
   type Conversation,

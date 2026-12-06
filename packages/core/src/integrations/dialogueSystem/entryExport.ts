@@ -9,7 +9,7 @@ import { formatCSVRow } from "./csvUtils.js";
 /**
  * DS4U CSV and Chat Mapper XML export for the entry model (schema 2.0.0).
  *
- * Unlike the 1.0.0 exporters, these write every DS4U field Freewrite holds:
+ * Every DS4U field Freewrite holds is written:
  * IsGroup, FalseConditionAction, each entry's Actor and Conversant, link
  * priority, links into other conversations (IsConnector), the START entry's
  * Conditions / Script / Sequence, Description and Location. Notes are never

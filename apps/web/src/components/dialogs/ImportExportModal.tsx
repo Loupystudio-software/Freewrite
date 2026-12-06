@@ -160,7 +160,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
             <div className="space-y-4">
               <p className="text-fw-muted text-[11px] leading-relaxed">
                 Export your Freewrite project into Pixel Crushers' official interchange formats.
-                Preserves actors, branching dialogue graphs, conditions, sequences, and canvas coordinates.
+                Writes every dialogue entry field: actors, group entries, conditions, scripts, sequences, link priorities, links between conversations and canvas positions. Notes stay in Freewrite.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -220,7 +220,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
             <div className="space-y-4">
               <p className="text-fw-muted text-[11px] leading-relaxed">
                 Import an existing dialogue database from Unity (CSV or Chat Mapper XML).
-                The dialogue graphs, actors, and variables will be reconstructed with node canvas layout preserved.
+                Actors, variables, conversations, dialogue entries and links are rebuilt with their canvas positions.
               </p>
 
               {!importedPreview ? (
