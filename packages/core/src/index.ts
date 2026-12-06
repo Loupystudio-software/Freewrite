@@ -26,3 +26,5 @@ export * from "./lua/wizard.js";
 export * from "./lua/syntax.js";
 export * from "./lua/functions.js";
 export * from "./lua/packs.js";
+export * from "./models/entry.js";
+export * from "./migration/toEntryModel.js";
