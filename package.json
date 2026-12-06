@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "license": "GPL-3.0-or-later",
   "scripts": {
-    "start": "concurrently -k -n \"server,web\" -c \"magenta,cyan\" \"pnpm server\" \"pnpm dev\"",
+    "start": "concurrently -k -n \"server,web\" -c \"magenta,cyan\" \"pnpm run server\" \"pnpm run dev\"",
     "dev": "pnpm --filter @freewrite/web dev",
     "server": "pnpm --filter @freewrite/server start",
-    "dev:all": "concurrently -k -n \"server,web\" -c \"magenta,cyan\" \"pnpm server\" \"pnpm dev\"",
+    "dev:all": "concurrently -k -n \"server,web\" -c \"magenta,cyan\" \"pnpm run server\" \"pnpm run dev\"",
     "build": "pnpm --filter @freewrite/core build && pnpm --filter @freewrite/server build && pnpm --filter @freewrite/web build",
     "build:exe": "pnpm build && pnpm --filter @freewrite/desktop pack:win",
     "typecheck": "pnpm -r typecheck",

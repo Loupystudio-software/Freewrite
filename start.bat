@@ -25,10 +25,24 @@ powershell -NoProfile -Command ^
 echo.
 echo.
 
+REM Node.js is required; pnpm is fetched through npx when it is not installed
+where node >nul 2>nul
+if errorlevel 1 (
+    echo [Error] Node.js is not installed. Get version 20 or later from https://nodejs.org/ and run this again.
+    pause
+    exit /b 1
+)
+set "PNPM=pnpm"
+where pnpm >nul 2>nul
+if errorlevel 1 (
+    echo [Setup] pnpm not found, using it through npx...
+    set "PNPM=npx --yes pnpm@9"
+)
+
 REM Check if dependencies are installed
 if not exist "node_modules\" (
     echo [Setup] Installing dependencies...
-    call pnpm install
+    call %PNPM% install
     if errorlevel 1 (
         echo [Error] Failed to install dependencies. Make sure pnpm is installed.
         pause
@@ -39,7 +53,7 @@ if not exist "node_modules\" (
 REM Ensure core package is built
 if not exist "packages\core\dist\" (
     echo [Build] Building core package...
-    call pnpm --filter @freewrite/core build
+    call %PNPM% --filter @freewrite/core build
     if errorlevel 1 (
         echo [Error] Failed to build core package.
         pause
@@ -51,6 +65,6 @@ REM Open browser after 3 seconds in background
 start "" cmd /c "timeout /t 3 /nobreak >nul && start http://localhost:5173"
 
 echo [Running] Starting Hocuspocus Server and Web Client...
-call pnpm start
+call %PNPM% start
 
 endlocal
