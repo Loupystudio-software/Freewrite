@@ -42,13 +42,13 @@ interface Props {
  * deliberately low update rate.
  */
 export function RemoteCursors({ collaborators, workspace, ripples, zoom }: Props) {
-  const { showCursors, cursorLabels, cursorColorMode, actionEffects, showTrails, showSkins } =
+  const { showCursors, cursorLabels, cursorRoleTags, cursorColorMode, actionEffects, showTrails, showSkins } =
     useSettingsStore();
   const fx = useCursorFx();
   const room = useRoomInfo();
   const colorOf = (c: Collaborator) => cursorColor(cursorColorMode, room, c, c.color);
   const roleTag = (c: Collaborator) => {
-    if (cursorColorMode !== "role") return null;
+    if (!cursorRoleTags) return null;
     const role = roleOfCollaborator(room, c);
     return role ? ROLE_LABELS[role] : null;
   };

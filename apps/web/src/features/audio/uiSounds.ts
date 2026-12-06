@@ -1,9 +1,18 @@
-// Short synthesized UI sounds, so the app ships no audio assets.
+// Short synthesized UI sounds, so the app ships no audio assets. Sound packs
+// (soundPacks.ts) can replace any of them with audio files.
 // Every sound goes through playUiSound, which applies the mute, volume and
 // sound theme settings.
 
 import { useSettingsStore } from "../../stores/settingsStore";
 import { SOUND_THEMES, type SoundTheme } from "./soundThemes";
+import {
+  getSoundPack,
+  isPackId,
+  packSamples,
+  useSoundPackStore,
+  warmSoundPack,
+  type SoundPack,
+} from "./soundPacks";
 
 export type UiSoundName =
   | "click"
@@ -262,8 +271,23 @@ export function playUiSound(name: UiSoundName, options: PlayOptions = {}): void 
       (options.remote ? settings.remoteSoundVolume : 1) *
       Math.min(1, Math.max(0, options.gain ?? 1));
     if (volume <= 0) return;
-    const theme = SOUND_THEMES[options.theme ?? settings.soundTheme] ?? SOUND_THEMES.modern;
-    if (theme.muted?.includes(name)) return;
+    const ac = getContext();
+    if (!ac) return;
+
+    // A sound pack plays its file for this sound if it has one, and otherwise
+    // its fallback synth theme (or nothing).
+    const themeId = options.theme ?? settings.soundTheme;
+    const pack = isPackId(themeId) ? getSoundPack(themeId) : undefined;
+    let samples: AudioBuffer[] | undefined;
+    if (pack) {
+      samples = packSamples(pack, name, ac);
+      if (samples === undefined) return; // still decoding: the next play has it
+      if (samples.length === 0 && pack.fallback === "none") return;
+    }
+    const theme =
+      SOUND_THEMES[pack ? pack.fallback : themeId] ?? SOUND_THEMES.modern;
+    const useSample = !!samples && samples.length > 0;
+    if (!useSample && theme.muted?.includes(name)) return;
 
     const now = performance.now();
     const last = lastPlayed.get(name) ?? 0;
@@ -275,8 +299,11 @@ export function playUiSound(name: UiSoundName, options: PlayOptions = {}): void 
     streak.set(name, combo);
     lastPlayed.set(name, now);
 
-    const ac = getContext();
-    if (!ac) return;
+    if (useSample) {
+      playSample(ac, samples!, volume * (pack?.volume ?? 1), combo);
+      return;
+    }
+
     const master = ac.createGain();
     // Perceived loudness is closer to the square of the slider position.
     master.gain.value = volume * volume * 2;
@@ -306,6 +333,35 @@ export function playUiSound(name: UiSoundName, options: PlayOptions = {}): void 
   }
 }
 
+/** Plays one of a sound's samples, nudged in pitch on quick repeats like the synth sounds. */
+function playSample(ac: AudioContext, samples: AudioBuffer[], volume: number, combo: number): void {
+  const src = ac.createBufferSource();
+  src.buffer = samples[Math.floor(Math.random() * samples.length)];
+  src.playbackRate.value = (1 + (Math.random() - 0.5) * 0.03) * (1 + combo * 0.035);
+  const g = ac.createGain();
+  // Samples are recorded at full level; keep them near the synth sounds' loudness.
+  g.gain.value = volume * volume * 0.6;
+  src.connect(g).connect(ac.destination);
+  src.start();
+}
+
+/** Starts decoding a sound pack's files, so its first sounds aren't skipped. */
+export function prepareSoundPack(pack: SoundPack): void {
+  const ac = getContext();
+  if (ac) warmSoundPack(pack, ac);
+}
+
+/** Loads saved sound packs and decodes the selected one, so it is ready to play. */
+export function initSoundPacks(): void {
+  void useSoundPackStore
+    .getState()
+    .load()
+    .then(() => {
+      const pack = getSoundPack(useSettingsStore.getState().soundTheme);
+      if (pack) prepareSoundPack(pack);
+    });
+}
+
 /** A soft click, pitched up when a section opens and down when it folds. */
 export function playFoldSound(opening: boolean): void {
   playUiSound(opening ? "foldOpen" : "foldClose");
@@ -313,7 +369,16 @@ export function playFoldSound(opening: boolean): void {
 
 /** Plays a short sequence that shows off a theme, for the settings preview. */
 export function previewSoundTheme(themeId?: string): void {
-  const demo: UiSoundName[] = ["create", "connect", "success", "simEnd"];
+  let demo: UiSoundName[] = ["create", "connect", "success", "simEnd"];
+  const id = themeId ?? useSettingsStore.getState().soundTheme;
+  const pack = isPackId(id) ? getSoundPack(id) : undefined;
+  if (pack) {
+    // Show off the pack's own files first.
+    const own = demo.filter((n) => pack.samples[n]?.length);
+    const extra = (Object.keys(pack.samples) as UiSoundName[]).filter((n) => !own.includes(n));
+    demo = [...own, ...extra].slice(0, 4);
+    prepareSoundPack(pack);
+  }
   demo.forEach((name, i) => setTimeout(() => playUiSound(name, { theme: themeId }), i * 380));
 }
 
