@@ -13,6 +13,7 @@
     "typecheck": "pnpm -r typecheck",
     "test:collab": "node ./scripts/test-collaboration.cjs",
     "test:upnp": "node ./scripts/test-upnp.cjs",
+    "test:secure": "pnpm --filter @freewrite/server build && node ./scripts/test-secure-hosting.cjs",
     "test:lua": "pnpm --filter @freewrite/core build && node ./scripts/test-lua-engine.cjs && node ./scripts/test-lua-wizard.cjs && node ./scripts/test-lua-builtins.cjs && node ./scripts/test-lua-extensions.cjs",
     "test:entries": "pnpm --filter @freewrite/core build && node ./scripts/test-entry-migration.cjs && node ./scripts/test-entry-simulator.cjs && node ./scripts/test-entry-ds4u.cjs && node ./scripts/test-entry-collab.cjs"
   },

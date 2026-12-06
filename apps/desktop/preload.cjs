@@ -1,5 +1,11 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+const subscribe = (channel) => (callback) => {
+  const listener = (_event, payload) => callback(payload);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
 contextBridge.exposeInMainWorld("freewriteDesktop", {
   isDesktop: true,
   platform: process.platform,
@@ -9,9 +15,8 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   getPublicUrl: () => ipcRenderer.invoke("collab:public-url"),
   getPortMapping: () => ipcRenderer.invoke("collab:port-mapping-status"),
   retryPortMapping: (options) => ipcRenderer.invoke("collab:retry-port-mapping", options),
-  onPortMapping: (callback) => {
-    const listener = (_event, status) => callback(status);
-    ipcRenderer.on("collab:port-mapping", listener);
-    return () => ipcRenderer.removeListener("collab:port-mapping", listener);
-  },
+  onPortMapping: subscribe("collab:port-mapping"),
+  checkCertificate: (certPath, keyPath) => ipcRenderer.invoke("collab:check-certificate", certPath, keyPath),
+  pickFile: (kind) => ipcRenderer.invoke("collab:pick-file", kind),
+  onCertificateError: subscribe("collab:certificate-error"),
 });

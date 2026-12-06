@@ -9,6 +9,10 @@ import {
   type TrailChoice,
 } from "../../features/cursors/cursorTrails";
 import { refreshOwnPointer } from "../../features/presence/activity";
+import {
+  SECURE_HOSTING_GUIDE_URL,
+  type CertificateCheck,
+} from "../../features/collaboration/desktopBridge";
 import { useMyRole } from "../../features/collaboration/roles";
 import {
   useSettingsStore,
@@ -671,6 +675,121 @@ function CursorRateRow() {
   );
 }
 
+/** A file path field with a native "Browse" button (desktop only). */
+function PathField({
+  id,
+  value,
+  placeholder,
+  kind,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  placeholder: string;
+  kind: "cert" | "key";
+  onChange: (v: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <>
+      <input
+        id={id}
+        value={draft}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => onChange(draft)}
+        title={draft}
+        className={`${inputClass} w-40 font-mono`}
+      />
+      <button
+        onClick={async () => {
+          const picked = await window.freewriteDesktop?.pickFile?.(kind);
+          if (picked) onChange(picked);
+        }}
+        className="px-2 py-1 rounded border border-fw-border text-fw-text hover:border-fw-accent transition-colors"
+      >
+        Browse…
+      </button>
+    </>
+  );
+}
+
+/**
+ * Secure hosting (WSS, issue #17): the certificate the desktop server uses,
+ * checked as soon as both files are set so problems show before hosting.
+ */
+function SecureHostingRows() {
+  const { hostSecure, setHostSecure, hostCertPath, setHostCertPath, hostKeyPath, setHostKeyPath } =
+    useSettingsStore();
+  const [check, setCheck] = useState<CertificateCheck | null>(null);
+
+  useEffect(() => {
+    setCheck(null);
+    const desktop = window.freewriteDesktop;
+    if (!hostCertPath || !hostKeyPath || !desktop?.checkCertificate) return;
+    let cancelled = false;
+    desktop
+      .checkCertificate(hostCertPath, hostKeyPath)
+      .then((res) => !cancelled && setCheck(res))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hostCertPath, hostKeyPath]);
+
+  return (
+    <>
+      <Row
+        label="Secure hosting (WSS)"
+        hint="Encrypts everything between you and your collaborators. Needs a certificate for a domain name that points to you."
+        htmlFor="set-secure"
+      >
+        <Toggle id="set-secure" checked={hostSecure} onChange={setHostSecure} />
+      </Row>
+      {hostSecure && (
+        <>
+          <Row label="Certificate" hint="PEM file, with the chain (Let's Encrypt: fullchain.pem)." htmlFor="set-cert">
+            <PathField id="set-cert" kind="cert" value={hostCertPath} placeholder="fullchain.pem" onChange={setHostCertPath} />
+          </Row>
+          <Row label="Private key" hint="PEM file without a passphrase (Let's Encrypt: privkey.pem)." htmlFor="set-key">
+            <PathField id="set-key" kind="key" value={hostKeyPath} placeholder="privkey.pem" onChange={setHostKeyPath} />
+          </Row>
+          {check && (
+            <div className="px-3 py-1.5 text-[10px] leading-snug space-y-0.5" role="status">
+              {check.ok ? (
+                <>
+                  <div className="text-emerald-300">
+                    Certificate OK for {check.info.hostnames.join(", ") || "no host name"}, valid until{" "}
+                    {new Date(check.info.validTo).toLocaleDateString()}.
+                  </div>
+                  {check.info.warnings.map((w) => (
+                    <div key={w} className="text-amber-300">
+                      {w}
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <div className="text-fw-error">{check.error}</div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      <Row label="No certificate yet?" hint="Step-by-step options: a free certificate, a reverse proxy, or a tunnel.">
+        <a
+          href={SECURE_HOSTING_GUIDE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="px-2.5 py-1 rounded border border-fw-border text-fw-text hover:border-fw-accent transition-colors"
+        >
+          Open guide
+        </a>
+      </Row>
+    </>
+  );
+}
+
 function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void }) {
   const { defaultServerUrl, setDefaultServerUrl, hostPort, setHostPort, hostUpnp, setHostUpnp } =
     useSettingsStore();
@@ -740,6 +859,7 @@ function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void })
             <Toggle id="set-upnp" checked={hostUpnp} onChange={setHostUpnp} />
           </Row>
         )}
+        {isDesktop && <SecureHostingRows />}
         <Row label="Start, stop and share the server" hint="Live controls are in the Collaborate dialog.">
           <button
             onClick={onOpenCollaboration}

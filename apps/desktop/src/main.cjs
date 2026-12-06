@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, dialog, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -11,6 +11,8 @@ const Y = require("yjs");
 // the standalone server's source by esbuild (see the "build" script).
 const { createRoomPolicy } = require("../../server/src/roomPolicy.ts");
 const { createPortMapper } = require("./portMapper.cjs");
+// Secure (WSS) hosting: certificate checks and an https listener (issue #17).
+const { loadCertificate, listenSecure, CertificateError } = require("../../server/src/secureHosting.ts");
 
 // Replaced at build time by build.cjs (scripts/version.cjs).
 const FREEWRITE_VERSION = typeof __FREEWRITE_VERSION__ === "string" ? __FREEWRITE_VERSION__ : "unknown";
@@ -21,9 +23,50 @@ let collabPort = 1234;
 // anything else that happens to answer on the public address.
 let probeToken = null;
 const PROBE_PATH = "/.well-known/freewrite-probe";
+// While hosting securely: { info, fingerprint } of the certificate in use.
+let collabTls = null;
 
 function getLocalUrls(port) {
+  if (collabTls) return secureUrls(port);
   return [`ws://localhost:${port}`, ...localIPv4Addresses().map((ip) => `ws://${ip}:${port}`)];
+}
+
+// Collaborators must use a name the certificate lists, so only those are
+// shared, plus localhost for this computer (trusted below, see trustOwnCertificate).
+function secureUrls(port) {
+  const names = collabTls.info.hostnames.filter((h) => !h.startsWith("*") && h !== "localhost");
+  return [`wss://localhost:${port}`, ...names.map((h) => `wss://${h.includes(":") ? `[${h}]` : h}:${port}`)];
+}
+
+/** Electron's certificate fingerprint format: "sha256/" + base64 of the DER's SHA-256. */
+function electronFingerprint(pem) {
+  const der = new crypto.X509Certificate(pem).raw;
+  return "sha256/" + crypto.createHash("sha256").update(der).digest("base64");
+}
+
+// The host's own app connects to wss://localhost, which a real certificate
+// doesn't name. Trust exactly the certificate being hosted, on loopback only;
+// everything else goes through Chromium's normal checks. Failed checks are
+// passed to the page so it can say why a secure connection was refused.
+function setupCertificateVerification() {
+  session.defaultSession.setCertificateVerifyProc((request, callback) => {
+    const loopback = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(request.hostname);
+    if (loopback && collabTls && request.certificate && request.certificate.fingerprint === collabTls.fingerprint) {
+      callback(0);
+      return;
+    }
+    if (request.errorCode !== 0) {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send("collab:certificate-error", {
+            hostname: request.hostname,
+            error: request.verificationResult,
+          });
+        }
+      }
+    }
+    callback(-3);
+  });
 }
 
 // Public IP lookup for the Host menu. Uses ipify (https://www.ipify.org): open
@@ -110,8 +153,18 @@ function probeServer(ip, port) {
   const token = probeToken;
   if (!token) return Promise.resolve(false);
   return new Promise((resolve) => {
-    const req = http.get(
-      { host: ip, port, path: PROBE_PATH, timeout: 2500, headers: { "User-Agent": "Freewrite" } },
+    // The token, not the certificate, proves it's this server, and the public
+    // IP is rarely a name the certificate lists.
+    const client = collabTls ? https : http;
+    const req = client.get(
+      {
+        host: ip,
+        port,
+        path: PROBE_PATH,
+        timeout: 2500,
+        headers: { "User-Agent": "Freewrite" },
+        ...(collabTls ? { rejectUnauthorized: false } : {}),
+      },
       (res) => {
         let body = "";
         res.setEncoding("utf8");
@@ -143,6 +196,9 @@ async function getPublicUrl(port) {
   const mapped = portMapper.status();
   const ip = (await getPublicIp()) || (mapped.port === port ? mapped.externalIp : null);
   if (!ip) return null;
+  // Secure: a bare IP only works if the certificate names it, and then the
+  // address list already shows it.
+  if (collabTls) return null;
   // Already reachable directly (no NAT): the LAN list shows it.
   if (getLocalUrls(port).includes(`ws://${ip}:${port}`)) return null;
   return `ws://${ip}:${port}`;
@@ -156,6 +212,16 @@ async function startCollabServer(requestedPort, options = {}) {
 
   if (collabServer) {
     await stopCollabServer();
+  }
+
+  // Check the certificate before anything else, so its problems come first.
+  let tls = null;
+  if (options.secure) {
+    try {
+      tls = loadCertificate(String(options.certPath || ""), String(options.keyPath || ""));
+    } catch (err) {
+      throw new Error(err instanceof CertificateError ? `Certificate problem: ${err.message}` : err.message);
+    }
   }
 
   const dataDir = path.join(app.getPath("userData"), "collab-data");
@@ -200,15 +266,27 @@ async function startCollabServer(requestedPort, options = {}) {
   });
 
   probeToken = crypto.randomBytes(16).toString("hex");
-  await server.listen();
+  if (tls) {
+    await listenSecure(server, { port, cert: tls.cert, key: tls.key });
+    collabTls = { info: tls.info, fingerprint: electronFingerprint(tls.cert) };
+  } else {
+    await server.listen();
+    collabTls = null;
+  }
   collabServer = server;
   collabPort = port;
   // Runs in the background; progress arrives as "collab:port-mapping" events.
   portMapper.start(port, { enabled: Boolean(options.upnp) });
+  return serverStatus();
+}
+
+function serverStatus() {
   return {
-    running: true,
+    running: Boolean(collabServer),
     port: collabPort,
-    urls: getLocalUrls(collabPort),
+    urls: collabServer ? getLocalUrls(collabPort) : [],
+    secure: Boolean(collabServer && collabTls),
+    certificate: collabServer && collabTls ? collabTls.info : null,
   };
 }
 
@@ -223,7 +301,8 @@ async function stopCollabServer() {
     }
     collabServer = null;
   }
-  return { running: false, port: collabPort, urls: [] };
+  collabTls = null;
+  return serverStatus();
 }
 
 ipcMain.handle("collab:start-server", async (_event, port, options) => {
@@ -261,12 +340,28 @@ ipcMain.handle("collab:retry-port-mapping", (_event, options) => {
   return portMapper.status();
 });
 
-ipcMain.handle("collab:server-status", () => {
-  return {
-    running: Boolean(collabServer),
-    port: collabPort,
-    urls: collabServer ? getLocalUrls(collabPort) : [],
-  };
+ipcMain.handle("collab:server-status", () => serverStatus());
+
+// Settings: check a certificate and key before hosting with them.
+ipcMain.handle("collab:check-certificate", (_event, certPath, keyPath) => {
+  try {
+    return { ok: true, info: loadCertificate(String(certPath || ""), String(keyPath || "")).info };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+});
+
+ipcMain.handle("collab:pick-file", async (event, kind) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const result = await dialog.showOpenDialog(win, {
+    title: kind === "key" ? "Choose the private key" : "Choose the certificate",
+    properties: ["openFile"],
+    filters: [
+      { name: kind === "key" ? "Private key (PEM)" : "Certificate (PEM)", extensions: ["pem", "crt", "cer", "key"] },
+      { name: "All files", extensions: ["*"] },
+    ],
+  });
+  return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0];
 });
 
 function createWindow() {
@@ -320,6 +415,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  setupCertificateVerification();
   createWindow();
 
   app.on("activate", () => {

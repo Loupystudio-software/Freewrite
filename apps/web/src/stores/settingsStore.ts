@@ -36,6 +36,9 @@ const SERVER_URL_KEY = "fw_collab_server_url";
 /** Shared with the Collaborate dialog, which reads and writes the same key. */
 export const HOST_PORT_KEY = "fw_collab_port";
 const HOST_UPNP_KEY = "fw_host_upnp";
+const HOST_SECURE_KEY = "fw_host_secure";
+const HOST_CERT_KEY = "fw_host_cert_path";
+const HOST_KEY_KEY = "fw_host_key_path";
 
 /**
  * Which line of a dialogue node double-click editing on the canvas changes:
@@ -194,6 +197,14 @@ interface SettingsStoreState {
   /** Ask the router to forward the host port (UPnP) while hosting. Off by default. */
   hostUpnp: boolean;
   setHostUpnp: (value: boolean) => void;
+  /** Host over WSS with the certificate below. Off by default (plain ws://). */
+  hostSecure: boolean;
+  setHostSecure: (value: boolean) => void;
+  /** PEM certificate (may include the chain) and private key, on this computer. */
+  hostCertPath: string;
+  setHostCertPath: (value: string) => void;
+  hostKeyPath: string;
+  setHostKeyPath: (value: string) => void;
 }
 
 export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
@@ -385,5 +396,20 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setHostUpnp: (value) => {
     write(HOST_UPNP_KEY, String(value));
     set({ hostUpnp: value });
+  },
+  hostSecure: readBool(HOST_SECURE_KEY, false),
+  setHostSecure: (value) => {
+    write(HOST_SECURE_KEY, String(value));
+    set({ hostSecure: value });
+  },
+  hostCertPath: read(HOST_CERT_KEY) ?? "",
+  setHostCertPath: (value) => {
+    write(HOST_CERT_KEY, value.trim());
+    set({ hostCertPath: value.trim() });
+  },
+  hostKeyPath: read(HOST_KEY_KEY) ?? "",
+  setHostKeyPath: (value) => {
+    write(HOST_KEY_KEY, value.trim());
+    set({ hostKeyPath: value.trim() });
   },
 }));

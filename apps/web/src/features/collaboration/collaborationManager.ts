@@ -29,6 +29,11 @@ import { useProjectStore } from "../../stores/projectStore";
 import { toast } from "../../stores/feedbackStore";
 import { APP_VERSION, versionMismatchWarning } from "../version/version";
 import { roleCan, roleCanEditFile, type Permission, type Role } from "./roles";
+import {
+  describeCertificateError,
+  insecureFromSecurePage,
+  secureConnectFailed,
+} from "./connectionHints";
 
 /** A pointer position in the coordinates of one workspace (e.g. "conv:<id>"). */
 export interface PresenceCursor {
@@ -163,6 +168,11 @@ class CollaborationManager {
   private readonly hostKey = storedId("fw_host_key");
   private password: string | null = null;
   private serverUrl = "ws://localhost:1234";
+  /** One encryption hint per connection attempt; the provider keeps retrying. */
+  private connectHintShown = false;
+  private everConnected = false;
+  private pendingHint: ReturnType<typeof setTimeout> | null = null;
+  private certificateErrorUnsub: (() => void) | null = null;
   /** Server URL the version-mismatch warning was last shown for, so rejoins don't repeat it. */
   private warnedVersionFor: string | null = null;
 
@@ -346,7 +356,32 @@ class CollaborationManager {
     this.room = null;
     this.hasSynced = false;
     this.colorChecked = false;
+    this.connectHintShown = false;
+    this.everConnected = false;
     this.updateStatus("connecting");
+
+    const blocked = insecureFromSecurePage(serverUrl);
+    if (blocked) {
+      toast(blocked, "error");
+      this.connectHintShown = true;
+    }
+    // Desktop app: Chromium tells us exactly why a certificate was refused.
+    if (!this.certificateErrorUnsub && window.freewriteDesktop?.onCertificateError) {
+      this.certificateErrorUnsub = window.freewriteDesktop.onCertificateError((event) => {
+        if (this.status === "connected" || this.connectHintShown) return;
+        let host = "";
+        try {
+          host = new URL(this.serverUrl).hostname;
+        } catch {
+          return;
+        }
+        if (host !== event.hostname) return;
+        if (this.pendingHint) clearTimeout(this.pendingHint);
+        this.pendingHint = null;
+        this.connectHintShown = true;
+        toast(describeCertificateError(event), "error");
+      });
+    }
 
     const doc = new Y.Doc();
     this.doc = doc;
@@ -363,7 +398,21 @@ class CollaborationManager {
         version: APP_VERSION,
       }),
       onStatus: ({ status }) => {
+        if (status === "connected") this.everConnected = true;
         this.updateStatus(status);
+      },
+      onClose: () => {
+        if (this.everConnected || this.connectHintShown || this.pendingHint) return;
+        if (this.provider !== provider) return;
+        const hint = secureConnectFailed(serverUrl);
+        if (!hint) return;
+        // A moment later, so the desktop app's exact reason wins when it has one.
+        this.pendingHint = setTimeout(() => {
+          this.pendingHint = null;
+          if (this.provider !== provider || this.everConnected || this.connectHintShown) return;
+          this.connectHintShown = true;
+          toast(hint, "error");
+        }, 400);
       },
       onAuthenticationFailed: () => {
         toast(
