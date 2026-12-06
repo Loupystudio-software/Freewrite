@@ -66,6 +66,8 @@ export interface Collaborator {
   action?: PresenceAction | null;
   /** Cursor style id (features/cursors/cursorSkins.ts). */
   skin?: string;
+  /** Cursor trail choice, resolved with resolveTrail() (features/cursors/cursorTrails.ts). */
+  trail?: string;
   /** Holding the mouse button down while moving. */
   dragging?: boolean;
   /** Has been writing steadily for a while. */
@@ -173,7 +175,17 @@ class CollaborationManager {
       localStorage.getItem("fw_collab_color") ||
       COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)],
     skin: localStorage.getItem("fw_cursor_skin") || "modern",
+    /** Trail choice (features/cursors/cursorTrails.ts): "auto", "none" or a kind. */
+    trail: localStorage.getItem("fw_cursor_trail") || "auto",
   };
+
+  /** Changes the cursor trail collaborators see behind your pointer. */
+  public setLocalUserTrail(trail: string) {
+    this.localUser.trail = trail;
+    if (this.provider) {
+      this.provider.awareness?.setLocalStateField("user", this.localUser);
+    }
+  }
 
   /** Changes the cursor style collaborators see for you. */
   public setLocalUserSkin(skin: string) {
@@ -672,7 +684,7 @@ class CollaborationManager {
       if (clientID === localClientId) return;
 
       const user = state.user as
-        | { id?: string; name?: string; color?: string; skin?: string }
+        | { id?: string; name?: string; color?: string; skin?: string; trail?: string }
         | undefined;
       if (user) {
         collabs.push({
@@ -686,6 +698,7 @@ class CollaborationManager {
           cursor: state.cursor ?? null,
           action: state.action ?? null,
           skin: typeof user.skin === "string" ? user.skin : undefined,
+          trail: typeof user.trail === "string" ? user.trail : undefined,
           dragging: state.dragging === true,
           streak: state.streak === true,
         });

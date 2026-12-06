@@ -1,8 +1,15 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Collaborator } from "../../features/collaboration/collaborationManager";
 import { useCursorFx, type CursorFx, type RemoteRipple } from "../../features/presence/presence";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { DEFAULT_SKIN, getSkin, nextSkinUid, safeColor } from "../../features/cursors/cursorSkins";
+import {
+  TrailRenderer,
+  isMotionReducedNow,
+  resolveTrail,
+  type TrailKind,
+} from "../../features/cursors/cursorTrails";
 
 /** Shared color for every remote cursor in "single" display mode. */
 const SINGLE_COLOR = "#94a3b8";
@@ -23,12 +30,29 @@ interface Props {
  * deliberately low update rate.
  */
 export function RemoteCursors({ collaborators, workspace, ripples, zoom }: Props) {
-  const { showCursors, cursorLabels, cursorColorMode, actionEffects } = useSettingsStore();
+  const { showCursors, cursorLabels, cursorColorMode, actionEffects, showTrails, showSkins } =
+    useSettingsStore();
   const fx = useCursorFx();
   const scale = 1 / (zoom || 1);
+  /** Each drawn cursor's element, so the trail layer can follow it on screen. */
+  const cursorEls = useRef(new Map<number, HTMLElement>());
+  const trails = new Map<number, TrailTarget>();
+  if (showCursors && showTrails) {
+    for (const c of collaborators) {
+      if (!c.cursor || c.cursor.workspace !== workspace) continue;
+      const kind = resolveTrail(c.trail, showSkins ? c.skin : DEFAULT_SKIN.id);
+      if (!kind) continue;
+      trails.set(c.clientId, {
+        kind,
+        color: cursorColorMode === "single" ? SINGLE_COLOR : safeColor(c.color),
+        at: `${c.cursor.x},${c.cursor.y}`,
+      });
+    }
+  }
 
   return (
     <div className="pointer-events-none" aria-hidden>
+      {trails.size > 0 && <RemoteTrails targets={trails} elements={cursorEls.current} />}
       {actionEffects &&
         ripples.map((r) => (
           <span
@@ -54,6 +78,10 @@ export function RemoteCursors({ collaborators, workspace, ripples, zoom }: Props
               color={cursorColorMode === "single" ? SINGLE_COLOR : safeColor(c.color)}
               label={cursorLabels}
               effects={actionEffects}
+              elRef={(el) => {
+                if (el) cursorEls.current.set(c.clientId, el);
+                else cursorEls.current.delete(c.clientId);
+              }}
             />
           );
         })}
@@ -68,7 +96,9 @@ function RemoteCursor({
   color,
   label,
   effects,
+  elRef,
 }: {
+  elRef: (el: HTMLDivElement | null) => void;
   c: Collaborator;
   fx: CursorFx | undefined;
   scale: number;
@@ -92,6 +122,7 @@ function RemoteCursor({
 
   return (
     <div
+      ref={elRef}
       className="fw-remote-cursor"
       style={{
         transform: `translate(${c.cursor!.x}px, ${c.cursor!.y}px) scale(${scale})`,
@@ -115,5 +146,87 @@ function RemoteCursor({
         </span>
       )}
     </div>
+  );
+}
+
+interface TrailTarget {
+  kind: TrailKind;
+  color: string;
+  /** The cursor's workspace position; a change means the person moved. */
+  at: string;
+}
+
+/** How long after a cursor update its on-screen glide still counts as moving. */
+const MOVE_WINDOW_MS = 320;
+
+/**
+ * Trails behind collaborators' cursors. The canvas sits over the whole
+ * workspace view (the element with data-fw-trail-bounds, or the React Flow
+ * pane) in screen pixels, outside the zoomed layer, so trails keep their size
+ * at any zoom. It follows each cursor's rendered position, glide included, but
+ * only leaves a trail while that person is actually moving: panning your own
+ * view doesn't draw one.
+ */
+function RemoteTrails({
+  targets,
+  elements,
+}: {
+  targets: Map<number, TrailTarget>;
+  elements: Map<number, HTMLElement>;
+}) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const latest = useRef(targets);
+  latest.current = targets;
+  const moved = useRef(new Map<number, { at: string; t: number }>());
+
+  useLayoutEffect(() => {
+    setHost(anchor.current?.closest<HTMLElement>("[data-fw-trail-bounds], .react-flow") ?? null);
+  }, []);
+
+  // Note when each cursor's shared position changes.
+  const now = performance.now();
+  targets.forEach((t, id) => {
+    const prev = moved.current.get(id);
+    if (!prev || prev.at !== t.at) moved.current.set(id, { at: t.at, t: prev ? now : -Infinity });
+  });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!host || !canvas) return;
+    const renderer = new TrailRenderer(canvas);
+    const fit = () => renderer.resize(host.clientWidth, host.clientHeight);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(host);
+    let frame = 0;
+    const loop = () => {
+      frame = requestAnimationFrame(loop);
+      if (isMotionReducedNow()) return;
+      const t = performance.now();
+      const box = host.getBoundingClientRect();
+      latest.current.forEach((target, id) => {
+        const m = moved.current.get(id);
+        const el = elements.get(id);
+        if (!m || !el || t - m.t > MOVE_WINDOW_MS) return;
+        const r = el.getBoundingClientRect();
+        renderer.feed(String(id), r.left - box.left, r.top - box.top, target.kind, target.color);
+      });
+    };
+    frame = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      renderer.destroy();
+    };
+  }, [host, elements]);
+
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {host &&
+        createPortal(<canvas ref={canvasRef} className="fw-trail-canvas fw-remote-trails" aria-hidden />, host)}
+    </>
   );
 }

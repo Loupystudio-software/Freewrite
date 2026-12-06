@@ -1,7 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Settings, X, Monitor, Users, Server, Volume2, VolumeX, Play } from "lucide-react";
 import { CURSOR_SKINS } from "../../features/cursors/cursorSkins";
+import {
+  TRAILS,
+  TrailRenderer,
+  resolveTrail,
+  type TrailChoice,
+} from "../../features/cursors/cursorTrails";
 import { refreshOwnPointer } from "../../features/presence/activity";
 import { useMyRole } from "../../features/collaboration/roles";
 import {
@@ -424,6 +430,37 @@ function SkinSettings({ color }: { color: string }) {
           })}
         </div>
       </div>
+      <Row label="Trail" hint="What your cursor leaves behind as it moves, for collaborators." htmlFor="set-trail">
+        <select
+          id="set-trail"
+          value={s.cursorTrail}
+          onChange={(e) => s.setCursorTrail(e.target.value as TrailChoice)}
+          className={selectClass}
+        >
+          <option value="auto">
+            Match style ({TRAILS.find((t) => t.id === resolveTrail("auto", s.cursorSkin))?.label})
+          </option>
+          {TRAILS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+          <option value="none">None</option>
+        </select>
+      </Row>
+      <TrailPreview color={color} />
+      <Row
+        label="Trail on my pointer"
+        hint="Draw your trail behind your own mouse pointer too."
+        htmlFor="set-own-trail"
+      >
+        <Toggle
+          id="set-own-trail"
+          checked={s.ownTrail}
+          disabled={s.cursorTrail === "none"}
+          onChange={s.setOwnTrail}
+        />
+      </Row>
       <Row
         label="Use it for my pointer too"
         hint="Your own mouse pointer takes this style. Text fields keep their usual caret."
@@ -449,6 +486,45 @@ function SkinSettings({ color }: { color: string }) {
         <Toggle id="set-click-fx" checked={s.clickEffects} onChange={s.setClickEffects} />
       </Row>
     </Section>
+  );
+}
+
+/** A strip to try your trail on: move the mouse over it. */
+function TrailPreview({ color }: { color: string }) {
+  const { cursorTrail, cursorSkin } = useSettingsStore();
+  const kind = resolveTrail(cursorTrail, cursorSkin);
+  const ref = useRef<HTMLCanvasElement>(null);
+  const renderer = useRef<TrailRenderer | null>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const r = new TrailRenderer(canvas);
+    r.resize(canvas.clientWidth, canvas.clientHeight);
+    renderer.current = r;
+    return () => {
+      r.destroy();
+      renderer.current = null;
+    };
+  }, [kind]);
+  if (!kind) return null;
+  return (
+    <div className="px-3 py-2">
+      <div className="relative h-14 rounded border border-dashed border-fw-border bg-fw-surface overflow-hidden">
+        <canvas
+          ref={ref}
+          className="absolute inset-0 w-full h-full"
+          data-testid="trail-preview"
+          onPointerMove={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            renderer.current?.feed("preview", e.clientX - box.left, e.clientY - box.top, kind, color);
+          }}
+          onPointerLeave={() => renderer.current?.drop("preview")}
+        />
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] text-fw-muted">
+          Move your mouse here to try it
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -499,6 +575,25 @@ function CursorSettings() {
         htmlFor="set-offscreen"
       >
         <Toggle id="set-offscreen" checked={s.offscreenMarkers} onChange={s.setOffscreenMarkers} />
+      </Row>
+      <Row
+        label="Their trails"
+        hint="The effect each cursor leaves behind while it moves. Off when motion is reduced."
+        htmlFor="set-show-trails"
+      >
+        <Toggle
+          id="set-show-trails"
+          checked={s.showTrails}
+          disabled={!s.showCursors}
+          onChange={s.setShowTrails}
+        />
+      </Row>
+      <Row
+        label="Who's in each file"
+        hint="A badge next to files others have open in the sidebar: their initials, or how many."
+        htmlFor="set-file-badges"
+      >
+        <Toggle id="set-file-badges" checked={s.fileBadges} onChange={s.setFileBadges} />
       </Row>
       <Row
         label="Sidebar rumble"

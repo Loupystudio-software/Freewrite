@@ -20,7 +20,13 @@ import { playFoldSound, playUiSound } from "../../features/audio/uiSounds";
 import { toast, confirmAction } from "../../stores/feedbackStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
 import { roleCan, useLockedFiles, useMyRole } from "../../features/collaboration/roles";
-import { useSidebarRumbles, type Rumble } from "../../features/presence/presence";
+import {
+  useFileOccupants,
+  useSidebarRumbles,
+  type FileOccupant,
+  type Rumble,
+} from "../../features/presence/presence";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { safeColor } from "../../features/cursors/cursorSkins";
 
 /** Dot in a collaborator's color while their work makes this item rumble. */
@@ -33,6 +39,47 @@ function RumbleDot({ rumble }: { rumble: Rumble | undefined }) {
       style={{ backgroundColor: safeColor(rumble.color) }}
       title={`${rumble.name} is working here`}
     />
+  );
+}
+
+/**
+ * Who else has this file open: a circle with their initial in their color, or,
+ * with several people, how many, in a circle split between their colors.
+ */
+function FileBadge({ people }: { people: FileOccupant[] | undefined }) {
+  if (!people || people.length === 0) return null;
+  const names = people.map((p) => p.name).join(", ");
+  if (people.length === 1) {
+    const p = people[0];
+    return (
+      <span
+        key={p.clientId}
+        className="fw-file-badge"
+        style={{ backgroundColor: safeColor(p.color) }}
+        title={`${p.name} is working here`}
+        aria-label={`${p.name} is working here`}
+        data-testid="file-badge"
+      >
+        {p.name.trim().slice(0, 2).toUpperCase() || "?"}
+      </span>
+    );
+  }
+  const colors = people.slice(0, 6).map((p) => safeColor(p.color));
+  const step = 100 / colors.length;
+  const gradient = `conic-gradient(${colors
+    .map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`)
+    .join(", ")})`;
+  return (
+    <span
+      key={people.length}
+      className="fw-file-badge fw-file-badge-count"
+      style={{ background: gradient }}
+      title={`${people.length} people here: ${names}`}
+      aria-label={`${people.length} people here: ${names}`}
+      data-testid="file-badge"
+    >
+      {people.length > 9 ? "9+" : people.length}
+    </span>
   );
 }
 
@@ -156,6 +203,9 @@ export function Sidebar({
     useDocumentStore();
   const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
   const rumbles = useSidebarRumbles();
+  const occupants = useFileOccupants();
+  const showBadges = useSettingsStore((s) => s.fileBadges);
+  const badge = (id: string) => (showBadges ? <FileBadge people={occupants[id]} /> : null);
   // Readers can't create files.
   if (!roleCan(useMyRole(), "edit")) {
     onNewConversation = onNewDocument = onNewLocation = undefined;
@@ -276,6 +326,7 @@ export function Sidebar({
                       <div className="flex items-center gap-1.5 truncate">
                         <MessageSquare size={13} className="shrink-0 opacity-70" />
                         <span className="truncate">{conv.title}</span>
+                        {badge(conv.id)}
                         <RumbleDot rumble={rumbles[conv.id]} />
                       </div>
                       <FileActions
@@ -340,6 +391,7 @@ export function Sidebar({
                       <div className="flex items-center gap-1.5 truncate">
                         <FileText size={13} className="shrink-0 opacity-70" />
                         <span className="truncate">{doc.title}</span>
+                        {badge(doc.id)}
                         <RumbleDot rumble={rumbles[doc.id]} />
                       </div>
                       <FileActions
@@ -423,6 +475,7 @@ export function Sidebar({
                           style={{ color: loc.color }}
                         />
                         <span className="truncate">{loc.name}</span>
+                        {badge(loc.id)}
                         <RumbleDot rumble={rumbles[loc.id]} />
                       </div>
                       <FileActions

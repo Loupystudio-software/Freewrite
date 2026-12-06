@@ -655,6 +655,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
             }
           }}
           onWheel={handleWheel}
+          data-fw-trail-bounds
           className="flex-1 relative overflow-hidden"
           style={{
             backgroundColor: location.backgroundColor || "#14161b",

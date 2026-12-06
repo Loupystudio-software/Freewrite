@@ -341,3 +341,39 @@ export function useSidebarRumbles(): Record<string, Rumble> {
   }, []);
   return rumbles;
 }
+
+/** A collaborator who has a file open, for its sidebar badge. */
+export interface FileOccupant {
+  clientId: number;
+  name: string;
+  color: string;
+}
+
+function occupantsKey(all: Collaborator[]): string {
+  const byFile: Record<string, [number, string, string][]> = {};
+  for (const c of all) {
+    const ws = c.workspace;
+    if (!ws) continue;
+    const fileId = ws.slice(ws.indexOf(":") + 1);
+    if (!fileId) continue;
+    (byFile[fileId] ??= []).push([c.clientId, c.name, c.color]);
+  }
+  for (const list of Object.values(byFile)) list.sort((a, b) => a[0] - b[0]);
+  return JSON.stringify(Object.entries(byFile).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
+ * Who has each file open (by file id), other than you. Only re-renders when
+ * someone opens or leaves a file, not on cursor moves.
+ */
+export function useFileOccupants(): Record<string, FileOccupant[]> {
+  const [key, setKey] = useState(() => occupantsKey(collaborationManager.collaborators));
+  useEffect(() => collaborationManager.onCollaboratorsChange((all) => setKey(occupantsKey(all))), []);
+  return useMemo(() => {
+    const out: Record<string, FileOccupant[]> = {};
+    for (const [fileId, list] of JSON.parse(key) as [string, [number, string, string][]][]) {
+      out[fileId] = list.map(([clientId, name, color]) => ({ clientId, name, color }));
+    }
+    return out;
+  }, [key]);
+}
