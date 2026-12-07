@@ -16,6 +16,7 @@ import type { Item } from "../models/item.js";
 import { normalizeDocumentCategory, type NarrativeDocument } from "../models/document.js";
 import type { Location } from "../models/location.js";
 import type { Moodboard, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
+import type { RelationshipGraph, RelationshipStyle } from "../models/relationship.js";
 
 /**
  * Initializes a Y.Doc structure matching the Freewrite specification from Section 7.2.
@@ -42,6 +43,7 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     // Export settings carry what a DS4U .asset import keeps for the export.
     rootMetaMap.set("exportSettings", project.metadata.exportSettings ?? {});
     rootMetaMap.set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
+    rootMetaMap.set("relationshipStyles", project.relationshipStyles ?? []);
 
     // Actors map
     const actorsMap = doc.getMap<Actor>("actors");
@@ -90,6 +92,11 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     for (const board of project.moodboards ?? []) {
       boardsMap.set(board.id, moodboardToYMap(board));
     }
+
+    // Relationship graphs map: each graph is a small settings object.
+    const graphsMap = doc.getMap<RelationshipGraph>("relationshipGraphs");
+    graphsMap.clear();
+    for (const g of project.relationshipGraphs ?? []) graphsMap.set(g.id, g);
 
     // Conversations map
     const convsMap = doc.getMap("conversations");
@@ -239,6 +246,9 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     if (raw instanceof Y.Map) moodboards.push(moodboardFromYMap(raw));
   });
 
+  const relationshipGraphs: RelationshipGraph[] = [];
+  doc.getMap<RelationshipGraph>("relationshipGraphs").forEach((g) => relationshipGraphs.push(g));
+
   const convsMap = doc.getMap("conversations");
   const conversations: Conversation[] = [];
   const legacy: LegacyConversation[] = [];
@@ -320,6 +330,8 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     locations,
     documents,
     moodboards,
+    relationshipGraphs,
+    relationshipStyles: (rootMetaMap.get("relationshipStyles") as RelationshipStyle[]) || [],
     lua: (rootMetaMap.get("lua") as Project["lua"]) || { customFunctions: [], enabledPacks: [] },
     sequencer: (rootMetaMap.get("sequencer") as Project["sequencer"]) || { enabledPacks: [], customCommands: [], shortcuts: [] },
     metadata: {
@@ -468,6 +480,7 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
     doc.getMap("metadata").set("lua", project.lua ?? { customFunctions: [], enabledPacks: [] });
     doc.getMap("metadata").set("exportSettings", project.metadata.exportSettings ?? {});
     doc.getMap("metadata").set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
+    doc.getMap("metadata").set("relationshipStyles", project.relationshipStyles ?? []);
 
     const actorsMap = doc.getMap<Actor>("actors");
     actorsMap.clear();
@@ -488,6 +501,20 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
         itemsMap.set(it.id, it);
       }
     }
+  }, "local_client");
+}
+
+// --- Relationship graphs --------------------------------------------------------
+
+export function syncRelationshipGraphToYDoc(doc: Y.Doc, graph: RelationshipGraph): void {
+  doc.transact(() => {
+    doc.getMap<RelationshipGraph>("relationshipGraphs").set(graph.id, graph);
+  }, "local_client");
+}
+
+export function removeRelationshipGraphFromYDoc(doc: Y.Doc, graphId: string): void {
+  doc.transact(() => {
+    doc.getMap<RelationshipGraph>("relationshipGraphs").delete(graphId);
   }, "local_client");
 }
 

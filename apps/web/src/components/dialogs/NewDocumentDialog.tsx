@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { X, FileText, Palette } from "lucide-react";
+import { X, FileText, Palette, Network } from "lucide-react";
 import type { DocumentCategory } from "@freewrite/core";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { useMoodboardStore } from "../../stores/moodboardStore";
+import { useRelationshipStore } from "../../stores/relationshipStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 
-type Kind = "document" | "moodboard";
+type Kind = "document" | "moodboard" | "graph";
 
 interface NewDocumentDialogProps {
   onClose: () => void;
@@ -18,12 +19,14 @@ export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
   const [category, setCategory] = useState<DocumentCategory>("gdd");
   const createDocument = useDocumentStore((s) => s.createDocument);
   const createMoodboard = useMoodboardStore((s) => s.createMoodboard);
+  const createGraph = useRelationshipStore((s) => s.createGraph);
   const [kind, setKind] = useState<Kind>("document");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
     if (kind === "moodboard") createMoodboard(title);
+    else if (kind === "graph") createGraph(title);
     else createDocument(title, category);
     playUiSound("create");
     onClose();
@@ -40,8 +43,14 @@ export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-fw-border">
           <div className="flex items-center gap-2 text-xs font-semibold text-fw-text uppercase tracking-wider">
-            {kind === "moodboard" ? <Palette size={14} className="text-pink-400" /> : <FileText size={14} className="text-fw-accent" />}
-            <span>{kind === "moodboard" ? "New Moodboard" : "New Narrative Document"}</span>
+            {kind === "moodboard" ? (
+              <Palette size={14} className="text-pink-400" />
+            ) : kind === "graph" ? (
+              <Network size={14} className="text-violet-400" />
+            ) : (
+              <FileText size={14} className="text-fw-accent" />
+            )}
+            <span>{kind === "moodboard" ? "New Moodboard" : kind === "graph" ? "New Relationship Graph" : "New Narrative Document"}</span>
           </div>
           <button
             onClick={onClose}
@@ -52,10 +61,11 @@ export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-1 rounded-md border border-fw-border bg-fw-bg p-1" role="radiogroup" aria-label="Type">
+          <div className="grid grid-cols-3 gap-1 rounded-md border border-fw-border bg-fw-bg p-1" role="radiogroup" aria-label="Type">
             {([
               ["document", "Document", <FileText key="d" size={13} />],
               ["moodboard", "Moodboard", <Palette key="m" size={13} />],
+              ["graph", "Graph", <Network key="g" size={13} />],
             ] as const).map(([k, label, icon]) => (
               <button
                 key={k}
@@ -76,17 +86,27 @@ export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
             ))}
           </div>
           <div>
-            <label className="block text-fw-muted mb-1">{kind === "moodboard" ? "Moodboard Title" : "Document Title"}</label>
+            <label className="block text-fw-muted mb-1">{kind === "moodboard" ? "Moodboard Title" : kind === "graph" ? "Graph Title" : "Document Title"}</label>
             <input
               autoFocus
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={kind === "moodboard" ? "e.g. Harbor district, Moods/Villain look..." : "e.g. Lore/Elves, Quests/Main Quest Script..."}
+              placeholder={
+                kind === "moodboard"
+                  ? "e.g. Harbor district, Moods/Villain look..."
+                  : kind === "graph"
+                  ? "e.g. Stark family, Factions/Harbor guilds..."
+                  : "e.g. Lore/Elves, Quests/Main Quest Script..."
+              }
               className="w-full bg-fw-bg border border-fw-border rounded px-2.5 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
             />
           </div>
 
-          {kind === "moodboard" ? (
+          {kind === "graph" ? (
+            <p className="text-fw-muted leading-relaxed">
+              A saved view of the project's relationships: pick which relationship styles and kinds show, or center it on one character. GDDs can show it as a section.
+            </p>
+          ) : kind === "moodboard" ? (
             <p className="text-fw-muted leading-relaxed">
               A free canvas for drawings, notes, pictures and videos, with links between them. Conversations can show it as their background.
             </p>
@@ -117,7 +137,7 @@ export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
               disabled={!title.trim()}
               className="px-3 py-1.5 rounded bg-fw-accent text-white hover:bg-fw-accent-hover disabled:opacity-50"
             >
-              {kind === "moodboard" ? "Create Moodboard" : "Create Document"}
+              {kind === "moodboard" ? "Create Moodboard" : kind === "graph" ? "Create Graph" : "Create Document"}
             </button>
           </div>
         </form>

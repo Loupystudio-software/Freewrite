@@ -12,6 +12,8 @@ import {
   type NarrativeDocument,
   type Location,
   type Moodboard,
+  type RelationshipGraph,
+  type RelationshipStyle,
   type ValidationResult,
 } from "@freewrite/core";
 import {
@@ -63,6 +65,10 @@ interface ProjectState {
    * this skips it: drawing calls it on every stroke.
    */
   setMoodboards: (update: (boards: Moodboard[]) => Moodboard[]) => void;
+  /** Replaces the saved relationship graphs (no validation, like moodboards). */
+  setRelationshipGraphs: (update: (graphs: RelationshipGraph[]) => RelationshipGraph[]) => void;
+  /** Replaces the relationship styles (synced with the project globals). */
+  setRelationshipStyles: (update: (styles: RelationshipStyle[]) => RelationshipStyle[]) => void;
   markDirty: () => void;
   saveToHandle: () => Promise<void>;
   saveAs: () => Promise<void>;
@@ -355,6 +361,26 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (!project) return;
     set({
       project: { ...project, moodboards: update(project.moodboards ?? []) },
+      isDirty: true,
+      saveStatus: "unsaved",
+    });
+  },
+
+  setRelationshipGraphs: (update) => {
+    const { project } = get();
+    if (!project) return;
+    set({
+      project: { ...project, relationshipGraphs: update(project.relationshipGraphs ?? []) },
+      isDirty: true,
+      saveStatus: "unsaved",
+    });
+  },
+
+  setRelationshipStyles: (update) => {
+    const { project } = get();
+    if (!project) return;
+    set({
+      project: { ...project, relationshipStyles: update(project.relationshipStyles ?? []) },
       isDirty: true,
       saveStatus: "unsaved",
     });

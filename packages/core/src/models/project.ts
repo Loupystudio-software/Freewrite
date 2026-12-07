@@ -5,6 +5,7 @@ import { ItemSchema } from "./item.js";
 import { DocumentSchema } from "./document.js";
 import { LocationSchema } from "./location.js";
 import { MoodboardSchema } from "./moodboard.js";
+import { RelationshipGraphSchema, RelationshipStyleSchema } from "./relationship.js";
 import { LuaSettingsSchema } from "./luaSettings.js";
 import { SequencerSettingsSchema } from "./sequencerSettings.js";
 
@@ -26,6 +27,10 @@ export const ProjectBaseSchema = z.object({
   documents: z.array(DocumentSchema).default([]),
   /** Moodboards (issue #22), listed with documents but a type of their own. */
   moodboards: z.array(MoodboardSchema).default([]),
+  /** Saved relationship graphs, listed with documents. */
+  relationshipGraphs: z.array(RelationshipGraphSchema).default([]),
+  /** How each relationship style is drawn and exported to Love/Hate. */
+  relationshipStyles: z.array(RelationshipStyleSchema).default([]),
   /** Custom Lua functions and third-party Lua packs (issue #21). */
   lua: LuaSettingsSchema.default({}),
   /** Third-party sequencer packs, custom commands and shortcuts. */

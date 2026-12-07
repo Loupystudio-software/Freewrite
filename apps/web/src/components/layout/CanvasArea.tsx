@@ -8,6 +8,8 @@ import { DocumentEditor } from "../documents/DocumentEditor";
 import { LocationEditor } from "../locations/LocationEditor";
 import { MoodboardEditor } from "../moodboard/MoodboardEditor";
 import { useMoodboardStore } from "../../stores/moodboardStore";
+import { RelationshipGraphEditor } from "../relationships/RelationshipGraphEditor";
+import { PROJECT_GRAPH_ID, useRelationshipStore } from "../../stores/relationshipStore";
 import { MessageSquarePlus, FileText, MapPin } from "lucide-react";
 
 interface CanvasAreaProps {
@@ -27,6 +29,7 @@ export function CanvasArea({
   const activeLocationId = useLocationStore((s) => s.activeLocationId);
   const activeMoodboardId = useMoodboardStore((s) => s.activeMoodboardId);
   const activeBoard = project?.moodboards?.find((b) => b.id === activeMoodboardId);
+  const activeGraphId = useRelationshipStore((s) => s.activeGraphId);
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
   const activeDoc = project?.documents?.find((d) => d.id === activeDocumentId);
   const activeLoc = project?.locations?.find((l) => l.id === activeLocationId);
@@ -64,6 +67,14 @@ export function CanvasArea({
 
   if (viewMode === "moodboard" && activeBoard) {
     return <MoodboardEditor key={activeBoard.id} board={activeBoard} project={project} />;
+  }
+
+  if (
+    viewMode === "relationships" &&
+    activeGraphId &&
+    (activeGraphId === PROJECT_GRAPH_ID || project.relationshipGraphs?.some((g) => g.id === activeGraphId))
+  ) {
+    return <RelationshipGraphEditor key={activeGraphId} graphId={activeGraphId} project={project} />;
   }
 
   if (viewMode === "location" && activeLoc) {

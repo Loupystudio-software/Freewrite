@@ -17,6 +17,7 @@
     "test:grid": "node ./scripts/test-grid.cjs",
     "test:richtext": "node ./scripts/test-richtext.cjs && node ./scripts/test-markdown-inline.cjs",
     "test:moodboards": "pnpm --filter @freewrite/core build && node ./scripts/test-moodboards.cjs",
+    "test:relationships": "pnpm --filter @freewrite/core build && node ./scripts/test-relationships.cjs",
     "test:layout": "pnpm --filter @freewrite/core build && node ./scripts/test-auto-layout.cjs",
     "test:keepalive": "pnpm --filter @freewrite/server build && node ./scripts/test-keepalive.cjs",
     "test:secure": "pnpm --filter @freewrite/server build && node ./scripts/test-secure-hosting.cjs",

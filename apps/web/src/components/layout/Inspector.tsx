@@ -5,6 +5,8 @@ import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { MoodboardInspector } from "../inspector/MoodboardInspector";
+import { RelationshipInspector } from "../inspector/RelationshipInspector";
+import { PROJECT_GRAPH_ID, useRelationshipStore } from "../../stores/relationshipStore";
 import { FrameInspector, NodeInspector, NoteInspector } from "../inspector/NodeInspector";
 import { ConversationInspector } from "../inspector/ConversationInspector";
 import { DocumentInspector } from "../inspector/DocumentInspector";
@@ -20,6 +22,13 @@ export function Inspector() {
   const { activeLocationId, selectedElementId } = useLocationStore();
   const activeMoodboardId = useMoodboardStore((s) => s.activeMoodboardId);
   const activeBoard = viewMode === "moodboard" ? project?.moodboards?.find((b) => b.id === activeMoodboardId) : undefined;
+  const activeGraphId = useRelationshipStore((s) => s.activeGraphId);
+  const graphId =
+    viewMode === "relationships" &&
+    activeGraphId &&
+    (activeGraphId === PROJECT_GRAPH_ID || project?.relationshipGraphs?.some((g) => g.id === activeGraphId))
+      ? activeGraphId
+      : null;
 
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
   const selectedNode =
@@ -37,7 +46,11 @@ export function Inspector() {
 
   // The file whose fields this panel edits; null for project-wide settings.
   const fileId =
-    activeBoard
+    graphId
+      ? graphId === PROJECT_GRAPH_ID
+        ? null
+        : graphId
+      : activeBoard
       ? activeBoard.id
       : viewMode === "location" && activeLoc
       ? activeLoc.id
@@ -69,7 +82,9 @@ export function Inspector() {
         </span>
         <PresenceAvatars
           workspace={
-            activeBoard
+            graphId
+              ? `rel:${graphId}`
+              : activeBoard
               ? `mood:${activeBoard.id}`
               : viewMode === "location" && activeLoc
               ? `loc:${activeLoc.id}`
@@ -82,7 +97,9 @@ export function Inspector() {
           highlightNodeId={viewMode === "canvas" ? selectedNode?.id : null}
         />
         <span className="text-[10px] text-fw-muted/70 ml-auto">
-          {activeBoard
+          {graphId
+            ? "Relationship graph"
+            : activeBoard
             ? "Moodboard"
             : viewMode === "location" && activeLoc
             ? selectedLocElement
@@ -105,7 +122,9 @@ export function Inspector() {
       <fieldset
         disabled={!editable}
         key={
-          activeBoard
+          graphId
+            ? `rel:${graphId}`
+            : activeBoard
             ? `mood:${activeBoard.id}`
             : viewMode === "location" && activeLoc
             ? `loc:${selectedLocElement?.id ?? activeLoc.id}`
@@ -121,7 +140,9 @@ export function Inspector() {
         }
         className="fw-panel-swap flex-1 flex flex-col min-h-0 min-w-0 border-0 p-0 m-0"
       >
-      {activeBoard ? (
+      {graphId ? (
+        <RelationshipInspector key={graphId} graphId={graphId} project={project} />
+      ) : activeBoard ? (
         <MoodboardInspector key={activeBoard.id} board={activeBoard} project={project} />
       ) : viewMode === "location" && activeLoc ? (
         <LocationInspector
