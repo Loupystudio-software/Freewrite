@@ -15,6 +15,7 @@
     "test:upnp": "node ./scripts/test-upnp.cjs",
     "test:updates": "node ./scripts/test-updates.cjs",
     "test:grid": "node ./scripts/test-grid.cjs",
+    "test:richtext": "node ./scripts/test-richtext.cjs",
     "test:layout": "pnpm --filter @freewrite/core build && node ./scripts/test-auto-layout.cjs",
     "test:keepalive": "pnpm --filter @freewrite/server build && node ./scripts/test-keepalive.cjs",
     "test:secure": "pnpm --filter @freewrite/server build && node ./scripts/test-secure-hosting.cjs",

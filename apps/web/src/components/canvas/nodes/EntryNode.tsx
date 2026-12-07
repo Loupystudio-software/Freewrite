@@ -1,6 +1,7 @@
 import React, { useState, useContext } from "react";
 import { ReadOnlyContext } from "../../../features/collaboration/roles";
 import { Handle, type NodeProps } from "@xyflow/react";
+import { RichTextPreview } from "../../richtext/RichTextPreview";
 import { flowHandles, useCanvasFlow } from "../../../features/canvas/flow";
 import type { Entry } from "@freewrite/core";
 import { MessageSquare, UserCheck, Code, Sparkles, LogIn } from "lucide-react";
@@ -106,9 +107,9 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
           title={`Double-click to edit the ${editLabel}`}
         >
           {isPlayer && node?.menuText && (
-            <span className="mr-1 text-[10px] text-purple-300/80" title="Menu text">[{node.menuText}]</span>
+            <span className="mr-1 text-[10px] text-purple-300/80" title="Menu text">[<RichTextPreview text={node.menuText} />]</span>
           )}
-          {node?.dialogueText || (
+          {node?.dialogueText ? <RichTextPreview text={node.dialogueText} /> : (
             <span className="italic text-fw-muted">{node?.script ? "Script only" : "Empty entry"}</span>
           )}
         </div>
