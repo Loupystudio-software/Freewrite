@@ -1,0 +1,176 @@
+// Inline Markdown for notes and documents: code, bold, italic, links and media.
+// Links work like Discord: [label](url) is a link on the text, a bare URL to a
+// picture or video also shows that picture or video under the text, and
+// <url> keeps a bare link without its preview. Pure, tested by
+// scripts/test-markdown-inline.cjs.
+
+export type InlineToken =
+  | { kind: "text"; text: string }
+  | { kind: "code"; text: string }
+  | { kind: "bold"; text: string }
+  | { kind: "italic"; text: string }
+  /** [label](url), or a bare URL (label === url). */
+  | { kind: "link"; label: string; url: string; bare: boolean; embed: boolean }
+  /** ![alt](url): the picture itself, in place. */
+  | { kind: "image"; alt: string; url: string };
+
+export type MediaEmbed =
+  | { kind: "image"; url: string }
+  | { kind: "video"; url: string }
+  | { kind: "youtube"; url: string; videoId: string };
+
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i;
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i;
+
+/** Only web and mail links: never javascript:, data: or file: from a shared project. */
+export function safeUrl(raw: string): string | null {
+  const url = raw.trim();
+  if (!/^(https?:\/\/|mailto:)/i.test(url)) return null;
+  try {
+    const parsed = new URL(url);
+    if (!["http:", "https:", "mailto:"].includes(parsed.protocol)) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+function youtubeId(url: URL): string | null {
+  const host = url.hostname.replace(/^(www\.|m\.)/, "");
+  let id: string | null = null;
+  if (host === "youtu.be") id = url.pathname.slice(1).split("/")[0];
+  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    if (url.pathname === "/watch") id = url.searchParams.get("v");
+    else {
+      const m = url.pathname.match(/^\/(shorts|embed|live)\/([^/]+)/);
+      if (m) id = m[2];
+    }
+  }
+  return id && /^[\w-]{6,20}$/.test(id) ? id : null;
+}
+
+/** What a link shows under the text, if anything: picture, video or YouTube preview. */
+export function mediaEmbed(raw: string): MediaEmbed | null {
+  const url = safeUrl(raw);
+  if (!url || /^mailto:/i.test(url)) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  const videoId = youtubeId(parsed);
+  if (videoId) return { kind: "youtube", url, videoId };
+  if (IMAGE_EXT.test(parsed.pathname)) return { kind: "image", url };
+  if (VIDEO_EXT.test(parsed.pathname)) return { kind: "video", url };
+  // Discord CDN style links keep the extension in the path; some hosts only say it in ?format=
+  const format = parsed.searchParams.get("format");
+  if (format && IMAGE_EXT.test(`.${format}`)) return { kind: "image", url };
+  return null;
+}
+
+/** A bare URL ends before trailing punctuation and before an unmatched ")". */
+function trimBareUrl(url: string): string {
+  let out = url.replace(/[.,;:!?'"]+$/, "");
+  while (out.endsWith(")")) {
+    const open = (out.match(/\(/g) || []).length;
+    const close = (out.match(/\)/g) || []).length;
+    if (close <= open) break;
+    out = out.slice(0, -1).replace(/[.,;:!?'"]+$/, "");
+  }
+  return out;
+}
+
+const TOKEN_RE =
+  /(`[^`]+`|!\[[^\]]*\]\([^)\s]+\)|\[[^\]]+\]\(<?[^)\s>]+>?\)|<https?:\/\/[^\s>]+>|https?:\/\/[^\s<>]+|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+
+export function tokenizeInline(text: string): InlineToken[] {
+  const out: InlineToken[] = [];
+  const pushText = (t: string) => {
+    if (!t) return;
+    const prev = out[out.length - 1];
+    if (prev && prev.kind === "text") prev.text += t;
+    else out.push({ kind: "text", text: t });
+  };
+  let last = 0;
+  for (const m of text.matchAll(TOKEN_RE)) {
+    const idx = m.index ?? 0;
+    let token = m[0];
+    pushText(text.slice(last, idx));
+    last = idx + token.length;
+
+    if (token.startsWith("`")) {
+      out.push({ kind: "code", text: token.slice(1, -1) });
+    } else if (token.startsWith("![")) {
+      const mm = token.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/)!;
+      const url = safeUrl(mm[2]);
+      if (url) out.push({ kind: "image", alt: mm[1], url });
+      else pushText(token);
+    } else if (token.startsWith("[")) {
+      const mm = token.match(/^\[([^\]]+)\]\(<?([^)\s>]+)>?\)$/)!;
+      const url = safeUrl(mm[2]);
+      if (url) out.push({ kind: "link", label: mm[1], url, bare: false, embed: false });
+      else pushText(token);
+    } else if (token.startsWith("<")) {
+      const url = safeUrl(token.slice(1, -1));
+      if (url) out.push({ kind: "link", label: url, url, bare: true, embed: false });
+      else pushText(token);
+    } else if (/^https?:/i.test(token)) {
+      const trimmed = trimBareUrl(token);
+      // Give back what the URL did not keep (closing punctuation) to the text.
+      last = idx + trimmed.length;
+      const url = safeUrl(trimmed);
+      if (url) out.push({ kind: "link", label: url, url, bare: true, embed: mediaEmbed(url) !== null });
+      else pushText(trimmed);
+    } else if (token.startsWith("**")) {
+      out.push({ kind: "bold", text: token.slice(2, -2) });
+    } else {
+      out.push({ kind: "italic", text: token.slice(1, -1) });
+    }
+  }
+  pushText(text.slice(last));
+  return out;
+}
+
+/** Previews to show under a line: every bare link to a picture, video or YouTube video, once. */
+export function lineEmbeds(tokens: InlineToken[]): MediaEmbed[] {
+  const seen = new Set<string>();
+  const out: MediaEmbed[] = [];
+  for (const t of tokens) {
+    if (t.kind !== "link" || !t.embed || seen.has(t.url)) continue;
+    const embed = mediaEmbed(t.url);
+    if (embed) {
+      seen.add(t.url);
+      out.push(embed);
+    }
+  }
+  return out;
+}
+
+/** Like Discord, a line that is nothing but media links shows only the media. */
+export function onlyEmbeds(tokens: InlineToken[]): boolean {
+  let any = false;
+  for (const t of tokens) {
+    if (t.kind === "text" && !t.text.trim()) continue;
+    if (t.kind === "link" && t.embed) {
+      any = true;
+      continue;
+    }
+    return false;
+  }
+  return any;
+}
+
+const TODO_RE = /^(\s*[-*]\s+)\[( |x|X)\]/;
+
+/** Ticks or unticks the to-do on line `lineIndex` of a Markdown text; other text is untouched. */
+export function toggleTodoLine(content: string, lineIndex: number): string {
+  const lines = content.split("\n");
+  const target = lines[lineIndex];
+  if (target === undefined) return content;
+  const m = target.match(TODO_RE);
+  if (!m) return content;
+  const next = m[2] === " " ? "x" : " ";
+  lines[lineIndex] = target.replace(TODO_RE, `$1[${next}]`);
+  return lines.join("\n");
+}
