@@ -1,13 +1,15 @@
 import React from "react";
 import type { Conversation } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
+import { useConversationStore } from "../../stores/conversationStore";
 
 interface ConversationInspectorProps {
   conversation: Conversation;
 }
 
 export function ConversationInspector({ conversation }: ConversationInspectorProps) {
-  const updateConversation = useProjectStore((s) => s.updateConversation);
+  // Goes through the conversation store so collaborators get the change (#68).
+  const updateConversation = useConversationStore((s) => s.updateConversationDetails);
   const project = useProjectStore((s) => s.project);
   const playerEntries = conversation.entries.filter(
     (e) => e.kind === "entry" && project?.actors.find((a) => a.id === e.actorId)?.isPlayer
