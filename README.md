@@ -51,7 +51,7 @@ pnpm dev
 pnpm build
 ```
 
-Desktop builds: `pnpm build && pnpm --filter @freewrite/desktop pack:win` (or `pack:linux`, `pack:mac`). Releases are built by `.github/workflows/build.yml` and published by `nightly.yml` (pre-releases) and `beta.yml` (weekly releases), which you can also run by hand from the Actions tab.
+Desktop builds: `pnpm build && pnpm --filter @freewrite/desktop pack:win` (or `pack:linux`, `pack:mac`). Releases are built by `.github/workflows/build.yml` and published by `nightly.yml` (pre-releases) and `beta.yml` (weekly releases), which you can also run by hand from the Actions tab. Both also push the files to itch.io (`itch.yml`, separate channels for stable, beta and nightly) once the `BUTLER_API_KEY` secret and `ITCH_GAME` variable are set.
 
 ## Project
 

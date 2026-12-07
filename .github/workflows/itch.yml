@@ -1,0 +1,96 @@
+name: Publish to itch.io
+
+# Shared by nightly.yml and beta.yml: pushes the release files of the calling
+# run (the "release-*" artifacts from build.yml) to the itch.io page with
+# butler (https://itch.io/docs/butler/).
+#
+# Each file goes to its own itch channel, and each kind of release has its own
+# set of channels, so stable, beta and nightly builds never replace each other:
+#   stable    windows-setup, windows-portable, mac, linux, source
+#   beta      windows-setup-beta, windows-portable-beta, mac-beta, linux-beta, source-beta
+#   nightly   windows-setup-nightly, ... , source-nightly
+# itch.io reads the platform from the channel name (windows / mac / linux), and
+# each push carries the release version (--userversion), shown on the page.
+# Hide the channels you don't want listed in the itch.io upload settings.
+#
+# Setup (once): create the project on itch.io, then in the repository settings
+#   Secrets > Actions:   BUTLER_API_KEY  an API key from https://itch.io/user/settings/api-keys
+#   Variables > Actions: ITCH_GAME       the page, as user/game (e.g. loupystudio/freewrite)
+# While either is missing this job logs a notice and does nothing, so releases
+# still go out on GitHub.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Full version, e.g. 0.1.49n2 or 0.1.49f2
+        required: true
+        type: string
+      kind:
+        description: stable, beta or nightly
+        required: true
+        type: string
+    secrets:
+      BUTLER_API_KEY:
+        required: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+      ITCH_GAME: ${{ vars.ITCH_GAME }}
+    steps:
+      - name: Check the itch.io settings
+        id: check
+        run: |
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_GAME" ]; then
+            echo "::notice::Not publishing to itch.io: add the BUTLER_API_KEY secret and the ITCH_GAME variable (see .github/workflows/itch.yml)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Install butler
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          mkdir -p "$RUNNER_TEMP/butler"
+          unzip -q butler.zip -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          echo "$RUNNER_TEMP/butler" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/butler/butler" -V
+
+      - name: Push to itch.io
+        if: steps.check.outputs.ready == 'true'
+        env:
+          VERSION: ${{ inputs.version }}
+          KIND: ${{ inputs.kind }}
+        run: |
+          case "$KIND" in
+            stable) suffix="" ;;
+            beta|nightly) suffix="-$KIND" ;;
+            *) echo "::error::Unknown release kind: $KIND"; exit 1 ;;
+          esac
+          chmod +x dist/freewrite.AppImage
+          # butler pushes folders: one folder per file, so each channel holds
+          # only its own download (and never the update metadata latest*.yml).
+          push() {
+            file="$1"; channel="$2$suffix"
+            mkdir -p "itch/$channel"
+            cp -p "dist/$file" "itch/$channel/"
+            echo "Pushing $file to $ITCH_GAME:$channel ($VERSION)"
+            butler push "itch/$channel" "$ITCH_GAME:$channel" --userversion "$VERSION"
+          }
+          push freewrite.setup.exe    windows-setup
+          push freewrite.portable.exe windows-portable
+          push freewrite.dmg          mac
+          push freewrite.AppImage     linux
+          push freewrite.tar.gz       source
