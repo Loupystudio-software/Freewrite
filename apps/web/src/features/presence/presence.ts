@@ -8,15 +8,20 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { useMoodboardStore } from "../../stores/moodboardStore";
 import { playUiSound } from "../audio/uiSounds";
 
 // Presence: where each collaborator is (workspace), where their pointer is,
 // and what they just did. All of it travels over Yjs awareness, never the doc.
 
-/** The file the local user has open, as "conv:<id>", "doc:<id>", "loc:<id>" or null. */
+/** The file the local user has open, as "conv:<id>", "doc:<id>", "loc:<id>", "mood:<id>" or null. */
 export function currentWorkspace(): string | null {
   const { viewMode, activeDocumentId } = useDocumentStore.getState();
   if (viewMode === "document" && activeDocumentId) return `doc:${activeDocumentId}`;
+  if (viewMode === "moodboard") {
+    const id = useMoodboardStore.getState().activeMoodboardId;
+    return id ? `mood:${id}` : null;
+  }
   if (viewMode === "location") {
     const id = useLocationStore.getState().activeLocationId;
     return id ? `loc:${id}` : null;
@@ -50,6 +55,7 @@ export function initPresence(): void {
   };
   useDocumentStore.subscribe(() => sync());
   useLocationStore.subscribe(() => sync());
+  useMoodboardStore.subscribe(() => sync());
   useConversationStore.subscribe(() => sync());
   collaborationManager.onStatusChange((status) => {
     if (status === "connected") sync(true);

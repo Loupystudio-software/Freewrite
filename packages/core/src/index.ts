@@ -8,6 +8,7 @@ export * from "./models/customField.js";
 export * from "./models/variable.js";
 export * from "./models/document.js";
 export * from "./models/location.js";
+export * from "./models/moodboard.js";
 export * from "./models/luaSettings.js";
 export * from "./validation/projectValidator.js";
 export * from "./serialization/projectSerializer.js";

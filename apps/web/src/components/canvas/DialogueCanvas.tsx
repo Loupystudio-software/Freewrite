@@ -56,6 +56,14 @@ import { RemoteCursors } from "../presence/RemoteCursors";
 import { OffscreenPings } from "../presence/OffscreenPings";
 import { isMotionReduced } from "../../features/motion/motion";
 import { FRAME_MIN } from "./nodes/FrameNode";
+import { v4 as uuidv4 } from "uuid";
+import { BoardBackdrop } from "../drawing/BoardBackdrop";
+import { DrawLayer, type DrawMode, type NewStroke } from "../drawing/DrawLayer";
+import { PenToolbar } from "../drawing/PenToolbar";
+import { TempInkLayer } from "../drawing/TempInkLayer";
+import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
+import { getMoodboard, nextZ, useMoodboardStore } from "../../stores/moodboardStore";
+import { toast } from "../../stores/feedbackStore";
 
 interface DialogueCanvasProps {
   conversation: Conversation;
@@ -770,6 +778,81 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   // Ctrl-drag (Cmd-drag on a Mac) on empty canvas draws a new node group.
   const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // --- Background moodboard and pen (#15, #22) -------------------------------
+  const board = useProjectStore((s) => s.project?.moodboards?.find((b) => b.id === conversation.moodboardId));
+  const boardEditable = useCanEditFile(board?.id ?? conversation.id);
+  // Read-only collaborators get a temporary pen, only on an existing background.
+  const tempPen = useTempPen() && !editable && !!board;
+  const canDraw = (editable && boardEditable) || tempPen;
+  const [penMode, setPenMode] = useState<DrawMode | null>(null);
+  // The drawing bar sits next to the node toolbar and can be switched off.
+  const [penBar, setPenBar] = useState(() => localStorage.getItem("fw_pen_bar") !== "off");
+  const togglePenBar = useCallback(() => {
+    setPenBar((on) => {
+      localStorage.setItem("fw_pen_bar", on ? "off" : "on");
+      return !on;
+    });
+    setPenMode(null);
+    playUiSound("click");
+  }, []);
+  const [boardHidden, setBoardHidden] = useState(false);
+  const drawStyle = useMoodboardStore((s) => s.drawStyle);
+  const setDrawStyle = useMoodboardStore((s) => s.setDrawStyle);
+  const boardStrokes = useMemo(
+    () => (board && !boardHidden ? [...board.strokes].sort((a, b) => a.z - b.z) : []),
+    [board, boardHidden]
+  );
+  const choosePen = useCallback((m: DrawMode | null) => {
+    setPenMode(m);
+    if (m) setBoardHidden(false);
+  }, []);
+  const commitStroke = useCallback(
+    (stroke: NewStroke) => {
+      if (tempPen) {
+        if (board) addTempStroke(board.id, stroke);
+        return;
+      }
+      const { createMoodboard, put } = useMoodboardStore.getState();
+      let id = conversation.moodboardId && getMoodboard(conversation.moodboardId) ? conversation.moodboardId : null;
+      if (!id) {
+        // First stroke on a conversation without a background: give it one.
+        const title = `${conversation.title} board`;
+        id = createMoodboard(title, { open: false });
+        useConversationStore.getState().updateConversationDetails(conversation.id, { moodboardId: id });
+        toast(`Your drawing went on a new moodboard, "${title}", now this conversation's background.`, "info");
+      }
+      const target = getMoodboard(id);
+      if (!target) return;
+      put(id, "strokes", [{ id: uuidv4(), ...stroke, z: nextZ(target) }]);
+    },
+    [conversation.id, conversation.moodboardId, conversation.title, tempPen, board]
+  );
+  const eraseStrokes = useCallback(
+    (ids: string[]) => {
+      if (board) useMoodboardStore.getState().remove(board.id, "strokes", ids);
+    },
+    [board]
+  );
+  // D pen, Shift+D highlighter, E eraser, Escape puts the pen down.
+  useEffect(() => {
+    if (!canDraw || !penBar) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      if (!wrapperRef.current?.isConnected) return;
+      const k = e.key.toLowerCase();
+      const next: DrawMode | null | undefined =
+        k === "d" ? (e.shiftKey && !tempPen ? "highlight" : "draw") : k === "e" && !tempPen ? "eraser" : k === "escape" && penMode ? null : undefined;
+      if (next === undefined) return;
+      e.preventDefault();
+      playUiSound("select");
+      choosePen(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canDraw, penBar, tempPen, penMode, choosePen]);
   const [draft, setDraft] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
   useEffect(() => {
     const el = wrapperRef.current;
@@ -992,11 +1075,28 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }), "dblclick")
       }
     >
-      {editable ? (
-        <NodeToolbar onAddNode={handleAddNodeFromToolbar} />
-      ) : (
-        <ReadOnlyBadge locked={locked} />
+      {!editable && <ReadOnlyBadge locked={locked} />}
+      <div className={`fw-canvas-topbar absolute ${editable ? "top-3" : "top-11"} left-1/2 -translate-x-1/2 z-10 flex items-start gap-2 whitespace-nowrap w-max`}>
+      {editable && (
+        <NodeToolbar onAddNode={handleAddNodeFromToolbar} drawingOn={penBar} onToggleDrawing={togglePenBar} />
       )}
+      {penBar && (canDraw || board) && (
+        <PenToolbar
+          tempPen={tempPen}
+          mode={canDraw ? penMode : null}
+          onMode={choosePen}
+          style={drawStyle}
+          onStyle={setDrawStyle}
+          boardTitle={board?.title ?? null}
+          hidden={boardHidden}
+          onToggleHidden={() => {
+            setBoardHidden((h) => !h);
+            setPenMode(null);
+          }}
+          canDraw={canDraw}
+        />
+      )}
+      </div>
 
       <GraphFlowContext.Provider value={flow}>
       <ReactFlow
@@ -1026,6 +1126,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         className="bg-fw-canvas"
         connectionLineStyle={{ stroke: "rgb(var(--fw-accent-hover))", strokeWidth: 2 }}
       >
+        {board && !boardHidden && <BoardBackdrop board={board} dimmed={!penMode} />}
+        {board && !boardHidden && <TempInkLayer boardId={board.id} zIndex={1} />}
+        <DrawLayer
+          target={wrapperRef}
+          mode={canDraw ? penMode : null}
+          style={drawStyle}
+          strokes={boardStrokes}
+          onCommit={commitStroke}
+          onErase={eraseStrokes}
+          hoverDelete={canDraw && !tempPen && !!board && !boardHidden}
+        />
         <ViewportPortal>
           {ghosts.map((g) => (
             <DeleteGhost key={g.key} ghost={g} />

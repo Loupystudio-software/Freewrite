@@ -2,6 +2,8 @@ import React from "react";
 import type { Conversation } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
+import { useMoodboardStore } from "../../stores/moodboardStore";
+import { ExternalLink } from "lucide-react";
 
 interface ConversationInspectorProps {
   conversation: Conversation;
@@ -120,6 +122,7 @@ export function ConversationInspector({ conversation }: ConversationInspectorPro
           </select>
         </div>
 
+        <BackgroundPicker conversation={conversation} />
       </div>
 
       <hr className="border-fw-border" />
@@ -147,6 +150,54 @@ export function ConversationInspector({ conversation }: ConversationInspectorPro
           <span className="font-semibold text-fw-text">{conversation.notes.length}</span>
         </div>
       </div>
+    </div>
+  );
+}
+
+const NEW_BOARD = "__new__";
+
+/** The moodboard shown behind this conversation's nodes, also where its pen draws (#15). */
+function BackgroundPicker({ conversation }: { conversation: Conversation }) {
+  const updateConversation = useConversationStore((s) => s.updateConversationDetails);
+  const project = useProjectStore((s) => s.project);
+  const { createMoodboard, openMoodboard } = useMoodboardStore();
+  const boards = project?.moodboards ?? [];
+  const current = boards.find((b) => b.id === conversation.moodboardId);
+  return (
+    <div>
+      <label className="text-fw-muted block mb-1">Background moodboard</label>
+      <div className="flex gap-1">
+        <select
+          value={current?.id ?? ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            const id = v === NEW_BOARD ? createMoodboard(`${conversation.title} board`, { open: false }) : v || null;
+            updateConversation(conversation.id, { moodboardId: id });
+          }}
+          className="min-w-0 flex-1 bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
+        >
+          <option value="">(None)</option>
+          {boards.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.title}
+            </option>
+          ))}
+          <option value={NEW_BOARD}>+ New moodboard</option>
+        </select>
+        {current && (
+          <button
+            type="button"
+            onClick={() => openMoodboard(current.id)}
+            title="Open this moodboard"
+            className="shrink-0 rounded border border-fw-border px-2 text-fw-muted hover:text-fw-text hover:border-fw-accent"
+          >
+            <ExternalLink size={12} />
+          </button>
+        )}
+      </div>
+      <p className="mt-1 text-[10px] text-fw-muted/70 leading-relaxed">
+        Shown behind the nodes. The canvas pen draws on it, and it can be shared by several conversations.
+      </p>
     </div>
   );
 }

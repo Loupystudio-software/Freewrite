@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
-import { importEntryProjectFromDS4UAsset, type Conversation } from "@freewrite/core";
+import { importEntryProjectFromDS4UAsset, type Conversation, type Moodboard, type NarrativeDocument } from "@freewrite/core";
 import {
   ChevronRight,
   Folder,
@@ -13,11 +13,13 @@ import {
   MapPin,
   Lock,
   Unlock,
+  Palette,
 } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
+import { useMoodboardStore } from "../../stores/moodboardStore";
 import { openProjectFile } from "../../features/storage/fileSystemAccess";
 import { playFoldSound, playUiSound } from "../../features/audio/uiSounds";
 import { toast, confirmAction } from "../../stores/feedbackStore";
@@ -312,6 +314,7 @@ export function Sidebar({
   const { activeDocumentId, viewMode, openDocument, deleteDocument } =
     useDocumentStore();
   const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
+  const { activeMoodboardId, openMoodboard, deleteMoodboard } = useMoodboardStore();
   const rumbles = useSidebarRumbles();
   const occupants = useFileOccupants();
   const hoverFile = useHoverTypingSound();
@@ -347,14 +350,21 @@ export function Sidebar({
   };
   const conversations = project?.conversations;
   const documents = project?.documents;
+  const moodboards = project?.moodboards;
   const locations = project?.locations;
   const conversationTree = useMemo(
     () => buildPathTree(conversations ?? [], (c) => c.title, CONVERSATION_SEPARATOR),
     [conversations]
   );
+  // Moodboards are their own type but live with documents, in the same folders.
   const documentTree = useMemo(
-    () => buildPathTree(documents ?? [], (d) => d.title, NAME_SEPARATOR),
-    [documents]
+    () =>
+      buildPathTree<NarrativeDocument | Moodboard>(
+        [...(documents ?? []), ...(moodboards ?? [])],
+        (d) => d.title,
+        NAME_SEPARATOR
+      ),
+    [documents, moodboards]
   );
   const locationTree = useMemo(
     () => buildPathTree(locations ?? [], (l) => l.name, NAME_SEPARATOR),
@@ -363,7 +373,10 @@ export function Sidebar({
   // Opening a file from elsewhere (a jump link, the issues bar) unfolds the
   // folders around it so the highlighted row is visible.
   const activeTitle = conversations?.find((c) => c.id === activeConversationId)?.title;
-  const activeDocTitle = documents?.find((d) => d.id === activeDocumentId)?.title;
+  const activeDocTitle =
+    viewMode === "moodboard"
+      ? moodboards?.find((b) => b.id === activeMoodboardId)?.title
+      : documents?.find((d) => d.id === activeDocumentId)?.title;
   const activeLocName = locations?.find((l) => l.id === activeLocationId)?.name;
   useEffect(() => {
     const ancestors = [
@@ -378,7 +391,49 @@ export function Sidebar({
       for (const a of ancestors) next.delete(a);
       return next;
     });
-  }, [activeConversationId, activeTitle, activeDocumentId, activeDocTitle, activeLocationId, activeLocName]);
+  }, [activeConversationId, activeTitle, activeDocumentId, activeMoodboardId, activeDocTitle, activeLocationId, activeLocName]);
+  const renderBoard = (board: Moodboard, segment: string, depth: number) => {
+    const isActive = viewMode === "moodboard" && board.id === activeMoodboardId;
+    return (
+      <li
+        key={board.id}
+        onClick={() => openMoodboard(board.id)}
+        {...hoverProps(board.id)}
+        style={{ paddingLeft: 8 + depth * INDENT }}
+        className={`${rumbles[board.id] ? "fw-rumble " : ""}group flex items-center justify-between pr-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
+          isActive ? "bg-fw-bg text-pink-400 font-medium border-l-2 border-pink-400" : "text-fw-text hover:bg-fw-bg"
+        }`}
+        title={`${board.title} (moodboard)`}
+      >
+        <div className="flex items-center gap-1.5 truncate">
+          <Palette size={13} className="shrink-0 opacity-70 text-pink-400" />
+          <span className="truncate">{segment}</span>
+          {badge(board.id)}
+          <RumbleDot rumble={rumbles[board.id]} />
+        </div>
+        <FileActions
+          fileId={board.id}
+          kind="moodboard"
+          onDelete={(e) => {
+            e.stopPropagation();
+            const users = (project?.conversations ?? []).filter((c) => c.moodboardId === board.id).length;
+            void confirmAction({
+              title: "Delete moodboard?",
+              message: `"${board.title}" will be removed from the project${
+                users ? `, and from the background of ${users} conversation${users > 1 ? "s" : ""}` : ""
+              }.`,
+              confirmLabel: "Delete",
+              danger: true,
+            }).then((ok) => {
+              if (!ok) return;
+              deleteMoodboard(board.id);
+              playUiSound("delete");
+            });
+          }}
+        />
+      </li>
+    );
+  };
   const groupExtras = (ids: string[]) => {
     // A folded folder still shows who works inside it.
     const seen = new Map<string, FileOccupant>();
@@ -548,14 +603,14 @@ export function Sidebar({
                 <button
                   onClick={onNewDocument}
                   className="p-1 text-fw-muted hover:text-sky-400 transition-colors"
-                  title="New Narrative Document"
+                  title="New document or moodboard"
                 >
                   <Plus size={14} />
                 </button>
               )
             }
           >
-            {(project.documents || []).length === 0 ? (
+            {(project.documents || []).length === 0 && (project.moodboards || []).length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No documents yet.
                 {onNewDocument && (
@@ -577,6 +632,7 @@ export function Sidebar({
                 onToggleGroup={toggleGroup}
                 renderGroupExtras={(docs) => groupExtras(docs.map((d) => d.id))}
                 renderLeaf={(doc, segment, depth) => {
+                  if ("items" in doc) return renderBoard(doc, segment, depth);
                   const isActive =
                     viewMode === "document" && doc.id === activeDocumentId;
                   return (

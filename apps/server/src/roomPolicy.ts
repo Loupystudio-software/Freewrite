@@ -26,7 +26,7 @@ const ROLES: Role[] = ["reader", "writer", "manager", "host"];
 const RANK: Record<Role, number> = { reader: 0, writer: 1, manager: 2, host: 3 };
 
 /** Top-level shared maps whose keys are files. */
-const FILE_ROOTS = ["conversations", "documents", "locations"] as const;
+const FILE_ROOTS = ["conversations", "documents", "locations", "moodboards"] as const;
 
 interface RoomState {
   hostUserId: string;

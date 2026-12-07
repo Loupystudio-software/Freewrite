@@ -97,6 +97,8 @@ export const EntryConversationSchema = z.object({
   actorId: z.string().uuid().nullable().default(null),
   conversantId: z.string().uuid().nullable().default(null),
   locationId: z.string().uuid().nullable().optional(),
+  /** Moodboard shown behind the nodes, also where the canvas pen draws (#15). Never exported. */
+  moodboardId: z.string().uuid().nullable().optional(),
   entries: z.array(EntrySchema).default([]),
   links: z.array(LinkSchema).default([]),
   notes: z.array(NoteSchema).default([]),

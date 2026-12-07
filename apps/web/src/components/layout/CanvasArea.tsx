@@ -6,6 +6,8 @@ import { useLocationStore } from "../../stores/locationStore";
 import { DialogueCanvas } from "../canvas/DialogueCanvas";
 import { DocumentEditor } from "../documents/DocumentEditor";
 import { LocationEditor } from "../locations/LocationEditor";
+import { MoodboardEditor } from "../moodboard/MoodboardEditor";
+import { useMoodboardStore } from "../../stores/moodboardStore";
 import { MessageSquarePlus, FileText, MapPin } from "lucide-react";
 
 interface CanvasAreaProps {
@@ -23,6 +25,8 @@ export function CanvasArea({
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const { activeDocumentId, viewMode } = useDocumentStore();
   const activeLocationId = useLocationStore((s) => s.activeLocationId);
+  const activeMoodboardId = useMoodboardStore((s) => s.activeMoodboardId);
+  const activeBoard = project?.moodboards?.find((b) => b.id === activeMoodboardId);
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
   const activeDoc = project?.documents?.find((d) => d.id === activeDocumentId);
   const activeLoc = project?.locations?.find((l) => l.id === activeLocationId);
@@ -56,6 +60,10 @@ export function CanvasArea({
 
   if (viewMode === "document" && activeDoc) {
     return <DocumentEditor key={activeDoc.id} document={activeDoc} project={project} />;
+  }
+
+  if (viewMode === "moodboard" && activeBoard) {
+    return <MoodboardEditor key={activeBoard.id} board={activeBoard} project={project} />;
   }
 
   if (viewMode === "location" && activeLoc) {

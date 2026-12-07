@@ -16,6 +16,9 @@ import {
   removeDocumentFromYDoc,
   syncLocationToYDoc,
   removeLocationFromYDoc,
+  syncMoodboardToYDoc,
+  removeMoodboardFromYDoc,
+  syncMoodboardPartsToYDoc,
   syncProjectGlobalsToYDoc,
   syncConversationToYDoc,
   removeConversationFromYDoc,
@@ -26,6 +29,10 @@ import {
   type Frame,
   type NarrativeDocument,
   type Location,
+  type Moodboard,
+  type MoodboardItem,
+  type MoodboardLink,
+  type MoodboardStroke,
   type Conversation,
 } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
@@ -82,7 +89,26 @@ export interface Collaborator {
   dragging?: boolean;
   /** Has been writing steadily for a while. */
   streak?: boolean;
+  /** Temporary pen strokes (read-only collaborators), on one moodboard. */
+  ink?: TempInk | null;
 }
+
+/** A stroke of the temporary pen: shared over awareness only, never saved. */
+export interface TempInkStroke {
+  id: string;
+  points: [number, number, number][];
+  color: string;
+  size: number;
+}
+
+export interface TempInk {
+  boardId: string;
+  strokes: TempInkStroke[];
+}
+
+/** How long temporary pen strokes last (seconds), set by the host per room. */
+export const TEMP_INK_LIFETIMES = [10, 30, 60, 120, 300] as const;
+export const DEFAULT_TEMP_INK_SECONDS = 30;
 
 /** Cursor update rates (per second) the session can be set to. */
 export const CURSOR_RATES = [5, 10, 20, 30] as const;
@@ -182,6 +208,7 @@ class CollaborationManager {
         old.actorId === conv.actorId &&
         old.conversantId === conv.conversantId &&
         old.locationId === conv.locationId &&
+        old.moodboardId === conv.moodboardId &&
         old.externalId === conv.externalId &&
         old.fields === conv.fields &&
         old.metadata === conv.metadata
@@ -375,6 +402,17 @@ class CollaborationManager {
     this.doc.getMap("session").set("cursorRate", rate);
   }
 
+  /** Lifetime of temporary pen strokes in this room, in seconds. */
+  public getTempInkSeconds(): number {
+    const s = this.doc?.getMap("session").get("tempInkSeconds");
+    return typeof s === "number" && s > 0 ? s : DEFAULT_TEMP_INK_SECONDS;
+  }
+
+  public setTempInkSeconds(seconds: number): void {
+    if (!this.doc || !this.can("session")) return;
+    this.doc.getMap("session").set("tempInkSeconds", seconds);
+  }
+
   /**
    * The graph flow the host set for everyone in the room (issue #75), or null
    * when each person uses their own. Stored in the shared doc like the cursor rate.
@@ -498,6 +536,7 @@ class CollaborationManager {
         const convsMap = doc.getMap("conversations");
         const docsMap = doc.getMap("documents");
         const locsMap = doc.getMap("locations");
+        const boardsMap = doc.getMap("moodboards");
         const actorsMap = doc.getMap("actors");
 
         const hasRemoteData =
@@ -505,6 +544,7 @@ class CollaborationManager {
           convsMap.size > 0 ||
           docsMap.size > 0 ||
           locsMap.size > 0 ||
+          boardsMap.size > 0 ||
           actorsMap.size > 0;
 
         const replacing = replaceRoom && !!project;
@@ -562,6 +602,7 @@ class CollaborationManager {
         ...project.conversations.map((c) => c.id),
         ...(project.documents ?? []).map((d) => d.id),
         ...(project.locations ?? []).map((l) => l.id),
+        ...(project.moodboards ?? []).map((b) => b.id),
       ]);
       const locks = doc.getMap("locks");
       for (const id of Array.from(locks.keys())) if (!keep.has(id)) locks.delete(id);
@@ -673,6 +714,7 @@ class CollaborationManager {
     action?: PresenceAction | null;
     dragging?: boolean;
     streak?: boolean;
+    ink?: TempInk | null;
   }): void {
     if (this.provider?.awareness) {
       const currentState = this.provider.awareness.getLocalState() || {};
@@ -761,6 +803,27 @@ class CollaborationManager {
     this.unlockRemoved(locationId);
   }
 
+  public syncMoodboard(board: Moodboard): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", board.id)) return;
+    syncMoodboardToYDoc(this.doc, board);
+  }
+
+  public removeMoodboard(boardId: string): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("delete", boardId)) return;
+    removeMoodboardFromYDoc(this.doc, boardId);
+    this.unlockRemoved(boardId);
+  }
+
+  /** Writes or deletes (value null) items, links or strokes of a moodboard. */
+  public syncMoodboardParts(
+    boardId: string,
+    part: "items" | "links" | "strokes",
+    changes: ReadonlyArray<{ id: string; value: MoodboardItem | MoodboardLink | MoodboardStroke | null }>
+  ): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !changes.length || !this.guard("edit", boardId)) return;
+    syncMoodboardPartsToYDoc(this.doc, boardId, part, changes);
+  }
+
   /** A deleted file's lock would otherwise linger. */
   private unlockRemoved(fileId: string): void {
     if (this.isLocked(fileId)) this.setFileLocked(fileId, false);
@@ -779,7 +842,8 @@ class CollaborationManager {
         projectMap.has("id") ||
         remoteProject.conversations.length > 0 ||
         remoteProject.documents.length > 0 ||
-        remoteProject.locations.length > 0;
+        remoteProject.locations.length > 0 ||
+        remoteProject.moodboards.length > 0;
 
       if (hasData) {
         useProjectStore.setState({
@@ -854,6 +918,7 @@ class CollaborationManager {
           trail: typeof user.trail === "string" ? user.trail : undefined,
           dragging: state.dragging === true,
           streak: state.streak === true,
+          ink: state.ink && typeof state.ink.boardId === "string" && Array.isArray(state.ink.strokes) ? state.ink : null,
         });
       }
     });

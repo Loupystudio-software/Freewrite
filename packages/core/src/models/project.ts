@@ -4,6 +4,7 @@ import { VariableSchema } from "./variable.js";
 import { ItemSchema } from "./item.js";
 import { DocumentSchema } from "./document.js";
 import { LocationSchema } from "./location.js";
+import { MoodboardSchema } from "./moodboard.js";
 import { LuaSettingsSchema } from "./luaSettings.js";
 import { SequencerSettingsSchema } from "./sequencerSettings.js";
 
@@ -23,6 +24,8 @@ export const ProjectBaseSchema = z.object({
   items: z.array(ItemSchema).default([]),
   locations: z.array(LocationSchema).default([]),
   documents: z.array(DocumentSchema).default([]),
+  /** Moodboards (issue #22), listed with documents but a type of their own. */
+  moodboards: z.array(MoodboardSchema).default([]),
   /** Custom Lua functions and third-party Lua packs (issue #21). */
   lua: LuaSettingsSchema.default({}),
   /** Third-party sequencer packs, custom commands and shortcuts. */

@@ -139,6 +139,7 @@ export function readChatMapperXMLDatabase(xmlText: string): ImportedDatabase {
     items: [],
     locations: [],
     documents: [],
+    moodboards: [],
     lua: { customFunctions: [], enabledPacks: [] },
     sequencer: { enabledPacks: [], customCommands: [], shortcuts: [] },
     metadata: {
