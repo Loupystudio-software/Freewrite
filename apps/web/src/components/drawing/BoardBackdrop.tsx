@@ -3,22 +3,24 @@ import { useViewport } from "@xyflow/react";
 import { moodboardColor, type Moodboard, type MoodboardItem } from "@freewrite/core";
 import { Film } from "lucide-react";
 import { PlacedStroke, strokeBox } from "./StrokeSvg";
-import { boxEdgePoint, dashArray, mediaKind, type Bounds } from "../../features/drawing/drawing";
+import { boxEdgePoint, dashArray, itemDisplaySize, mediaKind, type Bounds } from "../../features/drawing/drawing";
 import { inkColor } from "../../features/drawing/strokePath";
 import { youTubeThumbnail } from "../../features/drawing/mediaFiles";
 import { useProjectStore } from "../../stores/projectStore";
 import { MarkdownRenderer } from "../documents/markdownRenderer";
 
-const box = (i: MoodboardItem): Bounds => ({ x: i.position.x, y: i.position.y, width: i.size.width, height: i.size.height });
+// Same box the editor shows (videos saved tiny by an early build are repaired).
+const box = (i: MoodboardItem): Bounds => ({ x: i.position.x, y: i.position.y, ...itemDisplaySize(i.type, i.size) });
 
 function BackdropItem({ item }: { item: MoodboardItem }) {
   const project = useProjectStore((s) => s.project);
+  const b = box(item);
   const style: React.CSSProperties = {
     position: "absolute",
-    left: item.position.x,
-    top: item.position.y,
-    width: item.size.width,
-    height: item.size.height,
+    left: b.x,
+    top: b.y,
+    width: b.width,
+    height: b.height,
     zIndex: item.z,
   };
   if (item.type === "note") {
@@ -32,15 +34,15 @@ function BackdropItem({ item }: { item: MoodboardItem }) {
     );
   }
   if (item.type === "image") {
-    return item.url ? <img src={item.url} alt="" draggable={false} className="rounded-md object-cover" style={style} /> : null;
+    return item.url ? <img src={item.url} alt="" draggable={false} className="rounded-md object-cover max-w-none" style={style} /> : null;
   }
   const thumb = mediaKind(item.url) === "youtube" ? youTubeThumbnail(item.url) : null;
   return (
     <div className="rounded-md bg-black overflow-hidden flex items-center justify-center" style={style}>
       {thumb ? (
-        <img src={thumb} alt="" draggable={false} className="h-full w-full object-cover" />
+        <img src={thumb} alt="" draggable={false} className="h-full w-full max-w-none object-cover" />
       ) : item.url ? (
-        <video src={item.url} preload="metadata" muted className="h-full w-full object-contain" />
+        <video src={item.url} preload="metadata" muted playsInline className="block h-full w-full max-w-none object-contain" />
       ) : null}
       <Film size={20} className="absolute text-white/70" />
     </div>
