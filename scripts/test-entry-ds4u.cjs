@@ -63,6 +63,8 @@ const rich = EntryProjectSchema.parse({
         link(203, 101, 104, { priority: "BelowNormal" }),
         link(204, 104, 105),
         link(205, 105, 301, { destConversationId: id(901) }),
+        // DS4U "link to conversation": another conversation's START.
+        link(206, 103, 300, { destConversationId: id(901) }),
       ],
       notes: [{ id: id(250), position: { x: 0, y: 0 }, text: "SECRET NOTE never exported" }],
     },
@@ -142,8 +144,8 @@ test("XML round trip keeps every DS4U field", () => {
 
 test("exporting some conversations drops links into the others", () => {
   const out = exportEntryProjectToDialogueSystemCSV(rich, { conversationIds: [id(900)] });
-  assert.strictEqual(out.warnings.length, 1);
-  assert.ok(out.warnings[0].includes('"Forge"'));
+  assert.strictEqual(out.warnings.length, 2);
+  assert.ok(out.warnings.every((w) => w.includes('"Forge"')));
   const back = importEntryProjectFromDialogueSystemCSV(out.content);
   assert.strictEqual(back.project.conversations.length, 1);
   assert.deepStrictEqual(checkEntryProject(back.project), []);

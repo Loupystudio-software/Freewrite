@@ -242,7 +242,7 @@ function coreNodesToRF(
         coreNode: null,
         link,
         targetTitle: target?.title,
-        targetText: dest ? (dest.kind === "start" ? "START" : dest.menuText || dest.dialogueText || dest.description) : undefined,
+        targetText: dest ? (dest.kind === "start" ? "From the START" : dest.menuText || dest.dialogueText || dest.description) : undefined,
         targetConversationId: target?.id,
       } satisfies CanvasNodeData,
       draggable: false,

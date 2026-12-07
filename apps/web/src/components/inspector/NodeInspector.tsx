@@ -13,7 +13,9 @@ import { useProjectStore } from "../../stores/projectStore";
 import { LuaField } from "../lua/LuaField";
 import { SequenceField } from "../sequence/SequenceField";
 import { FRAME_COLORS, frameRgb } from "../canvas/nodes/FrameNode";
-import { Trash2, Code, Film, Plus, FileText, Sparkles, ArrowRight, Info } from "lucide-react";
+import { Trash2, Code, Film, Plus, FileText, Sparkles, ArrowRight, Info, Link2 } from "lucide-react";
+import { LinkTargetPicker, defaultTarget, type LinkTarget } from "./LinkTargetPicker";
+import { toast } from "../../stores/feedbackStore";
 
 const input =
   "w-full bg-fw-bg border border-fw-border rounded px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent";
@@ -44,9 +46,11 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
   const target = (destConv: string | null, destEntry: string) => {
     const conv = destConv ? project?.conversations.find((c) => c.id === destConv) : conversation;
     const e = conv?.entries.find((x) => x.id === destEntry);
-    return conv && conv.id !== conversation.id ? `${conv.title}: ${entryLabel(e, 28)}` : entryLabel(e);
+    if (conv && conv.id !== conversation.id) return e?.kind === "start" ? `${conv.title} (START)` : `${conv.title}: ${entryLabel(e, 28)}`;
+    return entryLabel(e);
   };
 
+  const [linking, setLinking] = React.useState(false);
   const insertTag = (tag: string) => updateNode(node.id, { dialogueText: (node.dialogueText || "") + tag });
 
   return (
@@ -265,13 +269,27 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
       )}
 
       <div className="pt-3 border-t border-fw-border">
-        <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider block mb-1.5">
-          Links ({outgoing.length})
-        </span>
+        <div className="flex items-center justify-between mb-1.5">
+          <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider">Links ({outgoing.length})</span>
+          {!linking && (
+            <button
+              type="button"
+              onClick={() => setLinking(true)}
+              title="Link to an entry of this or another conversation"
+              className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 bg-fw-bg border border-fw-border rounded hover:bg-fw-panel text-fw-accent transition-colors"
+            >
+              <Link2 size={10} /> Link to…
+            </button>
+          )}
+        </div>
+        {linking && <NewLinkForm node={node} conversation={conversation} onDone={() => setLinking(false)} />}
         {outgoing.length === 0 ? (
-          <div className="text-[10px] text-fw-muted italic">
-            No links. Drag from the bottom handle to an entry, or to empty space to create one.
-          </div>
+          !linking && (
+            <div className="text-[10px] text-fw-muted italic">
+              No links. Drag from the bottom handle to an entry, or to empty space to create one, or use Link to… for
+              another conversation.
+            </div>
+          )
         ) : (
           <div className="space-y-1">
             {outgoing.map((l) => (
@@ -426,6 +444,71 @@ export function FrameInspector({ frame }: { frame: Frame }) {
         the canvas draws a new group; Ctrl+G groups the selected nodes. Groups only organize the canvas: they never
         change the dialogue and are not exported. For a DS4U group entry (links behind one condition), add a Group
         entry instead.
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "Link to…" form: picks a conversation (nested on "/") and one of its
+ * entries, then adds the link. Another conversation starts on its START,
+ * DS4U's way of linking to a whole conversation.
+ */
+function NewLinkForm({ node, conversation, onDone }: { node: Entry; conversation: Conversation; onDone: () => void }) {
+  const { addConnection, setSelectedConnectionId } = useConversationStore();
+  const project = useProjectStore((s) => s.project);
+  const [target, setTarget] = React.useState<LinkTarget | null>(() => {
+    const others = (project?.conversations ?? []).filter((c) => c.id !== conversation.id);
+    for (const c of [...others, conversation]) {
+      const t = defaultTarget(c, conversation, node);
+      if (t) return t;
+    }
+    return null;
+  });
+
+  const formRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, []);
+
+  const add = () => {
+    if (!target) return;
+    const destConv = target.conversationId === conversation.id ? null : target.conversationId;
+    const exists = conversation.links.find(
+      (l) => l.sourceEntryId === node.id && l.destEntryId === target.entryId && (l.destConversationId ?? null) === destConv
+    );
+    if (exists) {
+      toast("This entry already links there.");
+      setSelectedConnectionId(exists.id);
+      return;
+    }
+    addConnection(node.id, target.entryId, destConv);
+    onDone();
+  };
+
+  return (
+    <div ref={formRef} className="fw-pop-in mb-2 space-y-2 rounded border border-fw-accent/50 bg-fw-bg/60 p-2">
+      {target ? (
+        <LinkTargetPicker project={project} conversation={conversation} source={node} value={target} onChange={setTarget} />
+      ) : (
+        <div className="text-[10px] text-fw-muted italic">There is no other entry to link to yet.</div>
+      )}
+      <div className="flex justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={onDone}
+          className="px-2 py-0.5 rounded border border-fw-border text-fw-muted hover:text-fw-text"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={add}
+          disabled={!target}
+          className="px-2 py-0.5 rounded bg-fw-accent text-white hover:bg-fw-accent-hover disabled:opacity-40"
+        >
+          Add link
+        </button>
       </div>
     </div>
   );
