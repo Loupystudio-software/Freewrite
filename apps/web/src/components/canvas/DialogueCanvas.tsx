@@ -4,6 +4,7 @@ import {
   ReactFlowProvider,
   Background,
   Controls,
+  ControlButton,
   MiniMap,
   BackgroundVariant,
   useReactFlow,
@@ -388,6 +389,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   );
   const nodesInitialized = useNodesInitialized();
   const snapToGrid = useSettingsStore((s) => s.snapToGrid);
+  const showMinimap = useSettingsStore((s) => s.showMinimap);
+  const toggleMinimap = useSettingsStore((s) => s.toggleMinimap);
 
   const placeOnGrid = useCallback(
     (pos: { x: number; y: number }) =>
@@ -1018,12 +1021,25 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           color="rgb(var(--fw-canvas-dot))"
           bgColor="var(--fw-canvas-bg)"
         />
-        <Controls className="!bg-fw-panel !border-fw-border !fill-fw-text !shadow-md" />
-        <MiniMap
-          nodeColor={(n) => (n.type === "frame" ? "rgba(100, 116, 139, 0.25)" : NODE_COLORS[n.type ?? ""] ?? "#666666")}
-          className="!bg-fw-panel !border-fw-border"
-          maskColor="var(--fw-minimap-mask)"
-        />
+        <Controls className="fw-canvas-controls !bg-fw-panel !border-fw-border !fill-fw-text !shadow-md">
+          {/* Placed between zoom out and fit view by CSS order (index.css). */}
+          <ControlButton
+            onClick={toggleMinimap}
+            className="fw-minimap-toggle"
+            title={showMinimap ? "Hide minimap" : "Show minimap"}
+            aria-label={showMinimap ? "Hide minimap" : "Show minimap"}
+            aria-pressed={showMinimap}
+          >
+            <MinimapIcon hidden={!showMinimap} />
+          </ControlButton>
+        </Controls>
+        {showMinimap && (
+          <MiniMap
+            nodeColor={(n) => (n.type === "frame" ? "rgba(100, 116, 139, 0.25)" : NODE_COLORS[n.type ?? ""] ?? "#666666")}
+            className="!bg-fw-panel !border-fw-border"
+            maskColor="var(--fw-minimap-mask)"
+          />
+        )}
       </ReactFlow>
 
       <CanvasOffscreenPings workspace={workspace} />
@@ -1041,6 +1057,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         />
       )}
     </div>
+  );
+}
+
+/** Map icon for the minimap toggle, struck through while the minimap is hidden. Filled like React Flow's own control icons. */
+function MinimapIcon({ hidden }: { hidden: boolean }) {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M4 6h24v20H4V6zm3 3v14h18V9H7z" />
+      <path d="M15 16h8v5h-8z" />
+      {hidden && <path d="M5.4 3.6l23 23-1.8 1.8-23-23z" />}
+    </svg>
   );
 }
 

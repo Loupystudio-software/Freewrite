@@ -448,6 +448,11 @@ button:not(:disabled):active,
 [data-theme="focused"] .fw-chrome:focus-within {
   opacity: 1;
 }
+/* Canvas controls: zoom in, zoom out, minimap toggle, fit view, lock. */
+.fw-canvas-controls .react-flow__controls-fitview { order: 2; }
+.fw-canvas-controls .react-flow__controls-interactive { order: 3; }
+.fw-canvas-controls .fw-minimap-toggle { order: 1; }
+
 [data-theme="focused"] .react-flow__minimap {
   display: none;
 }
