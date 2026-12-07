@@ -28,11 +28,11 @@ import type {
 } from "@freewrite/core";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useConversationStore } from "../../stores/conversationStore";
-import { useLocationStore } from "../../stores/locationStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
-import { MarkdownRenderer, type EntityLinkTarget } from "./markdownRenderer";
+import { MarkdownRenderer } from "./markdownRenderer";
 import { EntityReferenceModal } from "./EntityReferenceModal";
+import { openEntityLink } from "./entityLinks";
 import { convertSectionToConversation } from "./convertToFlow";
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
@@ -90,8 +90,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
     setViewMode,
   } = useDocumentStore();
 
-  const { openConversation, setSelectedNodeId } = useConversationStore();
-  const { openLocation } = useLocationStore();
+  const { openConversation } = useConversationStore();
   const { addConversation } = useProjectStore();
 
   const [chosenMode, setMode] = useState<EditorMode>("split");
@@ -165,20 +164,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
     updateSection(document.id, section.id, { content: lines.join("\n") });
   };
 
-  const handleEntityClick = (target: EntityLinkTarget) => {
-    if (target.kind === "conv") {
-      openConversation(target.id);
-      setViewMode("canvas");
-    } else if (target.kind === "node") {
-      openConversation(target.id);
-      if (target.secondaryId) {
-        setSelectedNodeId(target.secondaryId);
-      }
-      setViewMode("canvas");
-    } else if (target.kind === "loc") {
-      openLocation(target.id);
-    }
-  };
+  const handleEntityClick = openEntityLink;
 
   const handleConvertToFlow = (section: DocumentSection) => {
     const conv = convertSectionToConversation(

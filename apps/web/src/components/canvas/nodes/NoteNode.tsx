@@ -1,16 +1,39 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useRef } from "react";
+import { createPortal } from "react-dom";
 import { ReadOnlyContext } from "../../../features/collaboration/roles";
 import { type NodeProps } from "@xyflow/react";
 import type { Note } from "@freewrite/core";
-import { StickyNote } from "lucide-react";
+import { AtSign, StickyNote } from "lucide-react";
 import { useConversationStore } from "../../../stores/conversationStore";
+import { useProjectStore } from "../../../stores/projectStore";
+import { MarkdownRenderer } from "../../documents/markdownRenderer";
+import { EntityReferenceModal } from "../../documents/EntityReferenceModal";
+import { openEntityLink } from "../../documents/entityLinks";
 
-/** A note for the team. Never exported. */
+/** A note for the team, in Markdown with entity links like documents (#73). Never exported. */
 export function NoteNodeComponent({ data, selected }: NodeProps) {
   const node = (data as { coreNode: Note }).coreNode;
   const updateNote = useConversationStore((s) => s.updateNote);
   const [editing, setEditing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const readOnly = useContext(ReadOnlyContext);
+  const project = useProjectStore((s) => s.project);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  /** Caret when the link picker opened, so the link goes where the writer was. */
+  const caret = useRef<{ start: number; end: number } | null>(null);
+
+  const insertLink = (token: string) => {
+    const text = node?.text || "";
+    const { start, end } = caret.current ?? { start: text.length, end: text.length };
+    updateNote(node.id, { text: text.slice(0, start) + token + text.slice(end) });
+    setPicking(false);
+    setEditing(true);
+    const at = start + token.length;
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(at, at);
+    });
+  };
 
   return (
     <div
@@ -35,24 +58,55 @@ export function NoteNodeComponent({ data, selected }: NodeProps) {
       </div>
 
       {editing ? (
-        <textarea
-          autoFocus
-          rows={4}
-          value={node?.text || ""}
-          onChange={(e) => updateNote(node.id, { text: e.target.value })}
-          onBlur={() => setEditing(false)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setEditing(false);
-            e.stopPropagation();
-          }}
-          className="nodrag nowheel w-full bg-[var(--fw-node-comment-input)] border border-yellow-500/50 rounded p-1.5 text-[11px] text-yellow-100 focus:outline-none resize-y leading-relaxed"
-          placeholder="Write a note..."
-        />
+        <>
+          <textarea
+            ref={textareaRef}
+            autoFocus
+            rows={4}
+            value={node?.text || ""}
+            onChange={(e) => updateNote(node.id, { text: e.target.value })}
+            onBlur={() => setEditing(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setEditing(false);
+              e.stopPropagation();
+            }}
+            className="nodrag nowheel w-full bg-[var(--fw-node-comment-input)] border border-yellow-500/50 rounded p-1.5 text-[11px] text-yellow-100 focus:outline-none resize-y leading-relaxed"
+            placeholder="Write a note... (Markdown)"
+          />
+          <div className="mt-1 flex items-center justify-between text-[9px] text-yellow-500/60">
+            <span>**bold**, *italic*, lists, tables</span>
+            <button
+              type="button"
+              // Keep the textarea's caret: pick before it blurs.
+              onMouseDown={(e) => {
+                e.preventDefault();
+                const el = textareaRef.current;
+                caret.current = el ? { start: el.selectionStart, end: el.selectionEnd } : null;
+                setPicking(true);
+              }}
+              className="nodrag flex items-center gap-0.5 rounded border border-yellow-500/40 px-1 py-0.5 text-yellow-400/90 hover:bg-yellow-500/15"
+              title="Link an actor, conversation, entry, location, quest or variable"
+            >
+              <AtSign size={9} /> Link
+            </button>
+          </div>
+        </>
+      ) : node?.text?.trim() && project ? (
+        <div className="fw-note-markdown text-[11px] text-yellow-100/80 leading-relaxed break-words">
+          <MarkdownRenderer content={node.text} project={project} onEntityClick={openEntityLink} />
+        </div>
       ) : (
         <div className="text-[11px] text-yellow-100/80 italic leading-relaxed whitespace-pre-wrap break-words">
           {node?.text || "Empty note"}
         </div>
       )}
+
+      {picking &&
+        project &&
+        createPortal(
+          <EntityReferenceModal project={project} onSelect={insertLink} onClose={() => setPicking(false)} />,
+          document.body
+        )}
     </div>
   );
 }
