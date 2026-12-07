@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
-import type { Conversation, Entry, Frame, Link, Note, Project } from "@freewrite/core";
+import { isAutoLaidOut, type Conversation, type Entry, type Frame, type Link, type Note, type Project } from "@freewrite/core";
 import { useProjectStore } from "./projectStore";
 import { useDocumentStore } from "./documentStore";
 import { useSettingsStore } from "./settingsStore";
@@ -47,6 +47,12 @@ interface ConversationStoreState {
   moveNode: (nodeId: string, position: { x: number; y: number }) => void;
   /** Moves several canvas items at once (a node group and what it holds). */
   moveNodes: (positions: Record<string, { x: number; y: number }>) => void;
+  /**
+   * Re-centers auto-laid-out entries (from an import) on the grid once their
+   * size is known. They still count as not moved, so exports keep the
+   * positions the file had.
+   */
+  settleAutoLayout: (positions: Record<string, { x: number; y: number }>) => void;
 
   /** Adds a node group (canvas box, never exported); returns its id. */
   addFrame: (rect: { x: number; y: number; width: number; height: number }, title?: string) => string;
@@ -398,6 +404,23 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     for (const e of changedEntries) collaborationManager.syncEntry(activeConversationId, e);
     for (const n of changedNotes) collaborationManager.syncNote(activeConversationId, n);
     for (const f of changedFrames) collaborationManager.syncFrame(activeConversationId, f);
+  },
+
+  settleAutoLayout: (positions) => {
+    const { activeConversationId } = get();
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return;
+    const changed: Entry[] = [];
+    const entries = conv.entries.map((e) => {
+      const position = positions[e.id];
+      if (!position || !isAutoLaidOut(e) || (position.x === e.position.x && position.y === e.position.y)) return e;
+      const next = { ...e, position, metadata: { ...e.metadata, autoLayout: { ...position } } };
+      changed.push(next);
+      return next;
+    });
+    if (!changed.length) return;
+    useProjectStore.getState().updateConversation(activeConversationId, { entries });
+    for (const e of changed) collaborationManager.syncEntry(activeConversationId, e);
   },
 
   addFrame: (rect, title = "Group") => {

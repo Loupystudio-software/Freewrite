@@ -89,7 +89,7 @@ function shape(p) {
         .map((e) => ({
           id: e.externalId, kind: e.kind, actor: e.kind === "start" ? null : actorName(e.actorId ?? c.actorId), conversant: actorName(e.conversantId),
           menu: e.menuText, text: e.dialogueText, cond: e.conditions, script: e.script, seq: e.sequence,
-          fca: e.falseConditionAction, desc: e.description, pos: e.position,
+          fca: e.falseConditionAction, desc: e.description, pos: core.exportPosition(e),
         })),
       links: c.links.map((l) => {
         const dc = l.destConversationId ? p.conversations.find((x) => x.id === l.destConversationId) : c;

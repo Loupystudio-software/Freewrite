@@ -5,6 +5,7 @@ import {
   type EntryProject,
 } from "../../models/entry.js";
 import { formatCSVRow } from "./csvUtils.js";
+import { exportPosition } from "../../layout/autoLayout.js";
 
 /**
  * DS4U CSV and Chat Mapper XML export for the entry model (schema 2.0.0).
@@ -129,7 +130,10 @@ export function exportLinks(project: EntryProject, maps: IdMaps, conv: EntryConv
   return bySource;
 }
 
-const rect = (e: Entry) => `${Math.round(e.position.x)};${Math.round(e.position.y)}`;
+const rect = (e: Entry) => {
+  const p = exportPosition(e);
+  return `${Math.round(p.x)};${Math.round(p.y)}`;
+};
 
 // ---------------------------------------------------------------------------
 // CSV
