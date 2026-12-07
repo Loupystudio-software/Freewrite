@@ -21,6 +21,7 @@ import {
   Lock,
   Palette,
   MessageSquare,
+  Network,
 } from "lucide-react";
 import { ReferenceSection } from "./ReferenceSection";
 import type {
@@ -90,10 +91,16 @@ const SECTION_TYPE_META: Record<
     icon: <MessageSquare size={12} />,
     badgeClass: "bg-blue-950/60 text-blue-300 border-blue-800/60",
   },
+  relationships: {
+    label: "Relationships",
+    icon: <Network size={12} />,
+    badgeClass: "bg-violet-950/60 text-violet-300 border-violet-800/60",
+  },
 };
 
 /** Sections that show a moodboard or a dialogue instead of Markdown (GDDs only). */
-const isReferenceSection = (type: DocumentSectionType) => type === "moodboard" || type === "conversation";
+const isReferenceSection = (type: DocumentSectionType) =>
+  type === "moodboard" || type === "conversation" || type === "relationships";
 
 export function DocumentEditor({ document, project }: DocumentEditorProps) {
   const {
@@ -428,6 +435,14 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                     >
                       <MessageSquare size={11} /> Dialogue
                     </button>
+                    <button
+                      onClick={() =>
+                        addSection(document.id, { title: "Relationships", type: "relationships", linkedEntityIds: ["project"] })
+                      }
+                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-violet-300 hover:text-violet-200 col-span-2"
+                    >
+                      <Network size={11} /> Relationship graph
+                    </button>
                   </>
                 )}
               </div>
@@ -580,6 +595,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                                 <>
                                   <option value="moodboard">Moodboard</option>
                                   <option value="conversation">Dialogue</option>
+                                  <option value="relationships">Relationships</option>
                                 </>
                               )}
                             </select>

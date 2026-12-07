@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { X, Search, Users, MessageSquare, GitBranch, Package, Variable as VarIcon, MapPin } from "lucide-react";
+import { X, Search, Users, MessageSquare, GitBranch, Package, Variable as VarIcon, MapPin, Network } from "lucide-react";
 import type { Project } from "@freewrite/core";
 import { useModalSound } from "../../features/audio/useModalSound";
 
@@ -9,7 +9,7 @@ interface EntityReferenceModalProps {
   onClose: () => void;
 }
 
-type FilterTab = "all" | "actor" | "conv" | "node" | "loc" | "item" | "var";
+type FilterTab = "all" | "actor" | "conv" | "node" | "loc" | "item" | "var" | "rel";
 
 export function EntityReferenceModal({
   project,
@@ -118,6 +118,17 @@ export function EntityReferenceModal({
       }
     }
 
+    if (tab === "all" || tab === "rel") {
+      const graphs = [{ id: "project", title: "Project relationships", sub: "Every relationship in the project" }].concat(
+        (project.relationshipGraphs || []).map((g) => ({ id: g.id, title: g.title, sub: "Relationship graph" }))
+      );
+      for (const g of graphs) {
+        if (!q || g.title.toLowerCase().includes(q)) {
+          list.push({ kind: "rel", label: g.title, subtitle: g.sub, token: `[[rel:${g.id}|${g.title.replace(/[|\]]/g, "/")}]]` });
+        }
+      }
+    }
+
     return list;
   }, [project, query, tab]);
 
@@ -129,6 +140,7 @@ export function EntityReferenceModal({
     { id: "loc", label: "Locations" },
     { id: "item", label: "Quests/Items" },
     { id: "var", label: "Variables" },
+    { id: "rel", label: "Graphs" },
   ];
 
   const getIcon = (kind: Exclude<FilterTab, "all">) => {
@@ -145,6 +157,8 @@ export function EntityReferenceModal({
         return <VarIcon size={13} className="text-cyan-400" />;
       case "loc":
         return <MapPin size={13} className="text-teal-400" />;
+      case "rel":
+        return <Network size={13} className="text-violet-400" />;
     }
   };
 

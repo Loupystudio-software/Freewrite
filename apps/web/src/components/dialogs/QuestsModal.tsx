@@ -6,7 +6,10 @@ import {
   ItemQuestStateEnum,
   type CustomField,
   type CustomFieldType,
+  isRelationshipField,
 } from "@freewrite/core";
+import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEditor";
+import { useRelationshipStore, PROJECT_GRAPH_ID } from "../../stores/relationshipStore";
 import { useProjectStore } from "../../stores/projectStore";
 import {
   Compass,
@@ -17,6 +20,7 @@ import {
   Search,
   FileText,
   CheckCircle,
+  Network,
 } from "lucide-react";
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
@@ -325,6 +329,35 @@ export function QuestsModal({ onClose }: Props) {
                 <div className="pt-2 border-t border-fw-border">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider flex items-center gap-1.5">
+                      <Network size={13} />
+                      Relationships
+                    </span>
+                    <button
+                      onClick={() => {
+                        const rel = useRelationshipStore.getState();
+                        rel.updateView(PROJECT_GRAPH_ID, { focusId: selectedItem.id });
+                        rel.openGraph(PROJECT_GRAPH_ID);
+                        rel.select(selectedItem.id);
+                        onClose();
+                      }}
+                      className="flex items-center gap-1 text-[11px] px-2 py-0.5 bg-fw-panel border border-fw-border rounded hover:bg-fw-bg text-violet-400 transition-colors"
+                      title="Open the relationship graph around it"
+                    >
+                      <Network size={11} />
+                      Show in graph
+                    </button>
+                  </div>
+                  <RelationshipFieldsEditor
+                    project={project!}
+                    ownerId={selectedItem.id}
+                    fields={selectedItem.fields || []}
+                    onChange={(fields) => updateItem(selectedItem.id, { fields })}
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-fw-border">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider flex items-center gap-1.5">
                       <FileText size={13} />
                       Custom Fields (DS4U)
                     </span>
@@ -337,13 +370,13 @@ export function QuestsModal({ onClose }: Props) {
                     </button>
                   </div>
 
-                  {(!selectedItem.fields || selectedItem.fields.length === 0) ? (
+                  {(!selectedItem.fields || selectedItem.fields.every(isRelationshipField)) ? (
                     <div className="text-[11px] text-fw-muted py-2 italic bg-fw-panel/40 px-3 rounded border border-dashed border-fw-border">
                       No custom fields. Click "Add Field" to attach custom quest trackers or item stats.
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      {selectedItem.fields.map((f, idx) => (
+                      {selectedItem.fields.map((f, idx) => isRelationshipField(f) ? null : (
                         <div
                           key={idx}
                           className="flex items-center gap-2 p-1.5 bg-fw-panel border border-fw-border rounded"

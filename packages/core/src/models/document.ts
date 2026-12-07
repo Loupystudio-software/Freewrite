@@ -34,10 +34,12 @@ export const DocumentSectionTypeSchema = z.enum([
   "moodboard",
   /** Shows a conversation's graph (target id in linkedEntityIds[0]). GDDs only. */
   "conversation",
+  /** Shows a relationship graph (target id in linkedEntityIds[0]; "project" = the whole project). GDDs only. */
+  "relationships",
 ]);
 
 /** Section types that show another file instead of Markdown. */
-export const REFERENCE_SECTION_TYPES = ["moodboard", "conversation"] as const;
+export const REFERENCE_SECTION_TYPES = ["moodboard", "conversation", "relationships"] as const;
 
 export type DocumentSectionType = z.infer<typeof DocumentSectionTypeSchema>;
 

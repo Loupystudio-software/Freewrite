@@ -17,6 +17,8 @@ import {
   syncLocationToYDoc,
   removeLocationFromYDoc,
   syncMoodboardToYDoc,
+  syncRelationshipGraphToYDoc,
+  removeRelationshipGraphFromYDoc,
   removeMoodboardFromYDoc,
   syncMoodboardPartsToYDoc,
   syncProjectGlobalsToYDoc,
@@ -30,6 +32,7 @@ import {
   type NarrativeDocument,
   type Location,
   type Moodboard,
+  type RelationshipGraph,
   type MoodboardItem,
   type MoodboardLink,
   type MoodboardStroke,
@@ -179,7 +182,8 @@ class CollaborationManager {
         state.project.variables !== prevState.project.variables ||
         state.project.items !== prevState.project.items ||
         state.project.lua !== prevState.project.lua ||
-        state.project.sequencer !== prevState.project.sequencer
+        state.project.sequencer !== prevState.project.sequencer ||
+        state.project.relationshipStyles !== prevState.project.relationshipStyles
       ) {
         if (this.guard("edit", null)) syncProjectGlobalsToYDoc(this.doc, state.project);
       }
@@ -537,6 +541,7 @@ class CollaborationManager {
         const docsMap = doc.getMap("documents");
         const locsMap = doc.getMap("locations");
         const boardsMap = doc.getMap("moodboards");
+        const graphsMap = doc.getMap("relationshipGraphs");
         const actorsMap = doc.getMap("actors");
 
         const hasRemoteData =
@@ -545,6 +550,7 @@ class CollaborationManager {
           docsMap.size > 0 ||
           locsMap.size > 0 ||
           boardsMap.size > 0 ||
+          graphsMap.size > 0 ||
           actorsMap.size > 0;
 
         const replacing = replaceRoom && !!project;
@@ -603,6 +609,7 @@ class CollaborationManager {
         ...(project.documents ?? []).map((d) => d.id),
         ...(project.locations ?? []).map((l) => l.id),
         ...(project.moodboards ?? []).map((b) => b.id),
+        ...(project.relationshipGraphs ?? []).map((g) => g.id),
       ]);
       const locks = doc.getMap("locks");
       for (const id of Array.from(locks.keys())) if (!keep.has(id)) locks.delete(id);
@@ -814,6 +821,17 @@ class CollaborationManager {
     this.unlockRemoved(boardId);
   }
 
+  public syncRelationshipGraph(graph: RelationshipGraph): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", graph.id)) return;
+    syncRelationshipGraphToYDoc(this.doc, graph);
+  }
+
+  public removeRelationshipGraph(graphId: string): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("delete", graphId)) return;
+    removeRelationshipGraphFromYDoc(this.doc, graphId);
+    this.unlockRemoved(graphId);
+  }
+
   /** Writes or deletes (value null) items, links or strokes of a moodboard. */
   public syncMoodboardParts(
     boardId: string,
@@ -843,7 +861,8 @@ class CollaborationManager {
         remoteProject.conversations.length > 0 ||
         remoteProject.documents.length > 0 ||
         remoteProject.locations.length > 0 ||
-        remoteProject.moodboards.length > 0;
+        remoteProject.moodboards.length > 0 ||
+        remoteProject.relationshipGraphs.length > 0;
 
       if (hasData) {
         useProjectStore.setState({

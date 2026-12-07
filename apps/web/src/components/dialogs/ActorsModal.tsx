@@ -4,7 +4,10 @@ import {
   type Actor,
   type CustomField,
   type CustomFieldType,
+  isRelationshipField,
 } from "@freewrite/core";
+import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEditor";
+import { useRelationshipStore, PROJECT_GRAPH_ID } from "../../stores/relationshipStore";
 import { useProjectStore } from "../../stores/projectStore";
 import {
   Users,
@@ -16,6 +19,7 @@ import {
   Search,
   Palette,
   FileText,
+  Network,
 } from "lucide-react";
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
@@ -370,6 +374,35 @@ export function ActorsModal({ onClose }: Props) {
                 <div className="pt-2 border-t border-fw-border">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider flex items-center gap-1.5">
+                      <Network size={13} />
+                      Relationships
+                    </span>
+                    <button
+                      onClick={() => {
+                        const rel = useRelationshipStore.getState();
+                        rel.updateView(PROJECT_GRAPH_ID, { focusId: selectedActor.id });
+                        rel.openGraph(PROJECT_GRAPH_ID);
+                        rel.select(selectedActor.id);
+                        onClose();
+                      }}
+                      className="flex items-center gap-1 text-[11px] px-2 py-0.5 bg-fw-panel border border-fw-border rounded hover:bg-fw-bg text-violet-400 transition-colors"
+                      title="Open the relationship graph around it"
+                    >
+                      <Network size={11} />
+                      Show in graph
+                    </button>
+                  </div>
+                  <RelationshipFieldsEditor
+                    project={project!}
+                    ownerId={selectedActor.id}
+                    fields={selectedActor.fields || []}
+                    onChange={(fields) => updateActor(selectedActor.id, { fields })}
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-fw-border">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider flex items-center gap-1.5">
                       <FileText size={13} />
                       Custom Fields (DS4U)
                     </span>
@@ -382,13 +415,13 @@ export function ActorsModal({ onClose }: Props) {
                     </button>
                   </div>
 
-                  {(!selectedActor.fields || selectedActor.fields.length === 0) ? (
+                  {(!selectedActor.fields || selectedActor.fields.every(isRelationshipField)) ? (
                     <div className="text-[11px] text-fw-muted py-2 italic bg-fw-panel/40 px-3 rounded border border-dashed border-fw-border">
                       No custom fields defined. Click "Add Field" to add arbitrary DS4U actor attributes (e.g. Age, Affection, Faction).
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      {selectedActor.fields.map((f, idx) => (
+                      {selectedActor.fields.map((f, idx) => isRelationshipField(f) ? null : (
                         <div
                           key={idx}
                           className="flex items-center gap-2 p-1.5 bg-fw-panel border border-fw-border rounded"

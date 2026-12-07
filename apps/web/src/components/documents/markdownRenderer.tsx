@@ -9,7 +9,7 @@ import {
 } from "../../features/richtext/markdownInline";
 
 export interface EntityLinkTarget {
-  kind: "actor" | "conv" | "node" | "item" | "var" | "loc";
+  kind: "actor" | "conv" | "node" | "item" | "var" | "loc" | "rel";
   id: string;
   secondaryId?: string; // e.g., nodeId when kind === "node" and id === convId
   label: string;
@@ -23,7 +23,7 @@ interface MarkdownRendererProps {
   onEntityClick?: (target: EntityLinkTarget) => void;
 }
 
-const ENTITY_TOKEN_RE = /\[\[(actor|conv|node|item|var|loc):([^|\]]+)\|([^\]]+)\]\]/g;
+const ENTITY_TOKEN_RE = /\[\[(actor|conv|node|item|var|loc|rel):([^|\]]+)\|([^\]]+)\]\]/g;
 
 function renderInline(
   text: string,
@@ -77,6 +77,9 @@ function renderInline(
     } else if (kind === "loc") {
       badgeColor = "bg-teal-950/60 text-teal-300 border-teal-700/50 hover:bg-teal-900/70";
       prefix = "Location";
+    } else if (kind === "rel") {
+      badgeColor = "bg-violet-950/60 text-violet-300 border-violet-700/50 hover:bg-violet-900/70";
+      prefix = "Graph";
     }
 
     nodes.push(

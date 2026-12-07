@@ -9,7 +9,7 @@ import type {
 import { useProjectStore } from "./projectStore";
 import { collaborationManager } from "../features/collaboration/collaborationManager";
 
-export type WorkspaceViewMode = "canvas" | "document" | "location" | "moodboard";
+export type WorkspaceViewMode = "canvas" | "document" | "location" | "moodboard" | "relationships";
 
 interface DocumentStoreState {
   activeDocumentId: string | null;
@@ -33,6 +33,7 @@ interface DocumentStoreState {
       type?: DocumentSectionType;
       content?: string;
       afterSectionId?: string;
+      linkedEntityIds?: string[];
     }
   ) => string;
   updateSection: (
@@ -159,7 +160,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
           ? "ACTOR: Line of dialogue...\nPLAYER: Response choice..."
           : ""),
       collapsed: false,
-      linkedEntityIds: [],
+      linkedEntityIds: opts.linkedEntityIds ?? [],
       metadata: {},
     };
 

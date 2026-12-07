@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
-import { importEntryProjectFromDS4UAsset, type Conversation, type Moodboard, type NarrativeDocument } from "@freewrite/core";
+import { importEntryProjectFromDS4UAsset, type Conversation, type Moodboard, type NarrativeDocument, type RelationshipGraph } from "@freewrite/core";
 import {
   ChevronRight,
   Folder,
@@ -14,12 +14,14 @@ import {
   Lock,
   Unlock,
   Palette,
+  Network,
 } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
+import { PROJECT_GRAPH_ID, useRelationshipStore } from "../../stores/relationshipStore";
 import { openProjectFile } from "../../features/storage/fileSystemAccess";
 import { playFoldSound, playUiSound } from "../../features/audio/uiSounds";
 import { toast, confirmAction } from "../../stores/feedbackStore";
@@ -315,6 +317,7 @@ export function Sidebar({
     useDocumentStore();
   const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
   const { activeMoodboardId, openMoodboard, deleteMoodboard } = useMoodboardStore();
+  const { activeGraphId, openGraph, deleteGraph } = useRelationshipStore();
   const rumbles = useSidebarRumbles();
   const occupants = useFileOccupants();
   const hoverFile = useHoverTypingSound();
@@ -351,6 +354,7 @@ export function Sidebar({
   const conversations = project?.conversations;
   const documents = project?.documents;
   const moodboards = project?.moodboards;
+  const graphs = project?.relationshipGraphs;
   const locations = project?.locations;
   const conversationTree = useMemo(
     () => buildPathTree(conversations ?? [], (c) => c.title, CONVERSATION_SEPARATOR),
@@ -359,12 +363,12 @@ export function Sidebar({
   // Moodboards are their own type but live with documents, in the same folders.
   const documentTree = useMemo(
     () =>
-      buildPathTree<NarrativeDocument | Moodboard>(
-        [...(documents ?? []), ...(moodboards ?? [])],
+      buildPathTree<NarrativeDocument | Moodboard | RelationshipGraph>(
+        [...(documents ?? []), ...(moodboards ?? []), ...(graphs ?? [])],
         (d) => d.title,
         NAME_SEPARATOR
       ),
-    [documents, moodboards]
+    [documents, moodboards, graphs]
   );
   const locationTree = useMemo(
     () => buildPathTree(locations ?? [], (l) => l.name, NAME_SEPARATOR),
@@ -376,6 +380,8 @@ export function Sidebar({
   const activeDocTitle =
     viewMode === "moodboard"
       ? moodboards?.find((b) => b.id === activeMoodboardId)?.title
+      : viewMode === "relationships"
+      ? graphs?.find((g) => g.id === activeGraphId)?.title
       : documents?.find((d) => d.id === activeDocumentId)?.title;
   const activeLocName = locations?.find((l) => l.id === activeLocationId)?.name;
   useEffect(() => {
@@ -391,7 +397,46 @@ export function Sidebar({
       for (const a of ancestors) next.delete(a);
       return next;
     });
-  }, [activeConversationId, activeTitle, activeDocumentId, activeMoodboardId, activeDocTitle, activeLocationId, activeLocName]);
+  }, [activeConversationId, activeTitle, activeDocumentId, activeMoodboardId, activeGraphId, activeDocTitle, activeLocationId, activeLocName]);
+  const renderGraph = (graph: RelationshipGraph, segment: string, depth: number) => {
+    const isActive = viewMode === "relationships" && graph.id === activeGraphId;
+    return (
+      <li
+        key={graph.id}
+        onClick={() => openGraph(graph.id)}
+        {...hoverProps(graph.id)}
+        style={{ paddingLeft: 8 + depth * INDENT }}
+        className={`${rumbles[graph.id] ? "fw-rumble " : ""}group flex items-center justify-between pr-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
+          isActive ? "bg-fw-bg text-violet-400 font-medium border-l-2 border-violet-400" : "text-fw-text hover:bg-fw-bg"
+        }`}
+        title={`${graph.title} (relationship graph)`}
+      >
+        <div className="flex items-center gap-1.5 truncate">
+          <Network size={13} className="shrink-0 opacity-70 text-violet-400" />
+          <span className="truncate">{segment}</span>
+          {badge(graph.id)}
+          <RumbleDot rumble={rumbles[graph.id]} />
+        </div>
+        <FileActions
+          fileId={graph.id}
+          kind="relationship graph"
+          onDelete={(e) => {
+            e.stopPropagation();
+            void confirmAction({
+              title: "Delete relationship graph?",
+              message: `"${graph.title}" will be removed from the project. The relationships themselves stay on the actors.`,
+              confirmLabel: "Delete",
+              danger: true,
+            }).then((ok) => {
+              if (!ok) return;
+              deleteGraph(graph.id);
+              playUiSound("delete");
+            });
+          }}
+        />
+      </li>
+    );
+  };
   const renderBoard = (board: Moodboard, segment: string, depth: number) => {
     const isActive = viewMode === "moodboard" && board.id === activeMoodboardId;
     return (
@@ -603,14 +648,14 @@ export function Sidebar({
                 <button
                   onClick={onNewDocument}
                   className="p-1 text-fw-muted hover:text-sky-400 transition-colors"
-                  title="New document or moodboard"
+                  title="New document, moodboard or relationship graph"
                 >
                   <Plus size={14} />
                 </button>
               )
             }
           >
-            {(project.documents || []).length === 0 && (project.moodboards || []).length === 0 ? (
+            {(project.documents || []).length === 0 && (project.moodboards || []).length === 0 && (project.relationshipGraphs || []).length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No documents yet.
                 {onNewDocument && (
@@ -633,6 +678,7 @@ export function Sidebar({
                 renderGroupExtras={(docs) => groupExtras(docs.map((d) => d.id))}
                 renderLeaf={(doc, segment, depth) => {
                   if ("items" in doc) return renderBoard(doc, segment, depth);
+                  if ("hiddenStyles" in doc) return renderGraph(doc, segment, depth);
                   const isActive =
                     viewMode === "document" && doc.id === activeDocumentId;
                   return (
@@ -771,6 +817,28 @@ export function Sidebar({
         )}
 
       </div>
+
+      {/* Project-wide relationship graph */}
+      {project && (
+        <div className="border-t border-fw-border p-2">
+          <button
+            type="button"
+            onClick={() => {
+              openGraph(PROJECT_GRAPH_ID);
+              playUiSound("open");
+            }}
+            className={`w-full flex items-center gap-2 rounded px-2 py-1.5 text-xs transition-colors ${
+              viewMode === "relationships" && activeGraphId === PROJECT_GRAPH_ID
+                ? "bg-violet-500/15 text-violet-300 ring-1 ring-violet-500/40"
+                : "text-fw-muted hover:text-fw-text hover:bg-fw-bg"
+            }`}
+            title="Every relationship in the project, as a graph"
+          >
+            <Network size={14} className="text-violet-400" />
+            <span className="flex-1 text-left">Relationship graph</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { Conversation, DocumentSection, Project } from "@freewrite/core";
-import { ExternalLink, MessageSquare, Palette } from "lucide-react";
+import { ExternalLink, MessageSquare, Network, Palette } from "lucide-react";
+import { DEFAULT_GRAPH_VIEW, filterRelationshipGraph } from "@freewrite/core";
+import { RelationshipGraphCanvas } from "../relationships/RelationshipGraphCanvas";
+import { PROJECT_GRAPH_ID, useRelationshipStore } from "../../stores/relationshipStore";
+import { useRelationshipData } from "../../features/relationships/relationships";
 import { BoardScene, boardBounds } from "../drawing/BoardBackdrop";
 import type { Bounds } from "../../features/drawing/drawing";
 import { useMoodboardStore } from "../../stores/moodboardStore";
@@ -101,11 +105,99 @@ function conversationBounds(c: Conversation): Bounds | null {
   return { x, y, width: Math.max(...xs) - x + ENTRY_W, height: Math.max(...ys) - y + ENTRY_H };
 }
 
+/** A GDD section showing a relationship graph: a saved one, or the whole project's. */
+function RelationshipSection({
+  section,
+  project,
+  canPick,
+  onPick,
+}: {
+  section: DocumentSection;
+  project: Project;
+  canPick: boolean;
+  onPick: (id: string | null) => void;
+}) {
+  const openGraph = useRelationshipStore((s) => s.openGraph);
+  const createGraph = useRelationshipStore((s) => s.createGraph);
+  const targetId = section.linkedEntityIds[0] ?? null;
+  const graph = project.relationshipGraphs?.find((g) => g.id === targetId);
+  const isProject = targetId === PROJECT_GRAPH_ID;
+  const data = useRelationshipData(project);
+  const view = graph ?? (isProject ? DEFAULT_GRAPH_VIEW : null);
+  const filtered = view ? filterRelationshipGraph(data, view) : null;
+  const open = () => (graph ? openGraph(graph.id) : isProject && openGraph(PROJECT_GRAPH_ID));
+  const title = graph?.title ?? (isProject ? "Whole project" : null);
+  return (
+    <div className="m-3 rounded border border-fw-border/60 bg-fw-canvas overflow-hidden" data-relationship-section="">
+      <div className="flex items-center gap-2 px-2.5 py-1.5 border-b border-fw-border/60 bg-fw-panel/60 text-[11px]">
+        <Network size={12} className="text-violet-400 shrink-0" />
+        {canPick ? (
+          <select
+            value={targetId ?? ""}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "__new__") onPick(createGraph(section.title || "Relationships", { open: false }));
+              else onPick(v || null);
+              playUiSound("click");
+            }}
+            className="min-w-0 flex-1 bg-fw-bg border border-fw-border rounded px-1.5 py-0.5 text-fw-text focus:outline-none focus:border-fw-accent"
+          >
+            <option value="">Pick a relationship graph…</option>
+            <option value={PROJECT_GRAPH_ID}>Whole project</option>
+            {(project.relationshipGraphs ?? []).map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.title}
+              </option>
+            ))}
+            <option value="__new__">+ New relationship graph</option>
+          </select>
+        ) : (
+          <span className="flex-1 truncate text-fw-text">{title ?? "No graph picked"}</span>
+        )}
+        {filtered && (
+          <button
+            type="button"
+            onClick={open}
+            className="flex items-center gap-1 rounded border border-fw-border px-1.5 py-0.5 text-fw-muted hover:text-fw-text hover:border-fw-accent"
+            title="Open this graph"
+          >
+            <ExternalLink size={11} /> Open
+          </button>
+        )}
+      </div>
+      {filtered && filtered.nodes.length > 0 ? (
+        <button type="button" className="block w-full text-left cursor-zoom-in" title="Open this graph" onDoubleClick={open}>
+          <RelationshipGraphCanvas data={filtered} styles={project.relationshipStyles} focusId={view?.focusId ?? null} preview height={360} />
+        </button>
+      ) : (
+        <div className="flex items-center justify-center text-[11px] text-fw-muted/70 italic" style={{ height: 120 }}>
+          {filtered ? "No relationships to show yet." : targetId ? "That graph was deleted." : "Pick a relationship graph to show it here."}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * A GDD section that shows a moodboard or a conversation (picked by id in
  * linkedEntityIds[0]), with a button to open it.
  */
 export function ReferenceSection({
+  section,
+  project,
+  canPick,
+  onPick,
+}: {
+  section: DocumentSection;
+  project: Project;
+  canPick: boolean;
+  onPick: (id: string | null) => void;
+}) {
+  if (section.type === "relationships") return <RelationshipSection section={section} project={project} canPick={canPick} onPick={onPick} />;
+  return <BoardOrConversationSection section={section} project={project} canPick={canPick} onPick={onPick} />;
+}
+
+function BoardOrConversationSection({
   section,
   project,
   canPick,
