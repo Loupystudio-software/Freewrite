@@ -4,8 +4,14 @@ name: Build release files
 # uploads them as the "release" artifact of the calling run.
 #   freewrite.setup.exe     Windows installer
 #   freewrite.portable.exe  Windows, no install
+#   freewrite.dmg           macOS installer (universal: Apple Silicon and Intel)
+#   freewrite.AppImage      Linux (x64), runs without installing
 #   freewrite.tar.gz        the source code, with start.sh / start.bat to run the
 #                           web version on Linux, macOS and Windows (needs Node.js)
+# plus latest.yml / latest-linux.yml, the update metadata electron-updater reads.
+#
+# No code signing yet: the macOS app only gets an ad-hoc signature (see
+# apps/desktop/scripts/after-pack.cjs), so macOS asks users to allow it once.
 #
 # The archive holds no symlinks (Windows extractors refuse them) and pins the
 # release version in version.json, so running it from source reports the same
@@ -58,10 +64,105 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item apps/desktop/release/freewrite.portable.exe out/
           Copy-Item apps/desktop/release/freewrite.setup.exe out/
+          Copy-Item apps/desktop/release/latest.yml out/
 
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
+          path: out/*
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      FREEWRITE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @freewrite/core build
+      - run: pnpm --filter @freewrite/web build
+      - run: pnpm --filter @freewrite/desktop build
+
+      - name: Package
+        working-directory: apps/desktop
+        run: npx electron-builder --linux --publish never -c.extraMetadata.version=${{ inputs.semver }}
+
+      - name: Check the AppImage starts
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb >/dev/null
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/apps/desktop/release/freewrite.AppImage" --appimage-extract >/dev/null
+          test -x squashfs-root/freewrite-bin
+          # Electron stays open until killed: a timeout (124) means it started.
+          set +e
+          APPDIR="$PWD/squashfs-root" timeout 20 xvfb-run -a squashfs-root/AppRun --disable-gpu > app.log 2>&1
+          code=$?
+          set -e
+          cat app.log
+          if [ "$code" != 124 ]; then echo "::error::The AppImage exited with $code"; exit 1; fi
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp apps/desktop/release/freewrite.AppImage apps/desktop/release/latest-linux.yml out/
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: out/*
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    env:
+      FREEWRITE_VERSION: ${{ inputs.version }}
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @freewrite/core build
+      - run: pnpm --filter @freewrite/web build
+      - run: pnpm --filter @freewrite/desktop build
+
+      - name: Package
+        working-directory: apps/desktop
+        run: npx electron-builder --mac --publish never -c.extraMetadata.version=${{ inputs.semver }}
+
+      - name: Check the disk image
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/fw apps/desktop/release/freewrite.dmg
+          app=/tmp/fw/Freewrite.app
+          lipo -archs "$app/Contents/MacOS/Freewrite"
+          lipo -archs "$app/Contents/MacOS/Freewrite" | grep -q arm64
+          lipo -archs "$app/Contents/MacOS/Freewrite" | grep -q x86_64
+          codesign --verify --deep --strict --verbose=2 "$app"
+          test -L /tmp/fw/Applications
+          hdiutil detach /tmp/fw
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp apps/desktop/release/freewrite.dmg out/
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
           path: out/*
           if-no-files-found: error
 

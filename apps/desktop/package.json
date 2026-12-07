@@ -49,11 +49,15 @@
       "target": [
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -72,19 +76,41 @@
       "category": "Office",
       "target": [
         {
-          "target": "dir",
-          "arch": ["x64"]
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
         }
       ],
-      "executableName": "freewrite"
+      "executableName": "freewrite",
+      "artifactName": "freewrite.AppImage",
+      "synopsis": "Branching narrative editor and project planner"
     },
     "mac": {
       "icon": "assets/freewrite.png",
       "category": "public.app-category.productivity",
       "identity": null,
       "target": [
-        { "target": "dir" }
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
       ]
-    }
+    },
+    "afterPack": "scripts/after-pack.cjs",
+    "dmg": {
+      "artifactName": "freewrite.dmg",
+      "title": "Freewrite"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Loupystudio-software",
+        "repo": "Freewrite",
+        "releaseType": "release"
+      }
+    ]
   }
 }
