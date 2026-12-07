@@ -28,11 +28,11 @@ To try the tool, simply click [here](https://loupystudio-software.github.io/Free
 - A room will keep the changes it has, and overwrite any project you have open when joining it, so save beforehand!
 - If you have any other issue, join our Discord to discuss it, or open an issue on the github repo.
 
-- Nightly builds for Windows, Linux, macOS and the web are on the [Releases](https://github.com/Loupystudio-software/Freewrite/releases) page, a new one every morning at 9:00 (Paris time).
+- Desktop apps are on the [Releases](https://github.com/Loupystudio-software/Freewrite/releases) page: `freewrite.setup.exe` or `freewrite.portable.exe` for Windows, `freewrite.dmg` for macOS and `freewrite.AppImage` for Linux. A nightly build comes out every morning at 9:00 (Paris time).
 
 ## Code signing policy
 
-Windows builds are signed for free through the open source program of SignPath (starting once our application is approved): free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Read our [code signing policy](CODE_SIGNING_POLICY.md) for what gets signed, who approves it, and our privacy policy.
+Freewrite builds are not code signed yet (our SignPath application was not accepted), so Windows SmartScreen and macOS Gatekeeper ask you to confirm the first start: see the notes on each release. Our [code signing policy](CODE_SIGNING_POLICY.md) describes how signing will work once it is set up.
 
 ## Versions
 
