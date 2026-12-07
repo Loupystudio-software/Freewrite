@@ -19,7 +19,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   reader: "Can view everything, but not change anything.",
   writer: "Can edit and create files. Can't delete files or edit locked ones.",
-  manager: "Writer, plus deleting files and locking or unlocking them.",
+  manager: "Writer, plus deleting and locking files, and saving, opening, importing or exporting the project.",
   host: "Full control: roles, the default role, the room password and session settings.",
 };
 
@@ -43,6 +43,7 @@ export type Permission =
   | "delete" // delete files
   | "lock" // lock and unlock files, edit locked files
   | "session" // session settings, roles, password
+  | "files" // save, open, import, export, new project (client only, issue #78)
   ;
 
 const NEEDS: Record<Permission, Role> = {
@@ -50,6 +51,7 @@ const NEEDS: Record<Permission, Role> = {
   delete: "manager",
   lock: "manager",
   session: "host",
+  files: "manager",
 };
 
 export function roleCan(role: Role, permission: Permission): boolean {

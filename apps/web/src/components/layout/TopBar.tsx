@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces } from "lucide-react";
 import { ROLE_LABELS, useMyRole } from "../../features/collaboration/roles";
+import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { SettingsModal } from "../dialogs/SettingsModal";
@@ -42,6 +43,10 @@ export function TopBar({
     (project?.sequencer?.shortcuts.length ?? 0);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // In a collaboration session only the host and managers can save (issue #78).
+  const canUseFiles = useCanUseProjectFiles();
+  const hostOnly = canUseFiles ? "" : " fw-host-only";
+  const hostOnlyHint = canUseFiles ? "" : HOST_ONLY_HINT;
 
   // Bumped on each completed save so the tick animation replays.
   const [saveCount, setSaveCount] = useState(0);
@@ -228,8 +233,8 @@ export function TopBar({
           {/* Dialogue System Unity Import/Export */}
           <button
             onClick={() => onOpenImportExport("export")}
-            className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
-            title="Export / Import Dialogue System for Unity (database .asset, CSV, Chat Mapper XML)"
+            className={`flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors${hostOnly}`}
+            title={`Export / Import Dialogue System for Unity (database .asset, CSV, Chat Mapper XML)${hostOnlyHint}`}
           >
             <ArrowDownUp size={13} className="text-amber-400" />
             <span>Unity DS4U</span>
@@ -237,22 +242,26 @@ export function TopBar({
 
           {/* Save & Save As */}
           <button
-            onClick={() => saveToHandle().catch(() => {})}
+            onClick={(e) => {
+              if (guardProjectFiles("save", e.currentTarget)) saveToHandle().catch(() => {});
+            }}
             className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded border transition-colors ${
-              isDirty
+              isDirty && canUseFiles
                 ? "text-fw-text bg-fw-bg border-fw-accent/70 hover:border-fw-accent"
                 : "text-fw-muted hover:text-fw-text bg-fw-bg border-fw-border hover:border-fw-text"
-            }`}
-            title="Save Project (Ctrl+S)"
+            }${hostOnly}`}
+            title={`Save Project (Ctrl+S)${hostOnlyHint}`}
           >
             <Save size={13} />
             <span>Save</span>
           </button>
 
           <button
-            onClick={() => saveAs().catch(() => {})}
-            className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
-            title="Save Project As..."
+            onClick={(e) => {
+              if (guardProjectFiles("saveAs", e.currentTarget)) saveAs().catch(() => {});
+            }}
+            className={`flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors${hostOnly}`}
+            title={`Save Project As...${hostOnlyHint}`}
           >
             <Download size={13} />
             <span>Save As</span>

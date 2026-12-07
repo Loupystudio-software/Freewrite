@@ -20,6 +20,7 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
+import { canUseProjectFiles, guardProjectFiles, useCanUseProjectFiles } from "../../features/collaboration/fileAccess";
 import { ToastStack } from "../feedback/ToastStack";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { chooseAction } from "../../stores/feedbackStore";
@@ -43,6 +44,7 @@ export function AppShell() {
   const [importExportTab, setImportExportTab] = useState<"import" | "export">("export");
 
   const { project, saveToHandle, isDirty } = useProjectStore();
+  const canUseFiles = useCanUseProjectFiles();
   useAppFeedback();
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
@@ -81,6 +83,8 @@ export function AppShell() {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "s") {
         e.preventDefault();
+        // Non-hosts in a collaboration session get the "ask the host" error (issue #78).
+        if (!guardProjectFiles("save")) return;
         // Failures are reported by useAppFeedback.
         saveToHandle().catch(() => {});
       }
@@ -92,7 +96,7 @@ export function AppShell() {
   // Warn before leaving with unsaved changes
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (isDirty && !closeConfirmed) {
+      if (isDirty && !closeConfirmed && canUseProjectFiles()) {
         e.preventDefault();
         e.returnValue = "";
       }
@@ -104,8 +108,8 @@ export function AppShell() {
   // Desktop app: report unsaved changes to the window, and when the user closes it
   // with unsaved work, offer Save / Quit without saving / Cancel.
   useEffect(() => {
-    window.freewriteDesktop?.setUnsavedChanges?.(isDirty);
-  }, [isDirty]);
+    window.freewriteDesktop?.setUnsavedChanges?.(isDirty && canUseFiles);
+  }, [isDirty, canUseFiles]);
 
   useEffect(() => {
     const desktop = window.freewriteDesktop;
@@ -118,7 +122,9 @@ export function AppShell() {
     return desktop.onCloseRequested(async () => {
       if (asking) return;
       const store = useProjectStore.getState();
-      if (!store.isDirty) {
+      // A collaborator who can't save has nothing to save: their edits live in
+      // the shared room, and the host keeps the project file (issue #78).
+      if (!store.isDirty || !canUseProjectFiles()) {
         close();
         return;
       }

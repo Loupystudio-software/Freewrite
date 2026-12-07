@@ -22,9 +22,15 @@ import {
   AlertTriangle,
   FolderArchive,
   Database,
+  Lock,
 } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { toast } from "../../stores/feedbackStore";
+import {
+  guardProjectFiles,
+  projectFilesDeniedMessage,
+  useCanUseProjectFiles,
+} from "../../features/collaboration/fileAccess";
 
 /**
  * Exports carry every DS4U entry field: groups, Passthrough, link priorities
@@ -53,24 +59,26 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
     sourceType: "CSV" | "XML" | "Unity .asset";
   } | null>(null);
   const [importError, setImportError] = useState("");
+  // In a collaboration session only the host and managers can import or export (issue #78).
+  const canUseFiles = useCanUseProjectFiles();
 
-  const handleExportCSV = () => {
-    if (!project) return;
+  const handleExportCSV = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!project || !guardProjectFiles("export", e.currentTarget)) return;
     const csv = exportViaEntries(project, (p) => exportEntryProjectToDialogueSystemCSV(p));
     const fileName = `${project.project.name.replace(/\s+/g, "_")}_DS4U.csv`;
     downloadProjectFile(csv, fileName);
   };
 
-  const handleExportAsset = () => {
-    if (!project) return;
+  const handleExportAsset = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!project || !guardProjectFiles("export", e.currentTarget)) return;
     const { content, warnings, fileName } = exportEntryProjectToDS4UAsset(project);
     if (warnings.length) toast(`Exported with ${warnings.length} warning(s): ${warnings[0]}`, "warning");
     downloadProjectFile(content, fileName);
   };
   const fromAsset = project?.metadata.exportSettings?.source === "DS4U_Asset";
 
-  const handleExportXML = () => {
-    if (!project) return;
+  const handleExportXML = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!project || !guardProjectFiles("export", e.currentTarget)) return;
     const xml = exportViaEntries(project, (p) => exportEntryProjectToChatMapperXML(p));
     const fileName = `${project.project.name.replace(/\s+/g, "_")}_ChatMapper.xml`;
     downloadProjectFile(xml, fileName);
@@ -118,8 +126,8 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
     reader.readAsText(file);
   };
 
-  const handleConfirmImport = () => {
-    if (!importedPreview) return;
+  const handleConfirmImport = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!importedPreview || !guardProjectFiles("import", e.currentTarget)) return;
     // Set project in Zustand store
     useProjectStore.setState({
       project: importedPreview.project,
@@ -176,6 +184,12 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
 
         {/* Tab Content */}
         <div className="p-4 space-y-4">
+          {!canUseFiles && (
+            <div className="fw-pop-in p-2.5 bg-amber-950/30 border border-amber-700/50 text-amber-200 rounded text-[11px] leading-relaxed flex items-start gap-2">
+              <Lock size={13} className="shrink-0 mt-0.5 text-amber-400" />
+              <span>{projectFilesDeniedMessage(tab)}</span>
+            </div>
+          )}
           {tab === "export" ? (
             <div className="space-y-4">
               <p className="text-fw-muted text-[11px] leading-relaxed">
@@ -268,7 +282,11 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
 
               {!importedPreview ? (
                 <div>
-                  <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-fw-border hover:border-fw-accent rounded cursor-pointer bg-fw-bg transition-colors group">
+                  <label
+                    onClick={(e) => {
+                      if (!guardProjectFiles("import", e.currentTarget)) e.preventDefault();
+                    }}
+                    className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-fw-border hover:border-fw-accent rounded cursor-pointer bg-fw-bg transition-colors group">
                     <Upload size={22} className="text-fw-muted group-hover:text-fw-accent mb-2" />
                     <span className="text-xs font-medium text-fw-text mb-0.5">
                       Click to choose or drop an .asset, .csv or .xml file

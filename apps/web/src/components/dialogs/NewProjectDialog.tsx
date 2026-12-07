@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { guardProjectFiles } from "../../features/collaboration/fileAccess";
 import { useProjectStore } from "../../stores/projectStore";
 import { useModalSound } from "../../features/audio/useModalSound";
 
@@ -15,6 +16,7 @@ export function NewProjectDialog({ onClose }: Props) {
 
   const handleCreate = () => {
     if (!name.trim()) { setError("Project name is required."); return; }
+    if (!guardProjectFiles("new")) return;
     createProject(name.trim(), author.trim());
     onClose();
   };
