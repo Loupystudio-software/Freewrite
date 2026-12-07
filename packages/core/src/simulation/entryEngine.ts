@@ -347,7 +347,9 @@ export class EntrySimulationEngine {
       const player: Candidate[] = [];
       for (const link of links.filter((l) => l.priority === LINK_PRIORITIES[level])) {
         const dest = this.resolve(conv, link);
-        if (!dest || dest.entry.kind === "start" || visited.has(dest.entry.id)) continue;
+        // START is only a target from another conversation (a DS4U link to that
+        // conversation); its own conversation never loops back into it.
+        if (!dest || (dest.entry.kind === "start" && dest.conv.id === conv.id) || visited.has(dest.entry.id)) continue;
         const passed = this.check(dest.conv, dest.entry);
         if (dest.entry.kind === "group" || (!passed && dest.entry.falseConditionAction === "Passthrough")) {
           if (dest.entry.kind === "group" && !passed) continue;

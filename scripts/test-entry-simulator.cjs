@@ -19,7 +19,7 @@ const NPC = id(2);
 const PC = id(3);
 
 let ext = 1;
-const start = (n) => ({ id: id(n), externalId: 0, kind: "start", position: { x: 0, y: 0 } });
+const start = (n, extra = {}) => ({ id: id(n), externalId: 0, kind: "start", position: { x: 0, y: 0 }, ...extra });
 const npc = (n, text, extra = {}) => ({ id: id(n), externalId: ext++, kind: "entry", actorId: NPC, dialogueText: text, position: { x: 0, y: 0 }, ...extra });
 const pc = (n, text, extra = {}) => ({ id: id(n), externalId: ext++, kind: "entry", actorId: PC, dialogueText: text, position: { x: 0, y: 0 }, ...extra });
 const group = (n, extra = {}) => ({ id: id(n), externalId: ext++, kind: "group", position: { x: 0, y: 0 }, ...extra });
@@ -161,6 +161,27 @@ test("links into another conversation", () => {
   assert.deepStrictEqual(menu(s), ["Thanks"]);
   const smith = p.conversations[1].entries.find((x) => x.id === id(12));
   assert.strictEqual(e.getLuaRuntime().runLua(`Dialog[${smith.externalId}].SimStatus`).result, "WasDisplayed");
+});
+
+test("a link to another conversation's START plays that conversation", () => {
+  const p = project([
+    { entries: [start(1), npc(2, "Off you go")], links: [link(1, 2), link(2, 11, "Normal", id(901))] },
+    {
+      entries: [start(11, { conditions: "true" }), npc(12, "Welcome", { conditions: "false" }), npc(13, "Back again")],
+      links: [link(11, 12), link(11, 13, "Low")],
+    },
+  ]);
+  const e = sim(p);
+  e.start();
+  const s = e.next();
+  assert.strictEqual(s.conversationId, id(901));
+  assert.deepStrictEqual(lines(s), ["Off you go", "Back again"]);
+});
+
+test("START of the same conversation is never a link target", () => {
+  const p = project([{ entries: [start(1), npc(2, "Once")], links: [link(1, 2), link(2, 1)] }]);
+  const s = sim(p).start();
+  assert.deepStrictEqual(lines(s), ["Once"]);
 });
 
 test("single response is auto-picked when the menu is not forced", () => {

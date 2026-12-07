@@ -3,8 +3,7 @@ import { ArrowRight, Info, Trash2 } from "lucide-react";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { entryLabel } from "./NodeInspector";
-import { NamePicker } from "../lua/NamePicker";
-import { CONVERSATION_SEPARATOR } from "../../features/naming/pathTree";
+import { LinkTargetPicker } from "./LinkTargetPicker";
 
 const PRIORITY_NAMES: Record<LinkPriority, string> = {
   Low: "Low",
@@ -26,7 +25,6 @@ export function ConnectionInspector({ connection, conversation }: { connection: 
   const source = conversation.entries.find((e) => e.id === connection.sourceEntryId);
   const dest = destConv?.entries.find((e) => e.id === connection.destEntryId);
   const external = destConvId !== conversation.id;
-  const pickable = (destConv?.entries ?? []).filter((e) => e.kind !== "start" && !(destConvId === conversation.id && e.id === source?.id));
 
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
@@ -37,7 +35,7 @@ export function ConnectionInspector({ connection, conversation }: { connection: 
         <ArrowRight size={12} className="text-fw-muted shrink-0" />
         <span className="truncate flex-1 text-right" title={entryLabel(dest, 200)}>
           {external && destConv ? `${destConv.title}: ` : ""}
-          {entryLabel(dest)}
+          {dest?.kind === "start" ? "START" : entryLabel(dest)}
         </span>
       </div>
 
@@ -60,51 +58,22 @@ export function ConnectionInspector({ connection, conversation }: { connection: 
         </div>
       </div>
 
-      <div>
-        <label className="text-fw-muted block mb-1">Leads to conversation</label>
-        <NamePicker
-          ariaLabel="Leads to conversation"
-          value={destConvId}
-          nested
-          separator={CONVERSATION_SEPARATOR}
-          options={(project?.conversations ?? []).map((c) => ({
-            value: c.id,
-            label: c.id === conversation.id ? `${c.title} (this one)` : c.title,
-            disabled: !c.entries.some((x) => x.kind !== "start"),
-          }))}
-          onChange={(id) => {
-            const conv = project?.conversations.find((c) => c.id === id);
-            const first = conv?.entries.find((x) => x.kind !== "start");
-            if (!conv || !first) return;
-            updateConnection(connection.id, { destConversationId: conv.id, destEntryId: first.id });
-          }}
-          className="w-full !text-xs !py-1 !px-2"
-        />
-      </div>
-
-      <div>
-        <label className="text-fw-muted block mb-1">Entry</label>
-        <select
-          value={connection.destEntryId}
-          onChange={(e) => updateConnection(connection.id, { destEntryId: e.target.value })}
-          className={input}
-        >
-          {!dest && <option value={connection.destEntryId}>(missing)</option>}
-          {pickable.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.externalId != null ? `#${e.externalId} ` : ""}
-              {entryLabel(e, 50)}
-            </option>
-          ))}
-        </select>
-      </div>
+      <LinkTargetPicker
+        project={project}
+        conversation={conversation}
+        source={source}
+        value={{ conversationId: destConvId, entryId: connection.destEntryId }}
+        onChange={(t) => updateConnection(connection.id, { destConversationId: t.conversationId, destEntryId: t.entryId })}
+      />
 
       {external && (
         <div className="flex gap-1.5 text-[10px] text-fw-muted bg-fw-bg/60 border border-dashed border-fw-border rounded p-2 leading-relaxed">
           <Info size={12} className="shrink-0 mt-px" />
           <span>
-            This link jumps to another conversation. The simulator follows it and exports write it as a DS4U cross-conversation
-            link.{" "}
+            {dest?.kind === "start"
+              ? "This link starts the other conversation from its START, like DS4U's link to a conversation. "
+              : "This link jumps to an entry of another conversation. "}
+            The simulator follows it and exports write it as a DS4U cross-conversation link.{" "}
             {destConv && dest && (
               <button type="button" className="text-fw-accent hover:underline" onClick={() => focusNode(destConv.id, dest.id)}>
                 Open it

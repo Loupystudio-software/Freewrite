@@ -98,6 +98,24 @@ test("writes an untouched database back byte for byte", () => {
   assert.strictEqual(out.content, fixture);
 });
 
+test("writes a link to another conversation's START as a DS4U connector to entry 0", () => {
+  const p = reload(project);
+  const [conv, hint] = [p.conversations[0], p.conversations.find((c) => c.title === "Harbor/Hint")];
+  const from = conv.entries.find((e) => e.externalId === 1);
+  const start = hint.entries.find((e) => e.kind === "start");
+  conv.links.push({ id: "00000000-0000-4000-8000-000000000009", sourceEntryId: from.id, destConversationId: hint.id, destEntryId: start.id, priority: "Normal", metadata: {} });
+  const out = exportEntryProjectToDS4UAsset(p);
+  assert.deepStrictEqual(out.warnings, []);
+  const o1 = db(out.content).conversations[0].dialogueEntries.find((e) => e.id === "1");
+  const l = o1.outgoingLinks[o1.outgoingLinks.length - 1];
+  assert.deepStrictEqual([l.destinationConversationID, l.destinationDialogueID, l.isConnector], [String(hint.externalId), "0", "1"]);
+  const back = importEntryProjectFromDS4UAsset(out.content).project;
+  const backConv = back.conversations[0];
+  const backHint = back.conversations.find((c) => c.title === "Harbor/Hint");
+  const backLink = backConv.links.find((x) => x.destConversationId === backHint.id && backHint.entries.find((e) => e.id === x.destEntryId)?.kind === "start");
+  assert.ok(backLink);
+});
+
 test("keeps the database through a collaboration room", () => {
   const doc = initYDocFromProject(reload(project));
   const fromRoom = extractProjectFromYDoc(doc);
