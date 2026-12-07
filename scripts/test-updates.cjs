@@ -117,4 +117,32 @@ test("old letter releases count, fixes follow them", () => {
 });
 fs.rmSync(tmp, { recursive: true, force: true });
 
+// One-click update: electron-updater compares installer versions as semver.
+const { installerVersion } = require("./version.cjs");
+const semverCmp = (a, b) => {
+  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return Math.sign(pa[i] - pb[i]);
+  return 0;
+};
+
+test("installer versions are plain semver in the same order as releases", () => {
+  const order = ["0.1.48f3", "0.1.49n1", "0.1.49n2", "0.1.49n10", "0.1.49", "0.1.49b", "0.1.49c", "0.1.49f1", "0.1.49f2", "0.1.49f10", "0.1.50n1", "0.1.50", "0.2.1", "1.0.1"];
+  for (const v of order) assert.match(installerVersion(v), /^\d+\.\d+\.\d+$/, v);
+  for (let i = 0; i + 1 < order.length; i++) {
+    const [a, b] = [installerVersion(order[i]), installerVersion(order[i + 1])];
+    assert.strictEqual(semverCmp(a, b), -1, `${order[i]} (${a}) < ${order[i + 1]} (${b})`);
+    assert.strictEqual(semverCmp(a, b), cmp(order[i], order[i + 1]), `same order as the update check: ${order[i]}`);
+  }
+  assert.strictEqual(installerVersion("0.1.49n2"), "0.1.49002");
+  assert.strictEqual(installerVersion("v0.1.49"), "0.1.49300");
+  assert.strictEqual(installerVersion("0.1.49f2"), "0.1.49402");
+});
+
+test("installer versions fit Windows version fields and beat the old ones", () => {
+  assert.ok(Number(installerVersion("0.1.53f599").split(".")[2]) <= 65535);
+  // Builds before this scheme reported 0.1.<week>: every new release is newer.
+  assert.strictEqual(semverCmp(installerVersion("0.1.49n1"), "0.1.49"), 1);
+  assert.strictEqual(semverCmp(installerVersion("0.1.50n1"), "0.1.49"), 1);
+});
+
 console.log(`\n${passed} tests passed`);

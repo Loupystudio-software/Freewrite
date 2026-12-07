@@ -37,6 +37,7 @@ import {
   canUpdate,
   useUpdateStore,
   type UpdateChannel,
+  type UpdateInstallState,
 } from "../../features/version/updates";
 
 export type SettingsTab = "local" | "collaboration" | "server";
@@ -328,9 +329,12 @@ const CHANNEL_HINTS: Record<UpdateChannel, string> = {
 function UpdateSettings() {
   const channel = useSettingsStore((s) => s.updateChannel);
   const setChannel = useSettingsStore((s) => s.setUpdateChannel);
-  const { status, update, error, check } = useUpdateStore();
+  const { status, update, error, check, support, install, loadSupport, download, restart } = useUpdateStore();
   const checkChannel: UpdateChannel = channel === "off" ? "beta" : channel;
   const hosted = !canUpdate();
+  useEffect(() => {
+    if (!support) void loadSupport();
+  }, [support, loadSupport]);
 
   let result: React.ReactNode = null;
   if (status === "checking") result = <span className="text-fw-muted">Checking…</span>;
@@ -338,10 +342,19 @@ function UpdateSettings() {
   else if (status === "failed") result = <span className="text-fw-error">Couldn't check: {error}</span>;
   else if (status === "available" && update)
     result = (
-      <a href={update.url} target="_blank" rel="noreferrer" className="text-fw-accent hover:underline">
-        Freewrite {update.version} is available ({update.channel}). Open the release page.
-      </a>
+      <div className="flex flex-col gap-1.5">
+        <a href={update.url} target="_blank" rel="noreferrer" className="text-fw-accent hover:underline">
+          Freewrite {update.version} is available ({update.channel}). Open the release page.
+        </a>
+        {support?.canInstall ? (
+          <InstallUpdate version={update.version} install={install} onDownload={download} onRestart={restart} />
+        ) : (
+          support?.reason && <span className="text-fw-muted">{support.reason}</span>
+        )}
+      </div>
     );
+  if (install.status === "ready" && install.version && !(status === "available" && update))
+    result = <InstallUpdate version={install.version} install={install} onDownload={download} onRestart={restart} />;
 
   return (
     <Section title="Updates">
@@ -366,7 +379,14 @@ function UpdateSettings() {
           <option value="off">Don't check</option>
         </select>
       </Row>
-      <Row label={`Freewrite ${APP_VERSION}`} hint="Updates come from the project's GitHub releases. Nothing is downloaded or installed for you.">
+      <Row
+        label={`Freewrite ${APP_VERSION}`}
+        hint={
+          support?.canInstall
+            ? "Updates come from the project's GitHub releases. Nothing is downloaded until you click Install."
+            : "Updates come from the project's GitHub releases. Nothing is downloaded or installed for you."
+        }
+      >
         <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="text-fw-muted hover:text-fw-text underline">
           All releases
         </a>
@@ -380,6 +400,48 @@ function UpdateSettings() {
       </Row>
       {result && <div className="fw-pop-in px-3 py-2 text-[11px]">{result}</div>}
     </Section>
+  );
+}
+
+/** Download / progress / restart for one-click updates (setup.exe, AppImage). */
+function InstallUpdate({
+  version,
+  install,
+  onDownload,
+  onRestart,
+}: {
+  version: string;
+  install: UpdateInstallState;
+  onDownload: () => Promise<void>;
+  onRestart: () => Promise<void>;
+}) {
+  const button =
+    "shrink-0 whitespace-nowrap self-start px-2 py-1 rounded border border-fw-border bg-fw-panel hover:border-fw-accent text-fw-text disabled:opacity-50 transition-colors";
+  if (install.status === "ready" && install.version === version)
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-fw-success">Freewrite {version} is downloaded. It installs when you quit.</span>
+        <button onClick={() => void onRestart()} className={button}>
+          Restart now
+        </button>
+      </div>
+    );
+  if (install.status === "downloading")
+    return (
+      <div className="flex items-center gap-2" aria-live="polite">
+        <div className="h-1.5 w-40 rounded bg-fw-border overflow-hidden">
+          <div className="h-full bg-fw-accent transition-[width]" style={{ width: `${install.percent}%` }} />
+        </div>
+        <span className="text-fw-muted">Downloading… {Math.round(install.percent)}%</span>
+      </div>
+    );
+  return (
+    <div className="flex items-center gap-2">
+      <button onClick={() => void onDownload()} className={button}>
+        {install.status === "failed" ? "Try again" : `Install ${version}`}
+      </button>
+      {install.status === "failed" && <span className="text-fw-error">{install.error}</span>}
+    </div>
   );
 }
 
