@@ -4,6 +4,7 @@ import type { UpdateChannel } from "../features/version/updates";
 import { APP_VERSION } from "../features/version/version";
 
 const SNAP_KEY = "fw_snap_to_grid";
+const SHOW_MINIMAP_KEY = "fw_show_minimap";
 const UPDATE_CHANNEL_KEY = "fw_update_channel";
 const SHIFT_DRAG_KEY = "fw_shift_drag_same_actor";
 const INLINE_FIELD_KEY = "fw_inline_dialogue_field";
@@ -115,6 +116,9 @@ interface SettingsStoreState {
   snapToGrid: boolean;
   setSnapToGrid: (value: boolean) => void;
   toggleSnapToGrid: () => void;
+  /** Minimap in the corner of the conversation canvas; toggled from the canvas controls. */
+  showMinimap: boolean;
+  toggleMinimap: () => void;
   /**
    * A link dropped on empty canvas creates an entry with the same actor, or
    * with Shift the other participant. When true, the two are swapped.
@@ -241,6 +245,12 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     set({ snapToGrid: value });
   },
   toggleSnapToGrid: () => get().setSnapToGrid(!get().snapToGrid),
+  showMinimap: readBool(SHOW_MINIMAP_KEY, true),
+  toggleMinimap: () => {
+    const value = !get().showMinimap;
+    write(SHOW_MINIMAP_KEY, String(value));
+    set({ showMinimap: value });
+  },
   shiftDragSameActor: readBool(SHIFT_DRAG_KEY, false),
   setShiftDragSameActor: (value) => {
     write(SHIFT_DRAG_KEY, String(value));
