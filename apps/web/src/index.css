@@ -653,6 +653,22 @@ fieldset:disabled :is(input, textarea, select) {
   60% { translate: -2px -1px; }
   80% { translate: 1px 1px; }
 }
+/* A project file action refused to a non-host (issue #78): the button shakes. */
+.fw-denied { animation: fw-shake 380ms ease-in-out; }
+/* Small lock on file actions reserved to the host and managers. */
+.fw-host-only { position: relative; }
+.fw-host-only::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: rgb(var(--fw-panel)) center / 7px 7px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
+  box-shadow: 0 0 0 1px rgb(var(--fw-border));
+}
 /* Writing streak: a soft golden shine around the cursor. */
 .fw-cursor-streak { position: relative; }
 .fw-cursor-streak > svg { animation: fw-streak-shine 1.8s ease-in-out infinite; }

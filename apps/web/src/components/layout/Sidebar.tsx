@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
 import { importEntryProjectFromDS4UAsset, type Conversation } from "@freewrite/core";
 import {
   ChevronRight,
@@ -286,6 +287,10 @@ export function Sidebar({
   onNewLocation,
 }: Props) {
   const { project, loadProject, setFileHandle } = useProjectStore();
+  // In a collaboration session only the host and managers can open or create projects (issue #78).
+  const canUseFiles = useCanUseProjectFiles();
+  const hostOnly = canUseFiles ? "" : " fw-host-only";
+  const hostOnlyHint = canUseFiles ? "" : HOST_ONLY_HINT;
   const { activeConversationId, openConversation, deleteConversation } =
     useConversationStore();
   const { activeDocumentId, viewMode, openDocument, deleteDocument } =
@@ -347,7 +352,8 @@ export function Sidebar({
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleOpen = async () => {
+  const handleOpen = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!guardProjectFiles("open", e.currentTarget)) return;
     try {
       const { raw, handle, name } = await openProjectFile();
       if (name.toLowerCase().endsWith(".asset")) {
@@ -391,16 +397,18 @@ export function Sidebar({
         </span>
         <div className="flex items-center gap-1">
           <button
-            onClick={onNewProject}
-            className="p-1 text-fw-muted hover:text-fw-text transition-colors"
-            title="New Project"
+            onClick={(e) => {
+              if (guardProjectFiles("new", e.currentTarget)) onNewProject();
+            }}
+            className={`p-1 text-fw-muted hover:text-fw-text transition-colors${hostOnly}`}
+            title={`New Project${hostOnlyHint}`}
           >
             <FilePlus size={14} />
           </button>
           <button
             onClick={handleOpen}
-            className="p-1 text-fw-muted hover:text-fw-text transition-colors"
-            title="Open a project (.json) or a Dialogue System database (.asset)"
+            className={`p-1 text-fw-muted hover:text-fw-text transition-colors${hostOnly}`}
+            title={`Open a project (.json) or a Dialogue System database (.asset)${hostOnlyHint}`}
           >
             <FolderOpen size={14} />
           </button>
