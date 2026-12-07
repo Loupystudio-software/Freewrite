@@ -41,6 +41,18 @@ interface Props {
   onClose: () => void;
 }
 
+/** Whether a URL points at the server this app is hosting (on this computer). */
+function isOwnServer(url: string, host: DesktopServerStatus): boolean {
+  if (!host.running) return false;
+  try {
+    const u = new URL(url);
+    const local = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(u.hostname);
+    return local && Number(u.port || (u.protocol === "wss:" ? 443 : 80)) === host.port;
+  } catch {
+    return false;
+  }
+}
+
 export function CollaborationModal({ onClose }: Props) {
   useModalSound();
   const project = useProjectStore((s) => s.project);
@@ -164,11 +176,14 @@ export function CollaborationModal({ onClose }: Props) {
         setHostError(res.error);
         return;
       }
+      collaborationManager.hostStarted();
       // Secure: the desktop app trusts its own certificate on localhost.
       const localWs = `${res.secure ? "wss" : "ws"}://localhost:${res.port}`;
       setServerUrl(localWs);
       if (andConnect && status !== "connected") {
-        await collaborationManager.connect(roomName.trim() || "my-project", localWs);
+        await collaborationManager.connect(roomName.trim() || "my-project", localWs, null, {
+          hosting: true,
+        });
       }
     } finally {
       setIsBusy(false);
@@ -207,7 +222,8 @@ export function CollaborationModal({ onClose }: Props) {
         await collaborationManager.connect(
           roomName.trim() || "my-project",
           serverUrl.trim(),
-          roomPassword || null
+          roomPassword || null,
+          { hosting: isOwnServer(serverUrl.trim(), hostStatus) }
         );
       }
     } finally {

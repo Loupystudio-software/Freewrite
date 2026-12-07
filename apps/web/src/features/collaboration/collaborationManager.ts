@@ -155,7 +155,39 @@ class CollaborationManager {
       ) {
         if (this.guard("edit", null)) syncProjectGlobalsToYDoc(this.doc, state.project);
       }
+      this.syncChangedConversationDetails(state.project, prevState.project);
     });
+  }
+
+  /**
+   * Safety net for issue #68: a conversation's details (title, description,
+   * actors, location, fields) changed in the store by a path that didn't call
+   * syncConversation. Sends them; syncConversationToYDoc writes only the keys
+   * that differ, so a change already sent costs nothing.
+   */
+  private syncChangedConversationDetails(next: Project, prev: Project): void {
+    if (next.conversations === prev.conversations) return;
+    // Another project opened while connected: not an edit of this room.
+    if (next.project.id !== prev.project.id) return;
+    const before = new Map(prev.conversations.map((c) => [c.id, c]));
+    for (const conv of next.conversations) {
+      const old = before.get(conv.id);
+      if (old === conv) continue;
+      if (
+        old &&
+        old.title === conv.title &&
+        old.description === conv.description &&
+        old.actorId === conv.actorId &&
+        old.conversantId === conv.conversantId &&
+        old.locationId === conv.locationId &&
+        old.externalId === conv.externalId &&
+        old.fields === conv.fields &&
+        old.metadata === conv.metadata
+      ) {
+        continue;
+      }
+      this.syncConversation(conv);
+    }
   }
 
   public registerAutoSelectHandler(handler: (project: Project) => void): () => void {
@@ -341,14 +373,27 @@ class CollaborationManager {
     this.doc.getMap("session").set("cursorRate", rate);
   }
 
+  /** Rooms this person has joined on their own server since starting it (issue #67). */
+  private hostedRooms = new Set<string>();
+
+  /** Call when this app starts hosting a server: its rooms get the open project again. */
+  public hostStarted(): void {
+    this.hostedRooms.clear();
+  }
+
   /**
    * Joins a room. The first person to open a room becomes its host. Pass the
    * room password if the host set one.
+   *
+   * `hosting`: joining the server this app just started. The first time a room
+   * is joined after starting, the open project replaces whatever the room held
+   * from an earlier session; a host always brings their own project.
    */
   public async connect(
     roomName: string,
     serverUrl = "ws://localhost:1234",
-    password: string | null = null
+    password: string | null = null,
+    options: { hosting?: boolean } = {}
   ): Promise<void> {
     if (this.provider) {
       this.disconnect();
@@ -363,6 +408,9 @@ class CollaborationManager {
     this.connectHintShown = false;
     this.everConnected = false;
     this.updateStatus("connecting");
+    // Once only: a later automatic reconnect must not wipe what others did meanwhile.
+    let replaceRoom = !!options.hosting && !this.hostedRooms.has(roomName);
+    if (options.hosting) this.hostedRooms.add(roomName);
 
     const blocked = insecureFromSecurePage(serverUrl);
     if (blocked) {
@@ -442,7 +490,14 @@ class CollaborationManager {
           locsMap.size > 0 ||
           actorsMap.size > 0;
 
-        if (hasRemoteData) {
+        const replacing = replaceRoom && !!project;
+        replaceRoom = false;
+        if (replacing && project) {
+          // Starting a server: the host's open project becomes the room,
+          // replacing what an earlier session left under the same name.
+          this.replaceRoomWith(project, doc);
+          if (hasRemoteData) toast(`Room "${roomName}" now holds your open project.`, "info");
+        } else if (hasRemoteData) {
           // A room still on schema 1.0.0 is rewritten as DS4U entries. Every
           // client writes the same result, so it doesn't matter who goes first.
           if (this.can("edit")) upgradeYDocToEntryModel(doc);
@@ -478,6 +533,22 @@ class CollaborationManager {
       const hadNoProject = !useProjectStore.getState().project;
       this.applyRemoteDocToStore(hadNoProject);
     });
+  }
+
+  /** Overwrites the whole room with a project: files, globals, and locks on files it lacks. */
+  private replaceRoomWith(project: Project, doc: Y.Doc): void {
+    doc.transact(() => {
+      doc.getMap("project").clear();
+      doc.getMap("metadata").clear();
+      initYDocFromProject(project, doc);
+      const keep = new Set<string>([
+        ...project.conversations.map((c) => c.id),
+        ...(project.documents ?? []).map((d) => d.id),
+        ...(project.locations ?? []).map((l) => l.id),
+      ]);
+      const locks = doc.getMap("locks");
+      for (const id of Array.from(locks.keys())) if (!keep.has(id)) locks.delete(id);
+    }, "local_client");
   }
 
   public disconnect(): void {
