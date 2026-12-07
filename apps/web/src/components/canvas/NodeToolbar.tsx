@@ -1,10 +1,13 @@
 import React from "react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import type { NewEntryKind } from "../../stores/conversationStore";
-import { MessageSquare, UserCheck, GitBranch, StickyNote, Grid3x3 } from "lucide-react";
+import { MessageSquare, UserCheck, GitBranch, StickyNote, Grid3x3, Palette } from "lucide-react";
 
 interface NodeToolbarProps {
   onAddNode: (type: NewEntryKind) => void;
+  /** Whether the drawing bar (pen, background moodboard) shows beside this toolbar. */
+  drawingOn?: boolean;
+  onToggleDrawing?: () => void;
 }
 
 /** The DS4U entry kinds a writer adds by hand (START comes with the conversation). */
@@ -45,12 +48,12 @@ export const ENTRY_BUTTONS: {
   },
 ];
 
-export function NodeToolbar({ onAddNode }: NodeToolbarProps) {
+export function NodeToolbar({ onAddNode, drawingOn, onToggleDrawing }: NodeToolbarProps) {
   const { snapToGrid, toggleSnapToGrid } = useSettingsStore();
   const buttons = ENTRY_BUTTONS;
 
   return (
-    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 bg-fw-panel/90 backdrop-blur border border-fw-border rounded p-1 shadow-lg">
+    <div className="flex items-center gap-1 bg-fw-panel/90 backdrop-blur border border-fw-border rounded p-1 shadow-lg">
       <span className="text-[11px] font-semibold text-fw-muted uppercase px-2 tracking-wider">
         Add
       </span>
@@ -79,6 +82,21 @@ export function NodeToolbar({ onAddNode }: NodeToolbarProps) {
         <Grid3x3 size={12} />
         <span>Snap</span>
       </button>
+      {onToggleDrawing && (
+        <button
+          onClick={onToggleDrawing}
+          aria-pressed={!!drawingOn}
+          className={`flex items-center gap-1.5 px-2 py-1 text-xs rounded border transition-colors ${
+            drawingOn
+              ? "bg-pink-500/20 text-pink-400 border-pink-500/50"
+              : "text-fw-muted border-fw-border hover:text-fw-text"
+          }`}
+          title={drawingOn ? "Hide the drawing tools" : "Show the drawing tools (pen and background moodboard)"}
+        >
+          <Palette size={12} />
+          <span>Draw</span>
+        </button>
+      )}
     </div>
   );
 }

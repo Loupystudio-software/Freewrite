@@ -19,7 +19,10 @@ import {
   GitBranch,
   ChevronsUpDown,
   Lock,
+  Palette,
+  MessageSquare,
 } from "lucide-react";
+import { ReferenceSection } from "./ReferenceSection";
 import type {
   DocumentSection,
   DocumentSectionType,
@@ -77,7 +80,20 @@ const SECTION_TYPE_META: Record<
     icon: <AlertCircle size={12} />,
     badgeClass: "bg-amber-950/60 text-amber-300 border-amber-800/60",
   },
+  moodboard: {
+    label: "Moodboard",
+    icon: <Palette size={12} />,
+    badgeClass: "bg-pink-950/60 text-pink-300 border-pink-800/60",
+  },
+  conversation: {
+    label: "Dialogue",
+    icon: <MessageSquare size={12} />,
+    badgeClass: "bg-blue-950/60 text-blue-300 border-blue-800/60",
+  },
 };
+
+/** Sections that show a moodboard or a dialogue instead of Markdown (GDDs only). */
+const isReferenceSection = (type: DocumentSectionType) => type === "moodboard" || type === "conversation";
 
 export function DocumentEditor({ document, project }: DocumentEditorProps) {
   const {
@@ -398,6 +414,22 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                 >
                   <Clapperboard size={11} /> Screenplay / Script
                 </button>
+                {document.category === "gdd" && (
+                  <>
+                    <button
+                      onClick={() => addSection(document.id, { title: "Moodboard", type: "moodboard" })}
+                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-pink-300 hover:text-pink-200"
+                    >
+                      <Palette size={11} /> Moodboard
+                    </button>
+                    <button
+                      onClick={() => addSection(document.id, { title: "Dialogue", type: "conversation" })}
+                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-blue-300 hover:text-blue-200"
+                    >
+                      <MessageSquare size={11} /> Dialogue
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -544,6 +576,12 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                               <option value="table">Table</option>
                               <option value="screenplay">Screenplay</option>
                               <option value="callout">Callout</option>
+                              {(document.category === "gdd" || isReferenceSection(section.type)) && (
+                                <>
+                                  <option value="moodboard">Moodboard</option>
+                                  <option value="conversation">Dialogue</option>
+                                </>
+                              )}
                             </select>
                           </RemoteField>
 
@@ -599,8 +637,18 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                     {/* Section Body (Hidden when collapsed) */}
                     {!isCollapsed(section) && (
                       <div className="border-t border-fw-border/60">
+                        {isReferenceSection(section.type) && (
+                          <ReferenceSection
+                            section={section}
+                            project={project}
+                            canPick={editable && mode !== "present"}
+                            onPick={(id) =>
+                              updateSection(document.id, section.id, { linkedEntityIds: id ? [id] : [] })
+                            }
+                          />
+                        )}
                         {/* Formatting & Entity Linking Bar in Edit/Split */}
-                        {mode !== "present" && (
+                        {mode !== "present" && !isReferenceSection(section.type) && (
                           <div className="flex items-center gap-1 px-3 py-1 bg-fw-bg/50 border-b border-fw-border/40 text-[11px] text-fw-muted flex-wrap">
                             <button
                               type="button"
@@ -657,6 +705,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                           </div>
                         )}
 
+                        {!isReferenceSection(section.type) && (
                         <div
                           className={`grid ${
                             mode === "split"
@@ -698,7 +747,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                             <div className="p-4 bg-fw-panel/40">
                               <MarkdownRenderer
                                 content={section.content}
-                                sectionType={section.type}
+                                sectionType={section.type as "text" | "todo" | "table" | "screenplay" | "callout"}
                                 project={project}
                                 onToggleTodo={(lineIdx) =>
                                   handleToggleTodoLine(section, lineIdx)
@@ -708,6 +757,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                             </div>
                           )}
                         </div>
+                        )}
                       </div>
                     )}
                   </div>

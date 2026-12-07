@@ -47,6 +47,8 @@ import { toast } from "../../stores/feedbackStore";
 import { reportAction, reportCursor, useCollaboratorsIn, useRemoteRipples } from "../../features/presence/presence";
 import { RemoteCursors } from "../presence/RemoteCursors";
 import { CANVAS_GRID_SIZE } from "../../stores/settingsStore";
+import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
+import { TempInkLayer } from "../drawing/TempInkLayer";
 
 const NODE_TYPE: Record<MoodboardItemType, string> = { note: "mbNote", image: "mbImage", video: "mbVideo" };
 const NOTE_SIZE = { width: 200, height: 160 };
@@ -114,7 +116,13 @@ function Inner({ board }: { board: Moodboard }) {
   const editable = useCanEditFile(board.id);
   const locked = useLockedFiles().has(board.id);
   const { tool, setTool, drawStyle, setDrawStyle, put, patch, remove, updateMoodboard } = useMoodboardStore();
-  const activeTool: MoodboardTool = editable ? tool : tool === "hand" ? "hand" : "select";
+  // Read-only collaborators keep a temporary pen (fades, never saved).
+  const tempPen = useTempPen() && !editable;
+  const activeTool: MoodboardTool = editable
+    ? tool
+    : tool === "hand" || (tempPen && tool === "draw")
+    ? tool
+    : "select";
   const { screenToFlowPosition } = useReactFlow();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const workspace = `mood:${board.id}`;
@@ -354,6 +362,7 @@ function Inner({ board }: { board: Moodboard }) {
   const eraseStrokes = useCallback((ids: string[]) => remove(board.id, "strokes", ids), [board.id, remove]);
   const sortedStrokes = useMemo(() => [...board.strokes].sort((a, b) => a.z - b.z), [board.strokes]);
   const drawMode = activeTool === "draw" || activeTool === "highlight" || activeTool === "eraser" ? activeTool : null;
+  const commitTemp = useCallback((s: NewStroke) => addTempStroke(board.id, s), [board.id]);
 
   // --- Pane clicks: one-shot tools place their item, then hand back Select ---
   const onPaneClick = useCallback(
@@ -384,7 +393,7 @@ function Inner({ board }: { board: Moodboard }) {
       let next = map[k];
       if (k === "d" && e.shiftKey) next = "highlight";
       if (k === "escape") next = "select";
-      if (next && (editable || next === "select" || next === "hand")) {
+      if (next && (editable || next === "select" || next === "hand" || (tempPen && next === "draw"))) {
         e.preventDefault();
         if (next !== useMoodboardStore.getState().tool) playUiSound("select");
         setTool(next);
@@ -414,7 +423,7 @@ function Inner({ board }: { board: Moodboard }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [board.id, editable, patch, setTool, viewCenter]);
+  }, [board.id, editable, tempPen, patch, setTool, viewCenter]);
 
   // Paste pictures, video links, or text as a note.
   useEffect(() => {
@@ -445,7 +454,7 @@ function Inner({ board }: { board: Moodboard }) {
   const selectedItems = board.items.filter((i) => nodes.find((n) => n.id === i.id)?.selected);
   const selectedStrokes = board.strokes.filter((s) => nodes.find((n) => n.id === s.id)?.selected);
   const selectedNotes = selectedItems.filter((i) => i.type === "note");
-  const showStyle = editable && (drawMode === "draw" || drawMode === "highlight" || selectedNotes.length > 0 || selectedStrokes.length > 0);
+  const showStyle = (tempPen && drawMode === "draw") || (editable && (drawMode === "draw" || drawMode === "highlight" || selectedNotes.length > 0 || selectedStrokes.length > 0));
   const styleColor = drawMode
     ? drawStyle.color
     : selectedStrokes[0]?.color ?? selectedNotes[0]?.color ?? null;
@@ -544,12 +553,13 @@ function Inner({ board }: { board: Moodboard }) {
           <ViewportPortal>
             <BoardPresence workspace={workspace} />
           </ViewportPortal>
+          <TempInkLayer boardId={board.id} zIndex={6} />
           <DrawLayer
             target={wrapperRef}
-            mode={editable ? drawMode : null}
+            mode={editable || (tempPen && drawMode === "draw") ? drawMode : null}
             style={drawStyle}
             strokes={sortedStrokes}
-            onCommit={commitStroke}
+            onCommit={editable ? commitStroke : commitTemp}
             onErase={eraseStrokes}
             hoverDelete={false}
           />
@@ -562,14 +572,17 @@ function Inner({ board }: { board: Moodboard }) {
               <div className="text-xs opacity-70">
                 {editable
                   ? "Draw with D, double-click for a note, or drop and paste pictures and video links."
+                  : tempPen
+                  ? "Nothing here yet. Your temporary pen (D) shows to others for a short while."
                   : "Nothing here yet."}
               </div>
             </div>
           </div>
         )}
 
-        {editable && (
+        {(editable || tempPen) && (
           <Toolbar
+            tempPen={tempPen}
             tool={activeTool}
             onTool={(t) => {
               playUiSound("select");
@@ -681,10 +694,18 @@ function BoardTitle({ board, editable, onRename }: { board: Moodboard; editable:
   );
 }
 
-function Toolbar({ tool, onTool }: { tool: MoodboardTool; onTool: (t: MoodboardTool) => void }) {
+const TEMP_TOOLS: (ToolDef | "sep")[] = [
+  { tool: "select", label: "Select", key: "V", icon: <MousePointer2 size={16} /> },
+  { tool: "hand", label: "Hand", key: "H", icon: <Hand size={16} /> },
+  "sep",
+  { tool: "draw", label: "Temporary pen: others see it for a short while, it is never saved", key: "D", icon: <Pencil size={16} /> },
+];
+
+function Toolbar({ tool, onTool, tempPen }: { tool: MoodboardTool; onTool: (t: MoodboardTool) => void; tempPen: boolean }) {
+  const tools = tempPen ? TEMP_TOOLS : TOOLS;
   return (
     <div className="fw-mb-toolbar fw-draw-ignore absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 rounded-xl border border-fw-border bg-fw-panel/95 backdrop-blur p-1 shadow-xl">
-      {TOOLS.map((t, i) =>
+      {tools.map((t, i) =>
         t === "sep" ? (
           <div key={`sep-${i}`} className="w-px self-stretch bg-fw-border mx-1 my-1" />
         ) : (
@@ -694,7 +715,7 @@ function Toolbar({ tool, onTool }: { tool: MoodboardTool; onTool: (t: MoodboardT
             onClick={() => onTool(t.tool)}
             aria-pressed={tool === t.tool}
             title={`${t.label} (${t.key})`}
-            className={`fw-mb-tool relative h-9 w-9 rounded-lg flex items-center justify-center transition-colors ${
+            className={`fw-mb-tool relative h-9 w-9 ${tempPen && t.tool === "draw" ? "fw-temp-pen " : ""} rounded-lg flex items-center justify-center transition-colors ${
               tool === t.tool ? "bg-fw-accent text-white shadow-inner" : "text-fw-text hover:bg-fw-bg"
             }`}
           >

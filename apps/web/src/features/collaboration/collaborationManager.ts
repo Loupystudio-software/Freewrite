@@ -89,7 +89,26 @@ export interface Collaborator {
   dragging?: boolean;
   /** Has been writing steadily for a while. */
   streak?: boolean;
+  /** Temporary pen strokes (read-only collaborators), on one moodboard. */
+  ink?: TempInk | null;
 }
+
+/** A stroke of the temporary pen: shared over awareness only, never saved. */
+export interface TempInkStroke {
+  id: string;
+  points: [number, number, number][];
+  color: string;
+  size: number;
+}
+
+export interface TempInk {
+  boardId: string;
+  strokes: TempInkStroke[];
+}
+
+/** How long temporary pen strokes last (seconds), set by the host per room. */
+export const TEMP_INK_LIFETIMES = [10, 30, 60, 120, 300] as const;
+export const DEFAULT_TEMP_INK_SECONDS = 30;
 
 /** Cursor update rates (per second) the session can be set to. */
 export const CURSOR_RATES = [5, 10, 20, 30] as const;
@@ -381,6 +400,17 @@ class CollaborationManager {
   public setCursorRate(rate: number): void {
     if (!this.doc || !this.can("session")) return;
     this.doc.getMap("session").set("cursorRate", rate);
+  }
+
+  /** Lifetime of temporary pen strokes in this room, in seconds. */
+  public getTempInkSeconds(): number {
+    const s = this.doc?.getMap("session").get("tempInkSeconds");
+    return typeof s === "number" && s > 0 ? s : DEFAULT_TEMP_INK_SECONDS;
+  }
+
+  public setTempInkSeconds(seconds: number): void {
+    if (!this.doc || !this.can("session")) return;
+    this.doc.getMap("session").set("tempInkSeconds", seconds);
   }
 
   /**
@@ -684,6 +714,7 @@ class CollaborationManager {
     action?: PresenceAction | null;
     dragging?: boolean;
     streak?: boolean;
+    ink?: TempInk | null;
   }): void {
     if (this.provider?.awareness) {
       const currentState = this.provider.awareness.getLocalState() || {};
@@ -887,6 +918,7 @@ class CollaborationManager {
           trail: typeof user.trail === "string" ? user.trail : undefined,
           dragging: state.dragging === true,
           streak: state.streak === true,
+          ink: state.ink && typeof state.ink.boardId === "string" && Array.isArray(state.ink.strokes) ? state.ink : null,
         });
       }
     });

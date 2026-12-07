@@ -24,6 +24,7 @@ import {
   collaborationManager,
   COLOR_PALETTE,
   CURSOR_RATES,
+  TEMP_INK_LIFETIMES,
   type ConnectionState,
 } from "../../features/collaboration/collaborationManager";
 import { playUiSound, previewSoundTheme } from "../../features/audio/uiSounds";
@@ -918,6 +919,51 @@ function CursorRateRow() {
   );
 }
 
+/** How long the temporary pen of read-only collaborators lasts (host, per room). */
+function TempInkRow() {
+  const [status, setStatus] = useState<ConnectionState>(collaborationManager.status);
+  const [secs, setSecs] = useState(collaborationManager.getTempInkSeconds());
+  useEffect(() => collaborationManager.onStatusChange((st) => {
+    setStatus(st);
+    setSecs(collaborationManager.getTempInkSeconds());
+  }), []);
+  useEffect(() => collaborationManager.onRoomChange(() => setSecs(collaborationManager.getTempInkSeconds())), []);
+  const role = useMyRole();
+  const connected = status === "connected";
+  const canChange = connected && role === "host";
+  return (
+    <Row
+      label="Temporary pen lifetime"
+      hint={
+        !connected
+          ? "Read-only collaborators draw with a temporary pen on existing moodboards. Join a room to set how long it lasts."
+          : canChange
+          ? "How long the temporary pen of read-only collaborators stays visible before it fades."
+          : "Only the room's host can change this."
+      }
+      htmlFor="set-temp-ink"
+    >
+      <select
+        id="set-temp-ink"
+        disabled={!canChange}
+        value={secs}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          collaborationManager.setTempInkSeconds(v);
+          setSecs(v);
+        }}
+        className={`${selectClass} disabled:opacity-40`}
+      >
+        {TEMP_INK_LIFETIMES.map((v) => (
+          <option key={v} value={v}>
+            {v < 60 ? `${v} seconds` : `${v / 60} minute${v > 60 ? "s" : ""}`}
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
+
 /** A file path field with a native "Browse" button (desktop only). */
 function PathField({
   id,
@@ -1067,6 +1113,7 @@ function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void })
 
       <Section title="Session">
         <CursorRateRow />
+        <TempInkRow />
         <RoomGraphFlowRow />
       </Section>
 

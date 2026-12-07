@@ -25,6 +25,7 @@ export function PenToolbar({
   hidden,
   onToggleHidden,
   canDraw,
+  tempPen = false,
 }: {
   mode: DrawMode | null;
   onMode: (m: DrawMode | null) => void;
@@ -34,26 +35,32 @@ export function PenToolbar({
   hidden: boolean;
   onToggleHidden: () => void;
   canDraw: boolean;
+  /** Read-only collaborator: one temporary pen, strokes fade and are never saved. */
+  tempPen?: boolean;
 }) {
   const [styleOpen, setStyleOpen] = useState(false);
   const btn = (on: boolean) =>
-    `h-8 w-8 rounded-md flex items-center justify-center transition-colors ${
+    `h-7 w-7 rounded flex items-center justify-center transition-colors ${
       on ? "bg-fw-accent text-white shadow-inner" : "text-fw-text hover:bg-fw-bg"
     }`;
   return (
-    <div className="fw-draw-ignore absolute left-3 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-0.5 rounded-lg border border-fw-border bg-fw-panel/90 backdrop-blur p-1 shadow-lg">
+    <div className="fw-draw-ignore fw-pop-in relative flex items-center gap-0.5 rounded border border-fw-border bg-fw-panel/90 backdrop-blur p-1 shadow-lg">
       {canDraw &&
-        MODES.map((m) => (
+        (tempPen ? MODES.slice(0, 1) : MODES).map((m) => (
           <button
             key={m.mode}
             type="button"
             aria-pressed={mode === m.mode}
-            title={`${m.label} (${m.key})${boardTitle ? `: draws on "${boardTitle}"` : ": draws on a new background moodboard"}`}
+            title={
+              tempPen
+                ? `Temporary pen (${m.key}): others see it on "${boardTitle}" for a short while, it is never saved`
+                : `${m.label} (${m.key})${boardTitle ? `: draws on "${boardTitle}"` : ": draws on a new background moodboard"}`
+            }
             onClick={() => {
               playUiSound("select");
               onMode(mode === m.mode ? null : m.mode);
             }}
-            className={btn(mode === m.mode)}
+            className={`${btn(mode === m.mode)}${tempPen ? " fw-temp-pen" : ""}`}
           >
             {m.icon}
           </button>
@@ -70,7 +77,7 @@ export function PenToolbar({
             <span className="block h-4 w-4 rounded-full border border-black/20" style={{ background: inkColor(style.color) }} />
           </button>
           {styleOpen && (
-            <div className="fw-pop-in absolute left-full top-0 ml-2 w-44 rounded-lg border border-fw-border bg-fw-panel p-2 shadow-xl space-y-2">
+            <div className="fw-pop-in absolute top-full left-0 mt-2 w-44 rounded-lg border border-fw-border bg-fw-panel p-2 shadow-xl space-y-2">
               <ColorSwatches value={style.color} onChange={(color) => onStyle({ color })} />
               <SizePicker value={style.size} onChange={(size) => onStyle({ size })} />
             </div>
@@ -79,7 +86,7 @@ export function PenToolbar({
       )}
       {boardTitle && (
         <>
-          {canDraw && <div className="h-px w-6 bg-fw-border my-0.5" />}
+          {canDraw && <div className="w-px self-stretch bg-fw-border mx-0.5" />}
           <button
             type="button"
             title={hidden ? `Show the background moodboard "${boardTitle}"` : `Hide the background moodboard "${boardTitle}"`}

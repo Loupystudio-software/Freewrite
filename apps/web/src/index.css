@@ -1045,3 +1045,9 @@ fieldset:disabled :is(input, textarea, select) {
 .fw-mb-tool:active {
   transform: scale(0.92);
 }
+
+/* The temporary pen of read-only collaborators: dashed, like its fading ink. */
+.fw-temp-pen {
+  outline: 1px dashed rgb(var(--fw-accent-hover) / 0.8);
+  outline-offset: -4px;
+}

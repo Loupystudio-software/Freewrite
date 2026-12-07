@@ -2,7 +2,7 @@ import React, { memo } from "react";
 import { useViewport } from "@xyflow/react";
 import { moodboardColor, type Moodboard, type MoodboardItem } from "@freewrite/core";
 import { Film } from "lucide-react";
-import { PlacedStroke } from "./StrokeSvg";
+import { PlacedStroke, strokeBox } from "./StrokeSvg";
 import { boxEdgePoint, dashArray, mediaKind, type Bounds } from "../../features/drawing/drawing";
 import { inkColor } from "../../features/drawing/strokePath";
 import { youTubeThumbnail } from "../../features/drawing/mediaFiles";
@@ -47,6 +47,56 @@ function BackdropItem({ item }: { item: MoodboardItem }) {
   );
 }
 
+/** A board's links, items and strokes, in canvas coordinates. */
+export const BoardScene = memo(function BoardScene({ board }: { board: Moodboard }) {
+  const items = new Map(board.items.map((i) => [i.id, i]));
+  return (
+    <>
+      <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", zIndex: 0 }} width={1} height={1}>
+        {board.links.map((l) => {
+          const a = items.get(l.sourceId);
+          const b = items.get(l.targetId);
+          if (!a || !b) return null;
+          const ba = box(a);
+          const bb = box(b);
+          const p = boxEdgePoint(ba, { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 });
+          const q = boxEdgePoint(bb, { x: ba.x + ba.width / 2, y: ba.y + ba.height / 2 });
+          return (
+            <line
+              key={l.id}
+              x1={p.x}
+              y1={p.y}
+              x2={q.x}
+              y2={q.y}
+              stroke={inkColor(l.color, "grey")}
+              strokeWidth={l.width}
+              strokeLinecap="round"
+              strokeDasharray={dashArray(l.style, l.width)}
+            />
+          );
+        })}
+      </svg>
+      {board.items.map((i) => (
+        <BackdropItem key={i.id} item={i} />
+      ))}
+      {board.strokes.map((s) => (
+        <PlacedStroke key={s.id} stroke={s} />
+      ))}
+    </>
+  );
+});
+
+/** The box around everything on a board, or null when it is empty. */
+export function boardBounds(board: Moodboard): Bounds | null {
+  const boxes = [...board.items.map(box), ...board.strokes.map((s) => strokeBox(s))];
+  if (!boxes.length) return null;
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  const r = Math.max(...boxes.map((b) => b.x + b.width));
+  const bt = Math.max(...boxes.map((b) => b.y + b.height));
+  return { x, y, width: r - x, height: bt - y };
+}
+
 /**
  * A moodboard shown behind a conversation's nodes (issue #15): drawings,
  * notes, pictures, videos and links, at the canvas's pan and zoom, never
@@ -55,40 +105,10 @@ function BackdropItem({ item }: { item: MoodboardItem }) {
  */
 export const BoardBackdrop = memo(function BoardBackdrop({ board, dimmed }: { board: Moodboard; dimmed: boolean }) {
   const { x, y, zoom } = useViewport();
-  const items = new Map(board.items.map((i) => [i.id, i]));
   return (
     <div className={`fw-board-backdrop${dimmed ? " fw-board-backdrop-dim" : ""}`} aria-hidden="true">
       <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${zoom})` }}>
-        <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", zIndex: 0 }} width={1} height={1}>
-          {board.links.map((l) => {
-            const a = items.get(l.sourceId);
-            const b = items.get(l.targetId);
-            if (!a || !b) return null;
-            const ba = box(a);
-            const bb = box(b);
-            const p = boxEdgePoint(ba, { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 });
-            const q = boxEdgePoint(bb, { x: ba.x + ba.width / 2, y: ba.y + ba.height / 2 });
-            return (
-              <line
-                key={l.id}
-                x1={p.x}
-                y1={p.y}
-                x2={q.x}
-                y2={q.y}
-                stroke={inkColor(l.color, "grey")}
-                strokeWidth={l.width}
-                strokeLinecap="round"
-                strokeDasharray={dashArray(l.style, l.width)}
-              />
-            );
-          })}
-        </svg>
-        {board.items.map((i) => (
-          <BackdropItem key={i.id} item={i} />
-        ))}
-        {board.strokes.map((s) => (
-          <PlacedStroke key={s.id} stroke={s} />
-        ))}
+        <BoardScene board={board} />
       </div>
     </div>
   );

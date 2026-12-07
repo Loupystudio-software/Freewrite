@@ -30,7 +30,14 @@ export const DocumentSectionTypeSchema = z.enum([
   "table",
   "screenplay",
   "callout",
+  /** Shows a moodboard (target id in linkedEntityIds[0]). GDDs only. */
+  "moodboard",
+  /** Shows a conversation's graph (target id in linkedEntityIds[0]). GDDs only. */
+  "conversation",
 ]);
+
+/** Section types that show another file instead of Markdown. */
+export const REFERENCE_SECTION_TYPES = ["moodboard", "conversation"] as const;
 
 export type DocumentSectionType = z.infer<typeof DocumentSectionTypeSchema>;
 
