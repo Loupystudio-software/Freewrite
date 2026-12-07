@@ -36,7 +36,7 @@ Windows builds are signed for free through the open source program of SignPath (
 
 ## Versions
 
-Freewrite versions read `Major.Minor.Week`, plus `nN` for nightly builds: `0.1.49n2` is the second nightly build of week 49 for version 0.1. A beta is released every week at midnight at the end of Sunday (Paris time) and named after the week that ends, such as `0.1.50`; another release in the same week takes the next letter (`0.1.49b`). Nightlies run every morning at 09:00 Paris time. Major and minor are set in `version.json`; the week is the ISO week of the build. Everyone in a collaboration room should run the same version: the app warns when you join a server that runs another one.
+Freewrite versions read `Major.Minor.Week`, plus `nN` for nightly builds: `0.1.49n2` is the second nightly build of week 49 for version 0.1. A beta is released every week at midnight at the end of Sunday (Paris time) and named after the week that ends, such as `0.1.50`; a fix released later in the same week adds `f` and the fix number (`0.1.49f2` is the second fix of 0.1.49; releases before this scheme used letters, like `0.1.49b`). Settings > Local > Updates picks which releases the app looks for on startup: stable, beta or nightly. It only tells you about a new version and links to its GitHub release; it does not download or install it. Nightlies run every morning at 09:00 Paris time. Major and minor are set in `version.json`; the week is the ISO week of the build. Everyone in a collaboration room should run the same version: the app warns when you join a server that runs another one.
 
 ## Development
 

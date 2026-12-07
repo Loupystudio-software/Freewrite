@@ -31,6 +31,13 @@ import { SOUND_THEME_LIST } from "../../features/audio/soundThemes";
 import { SoundPackPicker } from "./SoundPackPicker";
 import { UI_THEMES } from "../../features/theme/themes";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { APP_VERSION } from "../../features/version/version";
+import {
+  RELEASES_URL,
+  canUpdate,
+  useUpdateStore,
+  type UpdateChannel,
+} from "../../features/version/updates";
 
 export type SettingsTab = "local" | "collaboration" | "server";
 
@@ -305,7 +312,74 @@ function LocalTab() {
           </select>
         </Row>
       </Section>
+
+      <UpdateSettings />
     </div>
+  );
+}
+
+const CHANNEL_HINTS: Record<UpdateChannel, string> = {
+  stable: "Only stable releases.",
+  beta: "Weekly betas, released every Sunday at midnight (Paris time), and their fixes.",
+  nightly: "Every daily build. Untested, may break.",
+  off: "Never checks. You can still check by hand.",
+};
+
+function UpdateSettings() {
+  const channel = useSettingsStore((s) => s.updateChannel);
+  const setChannel = useSettingsStore((s) => s.setUpdateChannel);
+  const { status, update, error, check } = useUpdateStore();
+  const checkChannel: UpdateChannel = channel === "off" ? "beta" : channel;
+  const hosted = !canUpdate();
+
+  let result: React.ReactNode = null;
+  if (status === "checking") result = <span className="text-fw-muted">Checking…</span>;
+  else if (status === "up-to-date") result = <span className="text-fw-success">You have the latest version.</span>;
+  else if (status === "failed") result = <span className="text-fw-error">Couldn't check: {error}</span>;
+  else if (status === "available" && update)
+    result = (
+      <a href={update.url} target="_blank" rel="noreferrer" className="text-fw-accent hover:underline">
+        Freewrite {update.version} is available ({update.channel}). Open the release page.
+      </a>
+    );
+
+  return (
+    <Section title="Updates">
+      <Row
+        label="Check on startup"
+        hint={
+          hosted
+            ? "This web version is always up to date. The setting applies to the desktop app and downloaded builds."
+            : CHANNEL_HINTS[channel]
+        }
+        htmlFor="set-update-channel"
+      >
+        <select
+          id="set-update-channel"
+          value={channel}
+          onChange={(e) => setChannel(e.target.value as UpdateChannel)}
+          className={selectClass}
+        >
+          <option value="stable">Stable</option>
+          <option value="beta">Beta</option>
+          <option value="nightly">Nightly</option>
+          <option value="off">Don't check</option>
+        </select>
+      </Row>
+      <Row label={`Freewrite ${APP_VERSION}`} hint="Updates come from the project's GitHub releases. Nothing is downloaded or installed for you.">
+        <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="text-fw-muted hover:text-fw-text underline">
+          All releases
+        </a>
+        <button
+          onClick={() => check(checkChannel)}
+          disabled={status === "checking"}
+          className="px-2 py-1 rounded border border-fw-border bg-fw-panel hover:border-fw-accent text-fw-text disabled:opacity-50 transition-colors"
+        >
+          Check now
+        </button>
+      </Row>
+      {result && <div className="fw-pop-in px-3 py-2 text-[11px]">{result}</div>}
+    </Section>
   );
 }
 

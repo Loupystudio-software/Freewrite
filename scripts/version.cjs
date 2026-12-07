@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Freewrite version: Major.Minor.Week, plus "nN" for the Nth nightly of that week
-// or a letter for a later weekly beta of the same week.
+// or "fN" for the Nth fix of that week's beta.
 //   0.1.49    a build made during ISO week 49
 //   0.1.49n2  the second nightly build of week 49
-//   0.1.49b   the second release of week 49 (0.1.49 counts as "a")
+//   0.1.49f2  the second fix of the week 49 beta
+//   0.1.49b   older scheme: a second release of week 49 took a letter
 //
 // Major and minor live in /version.json. Release source archives also pin the
 // exact version there ("version"), so running them from source reports the

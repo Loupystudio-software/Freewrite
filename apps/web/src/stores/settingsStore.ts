@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import { parseTrailChoice, type TrailChoice } from "../features/cursors/cursorTrails";
+import type { UpdateChannel } from "../features/version/updates";
+import { APP_VERSION } from "../features/version/version";
 
 const SNAP_KEY = "fw_snap_to_grid";
+const UPDATE_CHANNEL_KEY = "fw_update_channel";
 const SHIFT_DRAG_KEY = "fw_shift_drag_same_actor";
 const INLINE_FIELD_KEY = "fw_inline_dialogue_field";
 const SOUND_ENABLED_KEY = "fw_sound_enabled";
@@ -100,6 +103,13 @@ function readPort(): number {
   return n >= 1 && n <= 65535 ? n : DEFAULT_HOST_PORT;
 }
 
+/** Default update channel: the one the running build came from (nightly or beta). */
+function readUpdateChannel(): UpdateChannel {
+  const v = read(UPDATE_CHANNEL_KEY);
+  if (v === "stable" || v === "beta" || v === "nightly" || v === "off") return v;
+  return /n\d+$/.test(APP_VERSION) ? "nightly" : "beta";
+}
+
 interface SettingsStoreState {
   // Local: dialogue editor
   snapToGrid: boolean;
@@ -140,6 +150,11 @@ interface SettingsStoreState {
   setUiTheme: (value: string) => void;
   motion: MotionPreference;
   setMotion: (value: MotionPreference) => void;
+
+  // Local: updates
+  /** Which releases to look for on startup; "off" never checks. */
+  updateChannel: UpdateChannel;
+  setUpdateChannel: (value: UpdateChannel) => void;
 
   // Collaboration
   collabAlerts: boolean;
@@ -298,6 +313,12 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setMotion: (value) => {
     write(MOTION_KEY, value);
     set({ motion: value });
+  },
+
+  updateChannel: readUpdateChannel(),
+  setUpdateChannel: (value) => {
+    write(UPDATE_CHANNEL_KEY, value);
+    set({ updateChannel: value });
   },
 
   collabAlerts: readBool(COLLAB_ALERTS_KEY, true),

@@ -3,6 +3,7 @@ import type { Project, ValidationIssue } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { APP_VERSION } from "../../features/version/version";
+import { useUpdateStore } from "../../features/version/updates";
 
 interface IssueTarget {
   /** Short label naming the affected element. */
@@ -174,7 +175,24 @@ export function BottomBar() {
         <span className="text-xs text-fw-error">Save failed</span>
       )}
 
-      <span className="text-xs text-fw-muted/50">Freewrite {APP_VERSION}</span>
+      <VersionLabel />
     </div>
+  );
+}
+
+/** The app version; becomes a link to the release page when an update is out. */
+function VersionLabel() {
+  const update = useUpdateStore((s) => (s.status === "available" ? s.update : null));
+  if (!update) return <span className="text-xs text-fw-muted/50">Freewrite {APP_VERSION}</span>;
+  return (
+    <a
+      href={update.url}
+      target="_blank"
+      rel="noreferrer"
+      className="fw-pop-in text-xs text-fw-accent hover:underline"
+      title={`Open the Freewrite ${update.version} release page on GitHub`}
+    >
+      Freewrite {APP_VERSION} · {update.version} available
+    </a>
   );
 }

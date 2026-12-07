@@ -6,6 +6,8 @@ import { initMotionPreference } from "./features/motion/motion";
 import { initUiTheme } from "./features/theme/themes";
 import { initPresence } from "./features/presence/presence";
 import { initActivity } from "./features/presence/activity";
+import { initUpdateCheck } from "./features/version/updates";
+import { useSettingsStore } from "./stores/settingsStore";
 import { initClickSounds, initMotionSounds, initSoundPacks, initTypingSounds } from "./features/audio/uiSounds";
 
 initUiTheme();
@@ -16,6 +18,7 @@ initClickSounds();
 initTypingSounds();
 initMotionSounds();
 initSoundPacks();
+initUpdateCheck(useSettingsStore.getState().updateChannel);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
