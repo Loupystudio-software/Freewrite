@@ -22,4 +22,8 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   setUnsavedChanges: (dirty) => ipcRenderer.send("app:unsaved-changes", Boolean(dirty)),
   onCloseRequested: subscribe("app:close-requested"),
   confirmClose: () => ipcRenderer.send("app:confirm-close"),
+  getUpdateSupport: () => ipcRenderer.invoke("update:support"),
+  downloadUpdate: (tag) => ipcRenderer.invoke("update:download", tag),
+  onUpdateProgress: subscribe("update:progress"),
+  restartToUpdate: () => ipcRenderer.invoke("update:restart"),
 });

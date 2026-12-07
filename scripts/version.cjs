@@ -18,7 +18,7 @@
 //
 // CLI:
 //   node scripts/version.cjs                 print the version
-//   node scripts/version.cjs --semver        print Major.Minor.Week only (for installers)
+//   node scripts/version.cjs --semver        print the installer version (see installerVersion)
 //   node scripts/version.cjs --write <file>  write {"version": "..."} to <file>
 const fs = require("fs");
 const path = require("path");
@@ -53,13 +53,33 @@ function getVersion(date = new Date()) {
   return Number.isInteger(nightly) && nightly > 0 ? `${base}n${nightly}` : base;
 }
 
-/** "0.1.49n2" -> "0.1.49": the numeric part, valid semver, for installers. */
-function semverPart(version) {
-  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(version);
-  return m ? `${m[1]}.${m[2]}.${m[3]}` : "0.0.0";
+/**
+ * Installer version: the Freewrite version as a plain semver that grows with
+ * every release, as the one-click updater (electron-updater) compares them and
+ * Windows needs numbers. Major and minor stay; the patch is week * 1000 plus
+ * the place of the release in its week, in the order releases come out
+ * (apps/web/src/features/version/releases.ts compareVersions):
+ *   0.1.49n2  -> 0.1.49002   nightlies: + N (1-299)
+ *   0.1.49    -> 0.1.49300   the weekly beta
+ *   0.1.49b   -> 0.1.49302   old letter releases: + 300 + letter (a = 1)
+ *   0.1.49f2  -> 0.1.49402   fixes: + 400 + N (1-599)
+ * The largest patch, 53999, fits Windows' 16-bit version fields.
+ */
+function installerVersion(version) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:n(\d+)|f(\d+)|([a-z]))?$/.exec(String(version).trim());
+  if (!m) return "0.0.0";
+  const [, major, minor, week, nightly, fix, letter] = m;
+  let place = 300;
+  if (nightly) place = Math.min(Number(nightly), 299);
+  else if (fix) place = 400 + Math.min(Number(fix), 599);
+  else if (letter) place = 300 + (letter.charCodeAt(0) - 96);
+  return `${Number(major)}.${Number(minor)}.${Number(week) * 1000 + place}`;
 }
 
-module.exports = { isoWeek, baseVersion, getVersion, semverPart, readVersionFile };
+// Older name, kept for callers.
+const semverPart = installerVersion;
+
+module.exports = { isoWeek, baseVersion, getVersion, installerVersion, semverPart, readVersionFile };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -69,7 +89,7 @@ if (require.main === module) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ version }, null, 2) + "\n");
   } else if (args[0] === "--semver") {
-    process.stdout.write(semverPart(version) + "\n");
+    process.stdout.write(installerVersion(version) + "\n");
   } else {
     process.stdout.write(version + "\n");
   }

@@ -4,7 +4,8 @@
 //
 //   node scripts/release.cjs nightly [--date <ISO>]
 //     Next nightly of this week in Paris: 0.1.49n1, 0.1.49n2, ...
-//     Prints version=, semver=, tag=, previous= lines (previous = last nightly).
+//     Prints version=, semver=, tag=, previous= lines (previous = last nightly;
+//     semver = the installer version, see version.cjs installerVersion).
 //
 //   node scripts/release.cjs beta [--date <ISO>] [--version <X>]
 //     Weekly beta for the week that ends at midnight on Sunday, Paris time. The
@@ -19,7 +20,7 @@
 //     Markdown list of every change in <from>..<to>: merged pull requests by
 //     title, then commits pushed to the branch directly.
 const { execFileSync } = require("child_process");
-const { isoWeek, readVersionFile, semverPart } = require("./version.cjs");
+const { isoWeek, readVersionFile, installerVersion } = require("./version.cjs");
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
@@ -110,7 +111,7 @@ if (require.main === module) {
       command === "nightly" ? nightly(date) : beta(date, (option(args, "--version") || "").trim().replace(/^v/, ""));
     if (!/^\d+\.\d+\.\d+([a-z]|n\d+|f\d+)?$/.test(version)) throw new Error(`Not a Freewrite version: ${version}`);
     process.stdout.write(
-      [`version=${version}`, `semver=${semverPart(version)}`, `tag=v${version}`, `previous=${previous}`].join("\n") + "\n",
+      [`version=${version}`, `semver=${installerVersion(version)}`, `tag=v${version}`, `previous=${previous}`].join("\n") + "\n",
     );
   } else {
     console.error("Usage: release.cjs nightly|beta [--date ISO] [--version X] | changes <from> [<to>]");

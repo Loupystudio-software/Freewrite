@@ -214,19 +214,51 @@ function LastSaved({ at }: { at: Date }) {
   );
 }
 
-/** The app version; becomes a link to the release page when an update is out. */
+/**
+ * The app version. When an update is out it becomes a link to the release, or,
+ * where the desktop app can update itself, a button that downloads it and then
+ * restarts into it.
+ */
 function VersionLabel() {
   const update = useUpdateStore((s) => (s.status === "available" ? s.update : null));
+  const canInstall = useUpdateStore((s) => Boolean(s.support?.canInstall));
+  const install = useUpdateStore((s) => s.install);
+  const download = useUpdateStore((s) => s.download);
+  const restart = useUpdateStore((s) => s.restart);
+  const linkClass = "fw-pop-in text-xs text-fw-accent hover:underline";
+  if (install.status === "ready" && install.version)
+    return (
+      <button onClick={() => void restart()} className={linkClass} title="Quit, install the update and start Freewrite again">
+        Restart to update to {install.version}
+      </button>
+    );
   if (!update) return <span className="text-xs text-fw-muted/50">Freewrite {APP_VERSION}</span>;
+  if (canInstall && install.status === "downloading")
+    return (
+      <span className="text-xs text-fw-muted" aria-live="polite">
+        Downloading Freewrite {update.version}… {Math.round(install.percent)}%
+      </span>
+    );
+  if (canInstall && install.status !== "failed")
+    return (
+      <button
+        onClick={() => void download()}
+        className={linkClass}
+        title={`Download Freewrite ${update.version}; it installs when you quit or restart`}
+      >
+        Freewrite {APP_VERSION} · install {update.version}
+      </button>
+    );
   return (
     <a
       href={update.url}
       target="_blank"
       rel="noreferrer"
-      className="fw-pop-in text-xs text-fw-accent hover:underline"
+      className={linkClass}
       title={`Open the Freewrite ${update.version} release page on GitHub`}
     >
       Freewrite {APP_VERSION} · {update.version} available
     </a>
   );
 }
+

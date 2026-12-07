@@ -63,6 +63,8 @@ const CHANNELS_SEEN: Record<Exclude<UpdateChannel, "off">, ReleaseChannel[]> = {
 
 export interface AvailableUpdate {
   version: string;
+  /** Git tag of the release, e.g. "v0.1.49f2" (where its files are). */
+  tag: string;
   channel: ReleaseChannel;
   url: string;
   publishedAt: string | null;
@@ -86,6 +88,7 @@ export function findUpdate(
   if (!best) return null;
   return {
     version: best.release.tag_name.replace(/^v/, ""),
+    tag: best.release.tag_name,
     channel: best.channel,
     url: best.release.html_url,
     publishedAt: best.release.published_at,

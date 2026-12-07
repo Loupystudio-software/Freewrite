@@ -11,6 +11,8 @@ const Y = require("yjs");
 // the standalone server's source by esbuild (see the "build" script).
 const { createRoomPolicy } = require("../../server/src/roomPolicy.ts");
 const { createPortMapper } = require("./portMapper.cjs");
+// One-click update of installed builds (setup.exe, AppImage).
+const { registerUpdater } = require("./updater.cjs");
 // Secure (WSS) hosting: certificate checks and an https listener (issue #17).
 const { loadCertificate, listenSecure, CertificateError } = require("../../server/src/secureHosting.ts");
 
@@ -466,6 +468,8 @@ function guardUnsavedChanges(win) {
     if (closeAllowed.has(win)) event.preventDefault();
   });
 }
+
+registerUpdater({ getWindow: (event) => BrowserWindow.fromWebContents(event.sender) });
 
 app.whenReady().then(() => {
   setupCertificateVerification();

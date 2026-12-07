@@ -60,6 +60,23 @@ export interface FreewriteDesktop {
   onCloseRequested?: (callback: () => void) => () => void;
   /** Lets the window close (or the app quit) after onCloseRequested. */
   confirmClose?: () => void;
+  /** Whether this install can update itself (setup.exe, AppImage), or why not. */
+  getUpdateSupport?: () => Promise<DesktopUpdateSupport>;
+  /** Downloads the installer of a release (by tag); it installs when the app quits. */
+  downloadUpdate?: (tag: string) => Promise<{ version: string }>;
+  onUpdateProgress?: (callback: (progress: { percent: number; transferred: number; total: number }) => void) => () => void;
+  /** Quits (asking about unsaved changes as usual), installs and starts the new version. */
+  restartToUpdate?: () => Promise<boolean>;
+}
+
+export interface DesktopUpdateSupport {
+  canInstall: boolean;
+  /** "windows" or "appimage" when canInstall. */
+  kind?: string;
+  /** Why it can't, for the user. */
+  reason?: string;
+  /** Installer version already downloaded this session, if any. */
+  downloaded?: string | null;
 }
 
 declare global {
