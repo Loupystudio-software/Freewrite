@@ -32,7 +32,7 @@ function BackdropItem({ item }: { item: MoodboardItem }) {
     );
   }
   if (item.type === "image") {
-    return item.url ? <img src={item.url} alt="" draggable={false} className="rounded-md object-cover" style={style} /> : null;
+    return item.url ? <img src={item.url} alt="" draggable={false} className="rounded-md object-cover max-w-none" style={style} /> : null;
   }
   const thumb = mediaKind(item.url) === "youtube" ? youTubeThumbnail(item.url) : null;
   return (
