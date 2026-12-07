@@ -75,11 +75,7 @@ export function DocumentInspector({ document }: DocumentInspectorProps) {
             }
           >
             <option value="gdd">Game Design Doc (GDD)</option>
-            <option value="lore">World & Lore</option>
             <option value="screenplay">Screenplay / Script</option>
-            <option value="quest_brief">Quest Brief</option>
-            <option value="notes">Design Notes</option>
-            <option value="other">Other</option>
           </select>
         </RemoteField>
       </div>

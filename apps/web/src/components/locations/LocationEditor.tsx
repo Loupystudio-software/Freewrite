@@ -224,7 +224,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     }
     addElement(location.id, {
       type,
-      points: drawingPoints,
+      points: withoutRepeatedPoints(drawingPoints),
       x: 0,
       y: 0,
     });
@@ -288,7 +288,14 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     }
 
     if (activeTool === "zone_polygon" || activeTool === "path") {
-      setDrawingPoints((prev) => [...prev, { x: sx, y: sy }]);
+      // A double-click finishes the shape, but its two clicks would also drop
+      // two points on the same spot: skip repeats so the last segment keeps
+      // its direction (the path arrow follows it).
+      setDrawingPoints((prev) => {
+        const last = prev[prev.length - 1];
+        if (last && last.x === sx && last.y === sy) return prev;
+        return [...prev, { x: sx, y: sy }];
+      });
     }
   };
 
@@ -930,18 +937,6 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
               }}
               viewBox="-5000 -5000 10000 10000"
             >
-              <defs>
-                <marker
-                  id="fw-path-arrow"
-                  markerWidth="8"
-                  markerHeight="8"
-                  refX="6"
-                  refY="3"
-                  orient="auto"
-                >
-                  <path d="M0,0 L0,6 L6,3 z" fill="#f59e0b" />
-                </marker>
-              </defs>
 
               {sortedElements.map((el) => {
                 if (!el.visible) return null;
@@ -988,7 +983,11 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                 }
 
                 if (el.type === "path" && el.points.length >= 2) {
-                  const ptsStr = el.points.map((p) => `${p.x},${p.y}`).join(" ");
+                  // Paths saved before the fix can end on a repeated point, which
+                  // leaves the arrow without a direction (it then points right).
+                  const pts = withoutRepeatedPoints(el.points);
+                  const ptsStr = pts.map((p) => `${p.x},${p.y}`).join(" ");
+                  const markerId = `fw-path-arrow-${el.id}`;
                   return (
                     <g
                       key={el.id}
@@ -996,13 +995,25 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                     data-fw-draggable
                     onMouseDown={(e) => handleElementMouseDown(e as any, el)}
                     >
+                      <defs>
+                        <marker
+                          id={markerId}
+                          markerWidth="8"
+                          markerHeight="8"
+                          refX="6"
+                          refY="3"
+                          orient="auto"
+                        >
+                          <path d="M0,0 L0,6 L6,3 z" fill={el.color} />
+                        </marker>
+                      </defs>
                       <polyline
                         points={ptsStr}
                         fill="none"
                         stroke={isSelected ? "#ffffff" : el.color}
                         strokeWidth={isSelected ? 4 : 3}
                         strokeDasharray="8 4"
-                        markerEnd="url(#fw-path-arrow)"
+                        markerEnd={pts.length >= 2 ? `url(#${markerId})` : undefined}
                       />
                       {el.points.map((p, i) => (
                         <circle
@@ -1170,4 +1181,9 @@ function RemoteElementMarks({ workspace, elements }: { workspace: string; elemen
       })}
     </>
   );
+}
+
+/** Drops points that repeat the one before them, so every segment has a direction. */
+function withoutRepeatedPoints(points: LocationPoint[]): LocationPoint[] {
+  return points.filter((p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y);
 }

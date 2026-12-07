@@ -81,7 +81,7 @@ export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
               autoFocus
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={kind === "moodboard" ? "e.g. Harbor district, Villain look, Chapter 2 mood..." : "e.g. Chapter 1 GDD, Main Quest Script, World Lore..."}
+              placeholder={kind === "moodboard" ? "e.g. Harbor district, Moods/Villain look..." : "e.g. Lore/Elves, Quests/Main Quest Script..."}
               className="w-full bg-fw-bg border border-fw-border rounded px-2.5 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
             />
           </div>
@@ -100,10 +100,6 @@ export function NewDocumentDialog({ onClose }: NewDocumentDialogProps) {
               >
                 <option value="gdd">Game Design Document (GDD)</option>
                 <option value="screenplay">Screenplay / Linear Script</option>
-                <option value="lore">World & Lore Sheet</option>
-                <option value="quest_brief">Quest Brief</option>
-                <option value="notes">Design Notes</option>
-                <option value="other">Other</option>
               </select>
             </div>
           )}

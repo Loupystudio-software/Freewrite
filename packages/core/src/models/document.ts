@@ -1,16 +1,28 @@
 import { z } from "zod";
 import { CustomFieldSchema } from "./customField.js";
 
-export const DocumentCategorySchema = z.enum([
+export const DOCUMENT_CATEGORIES = [
   "gdd",
-  "lore",
   "screenplay",
-  "quest_brief",
-  "notes",
-  "other",
-]);
+] as const;
 
-export type DocumentCategory = z.infer<typeof DocumentCategorySchema>;
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+
+/**
+ * Categories that existed before and were the same template as the GDD
+ * ("lore", "quest_brief", "notes", "other"). They, and any value this build
+ * does not know, open as a GDD.
+ */
+export function normalizeDocumentCategory(value: unknown): DocumentCategory {
+  return (DOCUMENT_CATEGORIES as readonly unknown[]).includes(value)
+    ? (value as DocumentCategory)
+    : "gdd";
+}
+
+export const DocumentCategorySchema = z.preprocess(
+  (v) => (v === undefined ? v : normalizeDocumentCategory(v)),
+  z.enum(DOCUMENT_CATEGORIES)
+);
 
 export const DocumentSectionTypeSchema = z.enum([
   "text",

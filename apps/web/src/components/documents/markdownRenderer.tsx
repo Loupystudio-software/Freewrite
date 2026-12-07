@@ -1,5 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
+import { Play } from "lucide-react";
 import type { Project } from "@freewrite/core";
+import {
+  lineEmbeds,
+  onlyEmbeds,
+  tokenizeInline,
+  type MediaEmbed,
+} from "../../features/richtext/markdownInline";
 
 export interface EntityLinkTarget {
   kind: "actor" | "conv" | "node" | "item" | "var" | "loc";
@@ -95,51 +102,145 @@ function renderInline(
     nodes.push(...renderFormattedText(text.slice(lastIndex), `t-${keyCounter++}`));
   }
 
-  return nodes;
+  // Bare links to pictures and videos show them under the line, like Discord.
+  const tokens = tokenizeInline(matches.length ? text.replace(ENTITY_TOKEN_RE, " ") : text);
+  const embeds = lineEmbeds(tokens);
+  if (!embeds.length) return nodes;
+  const previews = (
+    <span key={`embeds-${keyCounter++}`} className="fw-md-embeds mt-1 flex flex-col gap-1.5">
+      {embeds.map((embed) => (
+        <MediaPreview key={embed.url} embed={embed} />
+      ))}
+    </span>
+  );
+  if (!matches.length && onlyEmbeds(tokens)) return [previews];
+  return [...nodes, previews];
 }
 
 function renderFormattedText(text: string, keyPrefix: string): React.ReactNode[] {
-  // Handle inline `code`, **bold**, *italic*
-  const tokenRe = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
-  const parts: React.ReactNode[] = [];
-  let last = 0;
-  let i = 0;
-
-  for (const m of text.matchAll(tokenRe)) {
-    const idx = m.index ?? 0;
-    if (idx > last) {
-      parts.push(text.slice(last, idx));
+  // Inline `code`, **bold**, *italic*, [links](url), ![pictures](url) and bare URLs
+  return tokenizeInline(text).map((t, i) => {
+    const key = `${keyPrefix}-${i}`;
+    switch (t.kind) {
+      case "text":
+        return t.text;
+      case "code":
+        return (
+          <code key={key} className="px-1 py-0.5 rounded bg-black/40 text-amber-300 font-mono text-[12px]">
+            {t.text}
+          </code>
+        );
+      case "bold":
+        return (
+          <strong key={key} className="font-semibold text-white">
+            {t.text}
+          </strong>
+        );
+      case "italic":
+        return (
+          <em key={key} className="italic text-fw-text/90">
+            {t.text}
+          </em>
+        );
+      case "link":
+        return <MarkdownLink key={key} url={t.url} label={t.label} bare={t.bare} />;
+      case "image":
+        return <InlineImage key={key} url={t.url} alt={t.alt} />;
     }
-    const token = m[0];
-    if (token.startsWith("`") && token.endsWith("`")) {
-      parts.push(
-        <code
-          key={`${keyPrefix}-c-${i++}`}
-          className="px-1 py-0.5 rounded bg-black/40 text-amber-300 font-mono text-[12px]"
-        >
-          {token.slice(1, -1)}
-        </code>
-      );
-    } else if (token.startsWith("**") && token.endsWith("**")) {
-      parts.push(
-        <strong key={`${keyPrefix}-b-${i++}`} className="font-semibold text-white">
-          {token.slice(2, -2)}
-        </strong>
-      );
-    } else if (token.startsWith("*") && token.endsWith("*")) {
-      parts.push(
-        <em key={`${keyPrefix}-i-${i++}`} className="italic text-fw-text/90">
-          {token.slice(1, -1)}
-        </em>
-      );
-    }
-    last = idx + token.length;
-  }
+  });
+}
 
-  if (last < text.length) {
-    parts.push(text.slice(last));
+function MarkdownLink({ url, label, bare }: { url: string; label: string; bare: boolean }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className={`fw-md-link nodrag text-fw-accent underline decoration-fw-accent/40 underline-offset-2 hover:decoration-fw-accent ${
+        bare ? "break-all" : ""
+      }`}
+      title={url}
+    >
+      {label}
+    </a>
+  );
+}
+
+/** ![alt](url): the picture in place; the link text if it does not load. */
+function InlineImage({ url, alt }: { url: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <MarkdownLink url={url} label={alt || url} bare={!alt} />;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className="nodrag inline-block align-middle max-w-full"
+      title={alt || url}
+    >
+      <img
+        src={url}
+        alt={alt}
+        loading="lazy"
+        draggable={false}
+        onError={() => setFailed(true)}
+        className="fw-md-media inline-block max-w-full max-h-60 rounded border border-fw-border/60"
+      />
+    </a>
+  );
+}
+
+/** Discord-like preview of a bare link to a picture, video or YouTube video. */
+function MediaPreview({ embed }: { embed: MediaEmbed }) {
+  const [failed, setFailed] = useState(false);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  if (failed) return <MarkdownLink url={embed.url} label={embed.url} bare />;
+  if (embed.kind === "video") {
+    return (
+      <video
+        src={embed.url}
+        controls
+        preload="metadata"
+        onError={() => setFailed(true)}
+        onClick={stop}
+        onDoubleClick={stop}
+        className="fw-md-media nodrag nowheel block max-w-full max-h-60 rounded border border-fw-border/60 bg-black"
+      />
+    );
   }
-  return parts;
+  const thumb =
+    embed.kind === "youtube" ? `https://i.ytimg.com/vi/${embed.videoId}/hqdefault.jpg` : embed.url;
+  return (
+    <a
+      href={embed.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={stop}
+      onDoubleClick={stop}
+      className="nodrag relative block w-fit max-w-full"
+      title={embed.url}
+    >
+      <img
+        src={thumb}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        onError={() => setFailed(true)}
+        className="fw-md-media block max-w-full max-h-60 rounded border border-fw-border/60"
+      />
+      {embed.kind === "youtube" && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span className="flex h-9 w-12 items-center justify-center rounded-lg bg-red-600/90 text-white shadow">
+            <Play size={16} fill="currentColor" />
+          </span>
+        </span>
+      )}
+    </a>
+  );
 }
 
 export function extractEntityReferences(content: string): EntityLinkTarget[] {
@@ -377,21 +478,26 @@ export function MarkdownRenderer({
     }
 
     // Todo list item (- [ ] or - [x])
-    const todoMatch = trimmed.match(/^[-*]\s+\[( |x|X)\]\s+(.*)$/);
+    const todoMatch = trimmed.match(/^[-*]\s+\[( |x|X)\](?:\s+(.*))?$/);
     if (todoMatch) {
       const lineIdx = i;
       const checked = todoMatch[1].toLowerCase() === "x";
-      const label = todoMatch[2];
+      const label = todoMatch[2] ?? "";
       blocks.push(
         <label
           key={`todo-${i}`}
-          className="flex items-start gap-2 py-0.5 text-sm cursor-pointer group select-none"
+          onDoubleClick={(e) => e.stopPropagation()}
+          className={`fw-md-todo nodrag flex items-start gap-2 py-0.5 text-sm group select-none ${
+            onToggleTodo ? "cursor-pointer" : ""
+          }`}
         >
           <input
             type="checkbox"
             checked={checked}
+            disabled={!onToggleTodo}
             onChange={() => onToggleTodo?.(lineIdx)}
-            className="mt-1 rounded border-fw-border bg-fw-bg text-fw-accent focus:ring-0 cursor-pointer"
+            onClick={(e) => e.stopPropagation()}
+            className="mt-1 rounded border-fw-border bg-fw-bg text-fw-accent focus:ring-0 cursor-pointer disabled:cursor-default"
           />
           <span
             className={

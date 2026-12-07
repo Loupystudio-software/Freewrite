@@ -7,6 +7,9 @@
 /** Conversations group on "/" like DS4U's conversation picker. */
 export const CONVERSATION_SEPARATOR = "/";
 
+/** Documents and locations group the same way in the sidebar. */
+export const NAME_SEPARATOR = CONVERSATION_SEPARATOR;
+
 export interface PathNode<T> {
   /** This level's part of the name ("LoveLetter"). */
   segment: string;
