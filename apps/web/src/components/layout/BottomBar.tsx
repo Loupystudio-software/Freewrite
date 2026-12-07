@@ -4,6 +4,7 @@ import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { APP_VERSION } from "../../features/version/version";
 import { useUpdateStore } from "../../features/version/updates";
+import { useMyRole } from "../../features/collaboration/roles";
 
 interface IssueTarget {
   /** Short label naming the affected element. */
@@ -166,17 +167,50 @@ export function BottomBar() {
 
       <div className="flex-1" />
 
-      {lastSaved && (
-        <span className="text-xs text-fw-muted/70">
-          Last saved {lastSaved.toLocaleTimeString()}
-        </span>
-      )}
+      {lastSaved && <LastSaved at={lastSaved} />}
       {saveStatus === "failed" && (
         <span className="text-xs text-fw-error">Save failed</span>
       )}
 
       <VersionLabel />
     </div>
+  );
+}
+
+const MINUTE = 60_000;
+
+/**
+ * Text color for the "Last saved" label: yellow after 30 minutes, orange
+ * after 1 hour, red after 2 hours. Only for whoever owns the save (alone or
+ * hosting); guests can't save the room, so the warning isn't theirs.
+ */
+export function lastSavedColor(elapsedMs: number, ownsSave: boolean): string {
+  if (!ownsSave || elapsedMs < 30 * MINUTE) return "text-fw-muted/70";
+  if (elapsedMs < 60 * MINUTE) return "text-yellow-400";
+  if (elapsedMs < 120 * MINUTE) return "text-orange-400";
+  return "text-fw-error";
+}
+
+function LastSaved({ at }: { at: Date }) {
+  // Offline, the role is "host" too: you own your project.
+  const ownsSave = useMyRole() === "host";
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [at]);
+
+  const elapsed = now - at.getTime();
+  const minutes = Math.floor(elapsed / MINUTE);
+  const title =
+    ownsSave && minutes >= 30
+      ? `Not saved for ${minutes >= 120 ? `${Math.floor(minutes / 60)} hours` : `${minutes} minutes`}`
+      : undefined;
+  return (
+    <span className={`text-xs transition-colors ${lastSavedColor(elapsed, ownsSave)}`} title={title}>
+      Last saved {at.toLocaleTimeString()}
+    </span>
   );
 }
 
