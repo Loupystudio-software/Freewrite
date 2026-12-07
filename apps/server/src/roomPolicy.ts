@@ -56,7 +56,21 @@ interface ClientToken {
 export interface RoomPolicyOptions {
   /** This server's Freewrite version, sent to every client in its room info. */
   version?: string;
+  /** Milliseconds between keepalive messages; 0 turns them off. Default 10 s. */
+  keepaliveMs?: number;
 }
+
+/**
+ * Keepalive (issue #69). The browser provider closes and reopens its socket when
+ * it has received no message for 30 s. Hocuspocus 2 only pings at the WebSocket
+ * level, which the page never sees, so an idle client relied on its own awareness
+ * renewal (every 15 s) echoing back. A hidden tab or minimized window has its
+ * timers throttled to once a minute, the renewal comes too late and the client
+ * drops for a few seconds. A small message from the server arrives as a network
+ * event, which is never throttled, and keeps the connection marked alive.
+ */
+export const KEEPALIVE_MESSAGE = JSON.stringify({ t: "ping" });
+const DEFAULT_KEEPALIVE_MS = 10_000;
 
 type YModule = typeof YType;
 
@@ -200,6 +214,35 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
 
   const lockedFiles = (doc: YType.Doc) => new Set(Array.from(doc.getMap("locks").keys()));
 
+  // Live connections, for the keepalive. One timer for the whole server.
+  const live = new Set<{ sendStateless(payload: string): void }>();
+  const keepaliveMs = options.keepaliveMs ?? DEFAULT_KEEPALIVE_MS;
+  let keepalive: ReturnType<typeof setInterval> | null = null;
+  const track = (conn: { sendStateless(payload: string): void; onClose(cb: () => void): unknown }) => {
+    if (keepaliveMs <= 0) return;
+    live.add(conn);
+    conn.onClose(() => {
+      live.delete(conn);
+      if (live.size === 0 && keepalive) {
+        clearInterval(keepalive);
+        keepalive = null;
+      }
+    });
+    if (!keepalive) {
+      keepalive = setInterval(() => {
+        for (const c of live) {
+          try {
+            c.sendStateless(KEEPALIVE_MESSAGE);
+          } catch {
+            // A closing socket; its onClose removes it.
+          }
+        }
+      }, keepaliveMs);
+      // Never keep a server process alive just for this.
+      (keepalive as { unref?: () => void }).unref?.();
+    }
+  };
+
   return {
     async onAuthenticate(data) {
       const token = parseToken(data.token);
@@ -244,6 +287,7 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
       const room = rooms.get(data.documentName);
       const ctx = data.context as ConnectionContext;
       if (room && ctx?.userId) data.connectionInstance.sendStateless(roomInfo(room, ctx));
+      track(data.connectionInstance);
     },
 
     async beforeHandleMessage(data) {

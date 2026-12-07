@@ -28,6 +28,8 @@ interface ConversationStoreState {
 
   createConversation: (title: string) => string;
   renameConversation: (id: string, title: string) => void;
+  /** Changes a conversation's details (title, description, actors, location...) and syncs them. */
+  updateConversationDetails: (id: string, patch: Partial<Conversation>) => void;
   deleteConversation: (id: string) => void;
 
   /** Adds an entry, a group or a note; returns its id. */
@@ -193,6 +195,11 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
 
   renameConversation: (id, title) => {
     useProjectStore.getState().updateConversation(id, { title });
+    syncConversationById(id);
+  },
+
+  updateConversationDetails: (id, patch) => {
+    useProjectStore.getState().updateConversation(id, patch);
     syncConversationById(id);
   },
 
