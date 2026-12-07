@@ -3,8 +3,11 @@ name: Weekly beta
 # Publishes a full GitHub release (not a pre-release) every week at midnight at
 # the end of Sunday, Paris time, with every change since the previous release
 # that is not a nightly. Version: Major.Minor.Week of the week that just ended
-# (0.1.50 at the end of week 50); a second release in the same week takes the
-# next letter (0.1.49 counts as "a", so 0.1.49b). See scripts/release.cjs.
+# (0.1.50 at the end of week 50); a later release of the same week is a fix:
+# 0.1.50f1, 0.1.50f2. See scripts/release.cjs.
+# Titles and notes say "beta": the app's update check (Settings > Updates) uses
+# that to tell betas from stable releases. Tick "stable" on a manual run to
+# publish a stable release instead.
 # Same files as the nightly (build.yml).
 #
 # GitHub cron is in UTC: Monday 00:00 in Paris is Sunday 22:00 UTC in summer
@@ -20,9 +23,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Exact version (e.g. 0.1.49b). Empty: worked out from the week."
+        description: "Exact version (e.g. 0.1.49f2). Empty: worked out from the week."
         required: false
         default: ""
+      stable:
+        description: "Publish as a stable release (not marked beta)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -98,10 +106,18 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
           VERSION: ${{ needs.version.outputs.version }}
           PREVIOUS: ${{ needs.version.outputs.previous }}
+          STABLE: ${{ github.event.inputs.stable == 'true' }}
         run: |
           ls -la dist
+          if [ "$STABLE" = "true" ]; then
+            title="Freewrite $VERSION"; intro="Stable release **$VERSION** of Freewrite"
+          elif [[ "$VERSION" =~ f[0-9]+$ ]]; then
+            title="Freewrite $VERSION (beta fix)"; intro="Beta fix **$VERSION** of Freewrite"
+          else
+            title="Freewrite $VERSION (beta)"; intro="Weekly beta **$VERSION** of Freewrite"
+          fi
           {
-            echo "Weekly beta **$VERSION** of Freewrite, built from \`${GITHUB_SHA::7}\`."
+            echo "$intro, built from \`${GITHUB_SHA::7}\`."
             echo
             cat .github/release-files.md
             echo
@@ -117,6 +133,6 @@ jobs:
           } > notes.md
           gh release create "$TAG" dist/* \
             --target "$GITHUB_SHA" \
-            --title "Freewrite $VERSION" \
+            --title "$title" \
             --notes-file notes.md \
             --latest

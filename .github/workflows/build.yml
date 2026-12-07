@@ -15,7 +15,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: Full version, e.g. 0.1.49n2 or 0.1.49b
+        description: Full version, e.g. 0.1.49n2 or 0.1.49f2
         required: true
         type: string
       semver:

@@ -10,7 +10,8 @@
 //     Weekly beta for the week that ends at midnight on Sunday, Paris time. The
 //     date is moved back 12 hours first, so the run at Monday 00:00 names the
 //     week that just ended. The first release of a week is plain (0.1.50); later
-//     ones take the next letter (0.1.49 counts as "a", so then 0.1.49b, 0.1.49c).
+//     ones are fixes: 0.1.50f1, 0.1.50f2. (Before fixes, a second release took a
+//     letter, as 0.1.49b; those still count as releases of their week.)
 //     --version uses that exact version instead.
 //     previous = the last release that is not a nightly.
 //
@@ -55,20 +56,18 @@ function nightly(date) {
   return { version, previous };
 }
 
-const isRelease = (t) => /^v?\d+\.\d+\.\d+[a-z]?$/.test(t);
+const isRelease = (t) => /^v?\d+\.\d+\.\d+(?:[a-z]|f\d+)?$/.test(t);
 
 function beta(date, fixed) {
   let version = fixed;
   if (!version) {
     const b = base(new Date(date.getTime() - 12 * 3600 * 1000));
-    const re = new RegExp(`^v?${escape(b)}([a-z]?)$`);
-    const letters = tags().map((t) => re.exec(t)).filter(Boolean).map((m) => m[1] || "a");
-    if (letters.length === 0) version = b;
-    else {
-      const last = letters.sort().pop();
-      if (last === "z") throw new Error(`No letters left for ${b}`);
-      version = b + String.fromCharCode(last.charCodeAt(0) + 1);
-    }
+    // Any release of that week already out (0.1.49, old letters like 0.1.49b,
+    // or fixes 0.1.49fN) makes this one the next fix.
+    const re = new RegExp(`^v?${escape(b)}(?:[a-z]|f(\\d+))?$`);
+    const found = tags().map((t) => re.exec(t)).filter(Boolean);
+    if (found.length === 0) version = b;
+    else version = `${b}f${Math.max(0, ...found.map((m) => Number(m[1] || 0))) + 1}`;
   }
   const taken = new Set([version, `v${version}`]);
   const previous = tags().find((t) => isRelease(t) && !taken.has(t)) || "";
@@ -109,7 +108,7 @@ if (require.main === module) {
   } else if (command === "nightly" || command === "beta") {
     const { version, previous } =
       command === "nightly" ? nightly(date) : beta(date, (option(args, "--version") || "").trim().replace(/^v/, ""));
-    if (!/^\d+\.\d+\.\d+([a-z]|n\d+)?$/.test(version)) throw new Error(`Not a Freewrite version: ${version}`);
+    if (!/^\d+\.\d+\.\d+([a-z]|n\d+|f\d+)?$/.test(version)) throw new Error(`Not a Freewrite version: ${version}`);
     process.stdout.write(
       [`version=${version}`, `semver=${semverPart(version)}`, `tag=v${version}`, `previous=${previous}`].join("\n") + "\n",
     );
