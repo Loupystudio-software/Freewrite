@@ -949,6 +949,8 @@ fieldset:disabled :is(input, textarea, select) {
 }
 .fw-mb-video-grip {
   background: rgb(var(--fw-panel) / 0.9);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 /* Resize handles. */
@@ -961,6 +963,23 @@ fieldset:disabled :is(input, textarea, select) {
 }
 .react-flow__resize-control.line.fw-mb-resize-line {
   border-color: transparent;
+}
+/* Videos: bigger handles and wider edges to grab, above the player. */
+.react-flow__resize-control.fw-mb-resize-large {
+  z-index: 3;
+}
+.react-flow__resize-control.handle.fw-mb-resize-handle.fw-mb-resize-large {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+}
+.react-flow__resize-control.line.fw-mb-resize-line.fw-mb-resize-large.left,
+.react-flow__resize-control.line.fw-mb-resize-line.fw-mb-resize-large.right {
+  width: 10px;
+}
+.react-flow__resize-control.line.fw-mb-resize-line.fw-mb-resize-large.top,
+.react-flow__resize-control.line.fw-mb-resize-line.fw-mb-resize-large.bottom {
+  height: 10px;
 }
 
 /* Link tool: the whole item is a handle. */

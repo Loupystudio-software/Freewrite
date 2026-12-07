@@ -1,5 +1,5 @@
 import React, { createContext, memo, useContext, useEffect, useRef, useState } from "react";
-import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, type NodeProps } from "@xyflow/react";
 import { moodboardColor, type MoodboardItem, type MoodboardStroke } from "@freewrite/core";
 import { Film, Image as ImageIcon } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
@@ -7,7 +7,7 @@ import { useMoodboardStore } from "../../stores/moodboardStore";
 import { MarkdownRenderer } from "../documents/markdownRenderer";
 import { openEntityLink } from "../documents/entityLinks";
 import { StrokeSvg, strokeBox } from "../drawing/StrokeSvg";
-import { mediaKind } from "../../features/drawing/drawing";
+import { mediaKind, VIDEO_MIN_SIDE } from "../../features/drawing/drawing";
 import { youTubeEmbed } from "../../features/drawing/mediaFiles";
 
 /** What every moodboard node needs from the editor around it. */
@@ -178,9 +178,46 @@ export const ImageItemNode = memo(function ImageItemNode({ data, selected }: Nod
   );
 });
 
+/**
+ * Video resizing: corners keep the video's shape, edges stretch one side
+ * (handy for a letterboxed clip or a cropped YouTube frame).
+ */
+function VideoResizer({ item, selected }: { item: MoodboardItem; selected: boolean }) {
+  const { boardId, readOnly } = useContext(BoardContext);
+  const patch = useMoodboardStore((s) => s.patch);
+  if (!selected || readOnly) return null;
+  const commit = (_e: unknown, p: { x: number; y: number; width: number; height: number }) =>
+    patch(boardId, "items", {
+      [item.id]: { position: { x: p.x, y: p.y }, size: { width: Math.round(p.width), height: Math.round(p.height) } },
+    });
+  const common = { minWidth: VIDEO_MIN_SIDE, minHeight: VIDEO_MIN_SIDE, onResizeEnd: commit };
+  return (
+    <>
+      {(["top", "right", "bottom", "left"] as const).map((pos) => (
+        <NodeResizeControl
+          key={pos}
+          position={pos}
+          variant={ResizeControlVariant.Line}
+          className="fw-mb-resize-line fw-mb-resize-large"
+          {...common}
+        />
+      ))}
+      {(["top-left", "top-right", "bottom-left", "bottom-right"] as const).map((pos) => (
+        <NodeResizeControl
+          key={pos}
+          position={pos}
+          keepAspectRatio
+          className="fw-mb-resize-handle fw-mb-resize-large"
+          {...common}
+        />
+      ))}
+    </>
+  );
+}
+
 export const VideoItemNode = memo(function VideoItemNode({ data, selected }: NodeProps) {
   const { item } = data as ItemNodeData;
-  const { linking } = useContext(BoardContext);
+  const { linking, readOnly } = useContext(BoardContext);
   const kind = mediaKind(item.url);
   const embed = kind === "youtube" ? youTubeEmbed(item.url) : null;
   // A video only takes the pointer once selected, so a click on it selects
@@ -188,7 +225,6 @@ export const VideoItemNode = memo(function VideoItemNode({ data, selected }: Nod
   const live = selected && !linking;
   return (
     <div className={`fw-mb-media relative h-full w-full rounded-md bg-black ${selected ? "fw-mb-selected" : ""}`}>
-      <ItemResizer item={item} selected={selected} keepAspectRatio minWidth={120} minHeight={68} />
       <LinkHandles />
       {embed ? (
         <iframe
@@ -196,7 +232,7 @@ export const VideoItemNode = memo(function VideoItemNode({ data, selected }: Nod
           title={item.text || "Video"}
           allow="encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
-          className="h-full w-full rounded-md nodrag"
+          className="block h-full w-full rounded-md border-0 nodrag"
           style={{ pointerEvents: live ? "auto" : "none" }}
         />
       ) : item.url ? (
@@ -205,7 +241,7 @@ export const VideoItemNode = memo(function VideoItemNode({ data, selected }: Nod
           controls={live}
           preload="metadata"
           playsInline
-          className="h-full w-full rounded-md object-contain nodrag"
+          className="block h-full w-full rounded-md object-contain nodrag"
           style={{ pointerEvents: live ? "auto" : "none" }}
         />
       ) : (
@@ -214,12 +250,15 @@ export const VideoItemNode = memo(function VideoItemNode({ data, selected }: Nod
           No video
         </div>
       )}
-      {/* Grip to move the video while its controls have the pointer. */}
+      {/* Grip to move the video while its controls have the pointer. It stops
+          short of the corners so the resize handles stay reachable. */}
       {live && (
-        <div className="fw-mb-video-grip absolute -top-5 left-0 right-0 h-5 flex items-center justify-center gap-1 rounded-t-md text-[10px] text-fw-muted cursor-move">
-          drag here to move
+        <div className="fw-mb-video-grip absolute -top-6 left-4 right-4 h-5 flex items-center justify-center gap-1 rounded-t-md text-[10px] text-fw-muted cursor-move">
+          {readOnly ? "drag here to move" : "drag here to move · corners resize · edges stretch"}
         </div>
       )}
+      {/* Last, so the handles sit above the player. */}
+      <VideoResizer item={item} selected={selected} />
       <Caption item={item} />
     </div>
   );

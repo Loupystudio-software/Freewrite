@@ -40,8 +40,8 @@ import { LinkStylePopover, moodboardEdgeTypes } from "./MoodboardLinkEdge";
 import { DrawLayer, type NewStroke } from "../drawing/DrawLayer";
 import { strokeBox } from "../drawing/StrokeSvg";
 import { ColorSwatches, SizePicker } from "../drawing/StylePanel";
-import { fitSize, mediaKind, translatePoints } from "../../features/drawing/drawing";
-import { imageFileToData, imageUrlSize, MAX_VIDEO_BYTES, videoFileToData } from "../../features/drawing/mediaFiles";
+import { fitSize, itemDisplaySize, mediaKind, translatePoints, videoSize } from "../../features/drawing/drawing";
+import { imageFileToData, imageUrlSize, MAX_VIDEO_BYTES, videoFileToData, videoUrlSize } from "../../features/drawing/mediaFiles";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { toast } from "../../stores/feedbackStore";
 import { reportAction, reportCursor, useCollaboratorsIn, useRemoteRipples } from "../../features/presence/presence";
@@ -98,12 +98,13 @@ function strokeNode(stroke: MoodboardStroke, selected: boolean, editable: boolea
 }
 
 function itemNode(item: MoodboardItem, selected: boolean, editable: boolean, entering: boolean): Node {
+  const size = itemDisplaySize(item.type, item.size);
   return {
     id: item.id,
     type: NODE_TYPE[item.type],
     position: item.position,
-    width: item.size.width,
-    height: item.size.height,
+    width: size.width,
+    height: size.height,
     zIndex: item.z,
     selected,
     draggable: editable,
@@ -295,7 +296,8 @@ function Inner({ board }: { board: Moodboard }) {
         );
         return;
       }
-      addItem("video", at, { url, size: fitSize(16, 9, MEDIA_SIDE) });
+      const natural = await videoUrlSize(url);
+      addItem("video", at, { url, size: videoSize(natural?.width, natural?.height) });
     },
     [addItem]
   );
@@ -308,8 +310,13 @@ function Inner({ board }: { board: Moodboard }) {
         addItem("image", at, { url, size: fitSize(width, height, MEDIA_SIDE) });
         return true;
       }
-      if (kind === "video" || kind === "youtube") {
-        addItem("video", at, { url, size: fitSize(16, 9, MEDIA_SIDE) });
+      if (kind === "youtube") {
+        addItem("video", at, { url, size: videoSize() });
+        return true;
+      }
+      if (kind === "video") {
+        const natural = await videoUrlSize(url);
+        addItem("video", at, { url, size: videoSize(natural?.width, natural?.height) });
         return true;
       }
       return false;
