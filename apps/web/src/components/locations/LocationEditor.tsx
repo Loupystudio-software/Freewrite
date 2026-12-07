@@ -43,6 +43,7 @@ import {
 import { RemoteCursors } from "../presence/RemoteCursors";
 import { OffscreenPings } from "../presence/OffscreenPings";
 import { mapBackground } from "../../features/theme/themes";
+import { snapBoxCenter, zoomAround } from "../../features/canvas/grid";
 
 interface LocationEditorProps {
   location: Location;
@@ -95,6 +96,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     origW: number;
     origH: number;
     origPoints?: LocationPoint[];
+    isPin?: boolean;
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -128,6 +130,46 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editable, selectedElementId, location.id, location.elements, removeElement]);
+
+  // Zoom keeps a point of the view still: the window center for the buttons
+  // and keys, the pointer for the mouse wheel. Reads the latest view from a ref
+  // so fast wheel ticks between renders don't zoom from a stale pan.
+  const viewRef = useRef({ zoom, pan });
+  viewRef.current = { zoom, pan };
+  const zoomAt = (next: (z: number) => number, anchor?: { x: number; y: number }) => {
+    const { zoom: z, pan: p } = viewRef.current;
+    const nextZoom = Math.min(3, Math.max(0.25, Number(next(z).toFixed(2))));
+    if (nextZoom === z) return;
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const point = anchor ?? (rect ? { x: rect.width / 2, y: rect.height / 2 } : { x: 0, y: 0 });
+    const nextPan = zoomAround(p, z, nextZoom, point);
+    viewRef.current = { zoom: nextZoom, pan: nextPan };
+    setZoom(nextZoom);
+    setPan(nextPan);
+  };
+  const zoomIn = () => zoomAt((z) => z + 0.15);
+  const zoomOut = () => zoomAt((z) => z - 0.15);
+
+  // + / - zoom around the window center, like the buttons.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          target.closest("input, textarea, select, [contenteditable='true']"))
+      ) {
+        return;
+      }
+      if (e.key === "+" || e.key === "=") zoomIn();
+      else if (e.key === "-" || e.key === "_") zoomOut();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   const snap = (val: number) =>
     snapToGrid ? Math.round(val / GRID_SIZE) * GRID_SIZE : Math.round(val);
@@ -281,10 +323,15 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           points: drag.origPoints.map((p) => ({ x: p.x + sdx, y: p.y + sdy })),
         });
       } else {
-        updateElement(location.id, drag.elementId, {
-          x: snap(drag.origX + dx),
-          y: snap(drag.origY + dy),
-        });
+        // Sized shapes snap by their center, like canvas nodes. Spots and
+        // links are already stored by their center.
+        const x = drag.origX + dx;
+        const y = drag.origY + dy;
+        const sized = drag.origW > 0 && drag.origH > 0 && !drag.isPin;
+        const pos = !snapToGrid
+          ? { x: Math.round(x), y: Math.round(y) }
+          : snapBoxCenter({ x, y }, sized ? { width: drag.origW, height: drag.origH } : null, GRID_SIZE);
+        updateElement(location.id, drag.elementId, pos);
       }
     } else if (drag.mode === "resize" && drag.elementId) {
       updateElement(location.id, drag.elementId, {
@@ -335,6 +382,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
       origW: el.width,
       origH: el.height,
       origPoints: el.points?.length ? el.points.map((p) => ({ ...p })) : undefined,
+      isPin: el.type === "spot" || el.type === "link",
     };
   };
 
@@ -352,7 +400,8 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
   const handleWheel = (e: React.WheelEvent) => {
     if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
       const factor = e.deltaY < 0 ? 1.1 : 0.9;
-      setZoom((z) => Math.min(3, Math.max(0.25, Number((z * factor).toFixed(2)))));
+      const rect = viewportRef.current?.getBoundingClientRect();
+      zoomAt((z) => z * factor, rect ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : undefined);
     }
   };
 
@@ -472,9 +521,9 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           </button>
           <div className="flex items-center bg-fw-bg border border-fw-border rounded">
             <button
-              onClick={() => setZoom((z) => Math.max(0.25, Number((z - 0.15).toFixed(2))))}
+              onClick={zoomOut}
               className="p-1.5 text-fw-muted hover:text-fw-text"
-              title="Zoom Out"
+              title="Zoom Out (-)"
             >
               <ZoomOut size={13} />
             </button>
@@ -482,9 +531,9 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
               {Math.round(zoom * 100)}%
             </span>
             <button
-              onClick={() => setZoom((z) => Math.min(3, Number((z + 0.15).toFixed(2))))}
+              onClick={zoomIn}
               className="p-1.5 text-fw-muted hover:text-fw-text"
-              title="Zoom In"
+              title="Zoom In (+)"
             >
               <ZoomIn size={13} />
             </button>

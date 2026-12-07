@@ -10,6 +10,8 @@ import {
   useNodesInitialized,
   useNodesState,
   useEdgesState,
+  experimental_useOnNodesChangeMiddleware as useOnNodesChangeMiddleware,
+  type NodeChange,
   useViewport,
   ViewportPortal,
   type Node,
@@ -37,6 +39,7 @@ import {
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
 import { playUiSound } from "../../features/audio/uiSounds";
+import { gridNudge, snapBoxCenter, snapBoxOffset, type Point } from "../../features/canvas/grid";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
 import {
   distanceGain,
@@ -363,7 +366,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     clearFocusNode,
   } = useConversationStore();
 
-  const { screenToFlowPosition, fitView, setCenter, getInternalNode, getZoom, getNodes } = useReactFlow();
+  const { screenToFlowPosition, fitView, setCenter, getInternalNode, getZoom, getNodes, getNode } = useReactFlow();
   const project = useProjectStore((s) => s.project);
 
   // --- Collaborators: cursors, clicks and selections -----------------------
@@ -424,6 +427,83 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
+  // --- Grid snapping by node center ----------------------------------------
+  // React Flow's own snapping aligns top-left corners, so it stays off and
+  // moves are snapped here instead: the grabbed node's center lands on the
+  // grid and the rest of the selection shifts by the same amount. Node groups
+  // keep their corners on the grid, since their edges are what lines up.
+  const dragAnchor = useRef<string | null>(null);
+  // Last drawn size of each node. A node rebuilt from the store (selection,
+  // remote edits) has no size until it is measured again, which can be in the
+  // middle of a move.
+  const measuredSizes = useRef(new Map<string, { width: number; height: number }>());
+  const dragSnapOffset = useCallback(
+    (id: string, pos: Point): Point => {
+      if (!snapToGrid) return { x: 0, y: 0 };
+      const node = getInternalNode(id) ?? getNode(id);
+      const m = node?.measured;
+      const size =
+        node?.type === "frame"
+          ? null
+          : m?.width && m?.height
+            ? { width: m.width, height: m.height }
+            : (measuredSizes.current.get(id) ?? null);
+      return snapBoxOffset(pos, size, CANVAS_GRID_SIZE);
+    },
+    [snapToGrid, getInternalNode, getNode]
+  );
+
+  useOnNodesChangeMiddleware(
+    useCallback(
+      (changes: NodeChange[]) => {
+        if (!snapToGrid) return changes;
+        const moves = changes.filter(
+          (c): c is Extract<NodeChange, { type: "position" }> & { position: Point } =>
+            c.type === "position" && !!c.position
+        );
+        if (!moves.length) return changes;
+        const anchor = moves.find((c) => c.id === dragAnchor.current) ?? moves[0];
+        let shift: Point;
+        if (dragAnchor.current) {
+          shift = dragSnapOffset(anchor.id, anchor.position);
+        } else {
+          // Arrow keys: React Flow nudges by 5px; step whole grid cells instead.
+          const from = getNode(anchor.id)?.position;
+          if (!from) return changes;
+          const target = gridNudge(from, anchor.position, 5, CANVAS_GRID_SIZE);
+          const off = dragSnapOffset(anchor.id, target);
+          shift = { x: target.x + off.x - anchor.position.x, y: target.y + off.y - anchor.position.y };
+        }
+        if (!shift.x && !shift.y) return changes;
+        return changes.map((c) =>
+          c.type === "position" && c.position
+            ? { ...c, position: { x: c.position.x + shift.x, y: c.position.y + shift.y } }
+            : c
+        );
+      },
+      [snapToGrid, dragSnapOffset, getNode]
+    )
+  );
+
+  // New nodes only have a size once they are drawn, so they are put on the
+  // grid by their center right after that.
+  const pendingSnap = useRef(new Set<string>());
+  const snapWhenMeasured = useCallback((id: string) => {
+    if (id) pendingSnap.current.add(id);
+  }, []);
+  useEffect(() => {
+    if (!pendingSnap.current.size) return;
+    const positions: Record<string, Point> = {};
+    for (const n of nodes) {
+      if (!pendingSnap.current.has(n.id) || !n.measured?.width || !n.measured?.height) continue;
+      pendingSnap.current.delete(n.id);
+      if (!snapToGrid || n.type === "frame") continue;
+      const next = snapBoxCenter(n.position, { width: n.measured.width, height: n.measured.height }, CANVAS_GRID_SIZE);
+      if (next.x !== n.position.x || next.y !== n.position.y) positions[n.id] = next;
+    }
+    if (Object.keys(positions).length) moveNodes(positions);
+  }, [nodes, snapToGrid, moveNodes]);
+
   // --- Create / delete / connect effects -----------------------------------
   const fx = useRef<CanvasFx>({ enter: new Set(), pulse: new Set(), newEdges: new Set() });
   const [fxVersion, setFxVersion] = useState(0);
@@ -443,6 +523,9 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   useEffect(() => {
     for (const n of nodes) {
+      if (n.measured?.width && n.measured?.height) {
+        measuredSizes.current.set(n.id, { width: n.measured.width, height: n.measured.height });
+      }
       boxes.current.set(n.id, {
         x: n.position.x,
         y: n.position.y,
@@ -578,6 +661,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   const onNodeDragStart = useCallback(
     (_: unknown, node: Node, dragged: Node[]) => {
+      dragAnchor.current = node.id;
       carried.current = null;
       const frames = (conversation.frames ?? []).filter((f) => dragged.some((d) => d.id === f.id));
       if (!frames.length) return;
@@ -599,8 +683,9 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     (_: unknown, node: Node) => {
       const c = carried.current;
       if (!c || node.id !== c.anchorId) return;
-      const dx = node.position.x - c.anchor.x;
-      const dy = node.position.y - c.anchor.y;
+      const off = dragSnapOffset(node.id, node.position);
+      const dx = node.position.x + off.x - c.anchor.x;
+      const dy = node.position.y + off.y - c.anchor.y;
       setNodes((nds) =>
         nds.map((n) => {
           const from = c.start.get(n.id);
@@ -608,13 +693,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         })
       );
     },
-    [setNodes]
+    [setNodes, dragSnapOffset]
   );
 
   const onNodeDragStop = useCallback(
     (_: unknown, node: Node, dragged: Node[]) => {
+      dragAnchor.current = null;
       const positions: Record<string, { x: number; y: number }> = {};
-      const round = (p: { x: number; y: number }) => ({ x: Math.round(p.x), y: Math.round(p.y) });
+      // The drag reports raw pointer positions; store the snapped ones that
+      // were on screen (same shift for the whole selection).
+      const off = dragSnapOffset(node.id, node.position);
+      const round = (p: { x: number; y: number }) => ({ x: Math.round(p.x + off.x), y: Math.round(p.y + off.y) });
       for (const n of dragged.length ? dragged : [node]) {
         if (n.type !== "jump") positions[n.id] = round(n.position);
       }
@@ -628,7 +717,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       }
       moveNodes(positions);
     },
-    [moveNodes]
+    [moveNodes, dragSnapOffset]
   );
 
   /** Wraps a node group around the selected nodes (Ctrl+G, or the context menu). */
@@ -783,9 +872,11 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       if (!target?.classList.contains("react-flow__pane")) return;
       const pos = screenToFlowPosition({ x: point.clientX, y: point.clientY });
       const shift = "shiftKey" in event && event.shiftKey;
-      addLinkedEntry(state.fromNode.id, placeOnGrid({ x: pos.x - 110, y: pos.y }), dropUsesOtherParticipant(shift));
+      snapWhenMeasured(
+        addLinkedEntry(state.fromNode.id, placeOnGrid({ x: pos.x - 110, y: pos.y }), dropUsesOtherParticipant(shift))
+      );
     },
-    [editable, screenToFlowPosition, addLinkedEntry, placeOnGrid]
+    [editable, screenToFlowPosition, addLinkedEntry, placeOnGrid, snapWhenMeasured]
   );
 
   const focusNode = useConversationStore((s) => s.focusNode);
@@ -838,18 +929,18 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         x: window.innerWidth / 2,
         y: window.innerHeight / 2,
       });
-      addNode(type, placeOnGrid(centerPos));
+      snapWhenMeasured(addNode(type, placeOnGrid(centerPos)));
     },
-    [addNode, screenToFlowPosition, placeOnGrid]
+    [addNode, screenToFlowPosition, placeOnGrid, snapWhenMeasured]
   );
 
   const handleAddNodeFromContext = useCallback(
     (type: NewEntryKind) => {
       if (contextMenu) {
-        addNode(type, placeOnGrid(contextMenu.flowPos));
+        snapWhenMeasured(addNode(type, placeOnGrid(contextMenu.flowPos)));
       }
     },
-    [addNode, contextMenu, placeOnGrid]
+    [addNode, contextMenu, placeOnGrid, snapWhenMeasured]
   );
 
   return (
@@ -898,8 +989,6 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         onPaneClick={onPaneClick}
         onPaneContextMenu={onPaneContextMenu}
         deleteKeyCode={editable ? ["Backspace", "Delete"] : null}
-        snapToGrid={snapToGrid}
-        snapGrid={[CANVAS_GRID_SIZE, CANVAS_GRID_SIZE]}
         fitView
         proOptions={{ hideAttribution: true }}
         className="bg-fw-canvas"
