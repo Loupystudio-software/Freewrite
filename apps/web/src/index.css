@@ -448,6 +448,20 @@ button:not(:disabled):active,
 [data-theme="focused"] .fw-chrome:focus-within {
   opacity: 1;
 }
+/* Markdown in canvas notes (#73): the document renderer, scaled to the note's 11px text. */
+.fw-note-markdown .text-sm,
+.fw-note-markdown .text-xs,
+.fw-note-markdown .text-\[12px\] { font-size: inherit; line-height: inherit; }
+.fw-note-markdown .text-base { font-size: 12px; line-height: 1.4; }
+.fw-note-markdown .text-lg { font-size: 13px; line-height: 1.4; }
+.fw-note-markdown .text-fw-text { color: inherit; }
+.fw-note-markdown .mt-3 { margin-top: 0.375rem; }
+.fw-note-markdown .px-3 { padding-left: 0.375rem; padding-right: 0.375rem; }
+.fw-note-markdown button { font-style: normal; }
+.fw-note-markdown input[type="checkbox"] { width: 10px; height: 10px; margin-top: 0.3em; }
+.fw-note-markdown th,
+.fw-note-markdown td { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+
 /* Canvas controls: zoom in, zoom out, minimap toggle, fit view, lock. */
 .fw-canvas-controls .react-flow__controls-fitview { order: 2; }
 .fw-canvas-controls .react-flow__controls-interactive { order: 3; }
