@@ -11,6 +11,8 @@ name: Nightly build
 # between UTC+1 (winter) and UTC+2 (summer), so there are two schedules and the
 # "version" job keeps only the one that matches 09:00 in Paris today.
 # Run it by hand from the Actions tab (Run workflow) to release one right away.
+# Then pushes the files to the itch.io nightly channels (itch.yml; skipped until
+# the BUTLER_API_KEY secret and ITCH_GAME variable are set).
 # Pull requests that touch the packaging run the builds as a check, without
 # publishing anything.
 
@@ -117,3 +119,13 @@ jobs:
             --title "Freewrite $VERSION (nightly)" \
             --notes-file notes.md \
             --prerelease
+
+  itch:
+    needs: [version, release]
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/itch.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      kind: nightly
+    secrets:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}

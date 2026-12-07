@@ -9,6 +9,7 @@ name: Weekly beta
 # that to tell betas from stable releases. Tick "stable" on a manual run to
 # publish a stable release instead.
 # Same files as the nightly (build.yml): Windows exes, macOS dmg, Linux AppImage, source.
+# Then pushes them to the itch.io beta (or stable) channels: see itch.yml.
 #
 # GitHub cron is in UTC: Monday 00:00 in Paris is Sunday 22:00 UTC in summer
 # and 23:00 UTC in winter, so there are two schedules and the "version" job
@@ -136,3 +137,12 @@ jobs:
             --title "$title" \
             --notes-file notes.md \
             --latest
+
+  itch:
+    needs: [version, release]
+    uses: ./.github/workflows/itch.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      kind: ${{ github.event.inputs.stable == 'true' && 'stable' || 'beta' }}
+    secrets:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
