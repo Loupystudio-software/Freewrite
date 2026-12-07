@@ -373,6 +373,21 @@ class CollaborationManager {
     this.doc.getMap("session").set("cursorRate", rate);
   }
 
+  /**
+   * The graph flow the host set for everyone in the room (issue #75), or null
+   * when each person uses their own. Stored in the shared doc like the cursor rate.
+   */
+  public getRoomGraphFlow(): "down" | "right" | "left" | null {
+    const flow = this.doc?.getMap("session").get("graphFlow");
+    return flow === "down" || flow === "right" || flow === "left" ? flow : null;
+  }
+
+  public setRoomGraphFlow(flow: "down" | "right" | "left" | null): void {
+    if (!this.doc || !this.can("session")) return;
+    if (flow) this.doc.getMap("session").set("graphFlow", flow);
+    else this.doc.getMap("session").delete("graphFlow");
+  }
+
   /** Rooms this person has joined on their own server since starting it (issue #67). */
   private hostedRooms = new Set<string>();
 

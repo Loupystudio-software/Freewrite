@@ -1,6 +1,7 @@
 import React, { useState, useContext } from "react";
 import { ReadOnlyContext } from "../../../features/collaboration/roles";
-import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Handle, type NodeProps } from "@xyflow/react";
+import { flowHandles, useCanvasFlow } from "../../../features/canvas/flow";
 import type { Entry } from "@freewrite/core";
 import { MessageSquare, UserCheck, Code, Sparkles, LogIn } from "lucide-react";
 import type { CanvasNodeData } from "../DialogueCanvas";
@@ -13,6 +14,7 @@ import { useSettingsStore } from "../../../stores/settingsStore";
  * player) get the purple response look; everything else is the blue line.
  */
 export function EntryNodeComponent({ data, selected, type }: NodeProps) {
+  const handles = flowHandles(useCanvasFlow());
   const { coreNode, incoming } = data as CanvasNodeData;
   const node = coreNode as Entry;
   const isPlayer = type === "player";
@@ -44,7 +46,7 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
     >
       <Handle
         type="target"
-        position={Position.Top}
+        position={handles.target}
         className={`!w-2.5 !h-2.5 ${c.handle} !border-2 !border-fw-canvas`}
       />
 
@@ -135,7 +137,7 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
 
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={handles.source}
         className={`!w-2.5 !h-2.5 ${c.handle} !border-2 !border-fw-canvas`}
       />
     </div>

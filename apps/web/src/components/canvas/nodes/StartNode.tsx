@@ -1,11 +1,13 @@
 import React from "react";
-import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Handle, type NodeProps } from "@xyflow/react";
+import { flowHandles, useCanvasFlow } from "../../../features/canvas/flow";
 import type { Entry } from "@freewrite/core";
 import { Play, Code, Sparkles } from "lucide-react";
 import type { CanvasNodeData } from "../DialogueCanvas";
 
 /** The conversation's START entry (DS4U entry 0). */
 export function StartNodeComponent({ data, selected }: NodeProps) {
+  const handles = flowHandles(useCanvasFlow());
   const node = (data as CanvasNodeData).coreNode as Entry;
 
   return (
@@ -36,7 +38,7 @@ export function StartNodeComponent({ data, selected }: NodeProps) {
 
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={handles.source}
         className="!w-2.5 !h-2.5 !bg-green-400 !border-2 !border-fw-canvas"
       />
     </div>

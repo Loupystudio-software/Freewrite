@@ -32,6 +32,7 @@ import { SoundPackPicker } from "./SoundPackPicker";
 import { UI_THEMES } from "../../features/theme/themes";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { APP_VERSION } from "../../features/version/version";
+import { GRAPH_FLOWS, useRoomGraphFlow, type GraphFlow } from "../../features/canvas/flow";
 import {
   RELEASES_URL,
   canUpdate,
@@ -179,6 +180,7 @@ function LocalTab() {
         >
           <Toggle id="set-shift-drag" checked={s.shiftDragSameActor} onChange={s.setShiftDragSameActor} />
         </Row>
+        <GraphFlowRow />
         <Row label="Double-click edits" htmlFor="set-inline">
           <select
             id="set-inline"
@@ -739,6 +741,76 @@ function CursorSettings() {
   );
 }
 
+/** Local graph flow; locked while the room's host has set one for everyone. */
+function GraphFlowRow() {
+  const graphFlow = useSettingsStore((st) => st.graphFlow);
+  const setGraphFlow = useSettingsStore((st) => st.setGraphFlow);
+  const roomFlow = useRoomGraphFlow();
+  return (
+    <Row
+      label="Graph flow"
+      hint={
+        roomFlow
+          ? "The room's host set the flow for everyone. Yours applies again when they clear it or you leave."
+          : "Which way links run between entries in conversations."
+      }
+      htmlFor="set-graph-flow"
+    >
+      <select
+        id="set-graph-flow"
+        disabled={!!roomFlow}
+        value={roomFlow ?? graphFlow}
+        onChange={(e) => setGraphFlow(e.target.value as GraphFlow)}
+        className={`${selectClass} disabled:opacity-40`}
+      >
+        {GRAPH_FLOWS.map((f) => (
+          <option key={f.value} value={f.value}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
+
+/** Graph flow for everyone in the room, or each person's own (host only). */
+function RoomGraphFlowRow() {
+  const [status, setStatus] = useState<ConnectionState>(collaborationManager.status);
+  useEffect(() => collaborationManager.onStatusChange(setStatus), []);
+  const role = useMyRole();
+  const roomFlow = useRoomGraphFlow();
+  const connected = status === "connected";
+  const canChange = connected && role === "host";
+  return (
+    <Row
+      label="Graph flow"
+      hint={
+        !connected
+          ? "Join a room to change it. It is saved in the room."
+          : canChange
+          ? "Pick one to apply it to everyone in this room, or let each person use their own."
+          : "Only the room's host can change this."
+      }
+      htmlFor="set-room-graph-flow"
+    >
+      <select
+        id="set-room-graph-flow"
+        disabled={!canChange}
+        value={roomFlow ?? ""}
+        onChange={(e) => collaborationManager.setRoomGraphFlow((e.target.value || null) as GraphFlow | null)}
+        className={`${selectClass} disabled:opacity-40`}
+      >
+        <option value="">Each person's choice</option>
+        {GRAPH_FLOWS.map((f) => (
+          <option key={f.value} value={f.value}>
+            {f.label} (everyone)
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
+
 function CursorRateRow() {
   const [status, setStatus] = useState<ConnectionState>(collaborationManager.status);
   const [rate, setRate] = useState(collaborationManager.getCursorRate());
@@ -933,6 +1005,7 @@ function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void })
 
       <Section title="Session">
         <CursorRateRow />
+        <RoomGraphFlowRow />
       </Section>
 
       <Section title="Hosting">

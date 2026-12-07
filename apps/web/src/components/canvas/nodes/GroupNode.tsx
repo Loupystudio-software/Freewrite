@@ -1,5 +1,6 @@
 import React from "react";
-import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Handle, type NodeProps } from "@xyflow/react";
+import { flowHandles, useCanvasFlow } from "../../../features/canvas/flow";
 import type { Entry } from "@freewrite/core";
 import { Layers, Code, Sparkles } from "lucide-react";
 import type { CanvasNodeData } from "../DialogueCanvas";
@@ -9,6 +10,7 @@ import type { CanvasNodeData } from "../DialogueCanvas";
  * condition or script. Shown as a compact amber pill.
  */
 export function GroupNodeComponent({ data, selected }: NodeProps) {
+  const handles = flowHandles(useCanvasFlow());
   const node = (data as CanvasNodeData).coreNode as Entry;
   const label = node?.menuText || node?.description || "";
   const passthrough = node?.falseConditionAction === "Passthrough";
@@ -19,7 +21,7 @@ export function GroupNodeComponent({ data, selected }: NodeProps) {
         passthrough ? "border-dashed" : ""
       } ${selected ? "border-amber-400 ring-2 ring-amber-400/40" : "border-amber-500/70 shadow-sm"}`}
     >
-      <Handle type="target" position={Position.Top} className="!w-2.5 !h-2.5 !bg-amber-400 !border-2 !border-fw-canvas" />
+      <Handle type="target" position={handles.target} className="!w-2.5 !h-2.5 !bg-amber-400 !border-2 !border-fw-canvas" />
       <div className="flex items-center gap-1.5">
         <Layers size={12} className="text-amber-400 shrink-0" />
         <span className="font-semibold text-amber-400">Group</span>
@@ -39,7 +41,7 @@ export function GroupNodeComponent({ data, selected }: NodeProps) {
           )}
         </div>
       )}
-      <Handle type="source" position={Position.Bottom} className="!w-2.5 !h-2.5 !bg-amber-400 !border-2 !border-fw-canvas" />
+      <Handle type="source" position={handles.source} className="!w-2.5 !h-2.5 !bg-amber-400 !border-2 !border-fw-canvas" />
     </div>
   );
 }
