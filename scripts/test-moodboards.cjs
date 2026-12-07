@@ -40,7 +40,7 @@ const { outputText } = ts.transpileModule(source, {
 });
 const draw = { exports: {} };
 new Function("module", "exports", outputText)(draw, draw.exports);
-const { appendPoint, compactPoints, strokeBounds, hitsStroke, strokeAt, translatePoints, boxEdgePoint, dashArray, youTubeId, mediaKind, fitSize } =
+const { appendPoint, compactPoints, strokeBounds, hitsStroke, strokeAt, translatePoints, boxEdgePoint, dashArray, youTubeId, mediaKind, fitSize, videoSize, itemDisplaySize } =
   draw.exports;
 
 let Y;
@@ -140,6 +140,17 @@ test("recognizes pictures, videos and YouTube links", () => {
 test("fits media in a box, keeping its shape", () => {
   assert.deepStrictEqual(fitSize(1600, 900, 320), { width: 320, height: 180 });
   assert.deepStrictEqual(fitSize(100, 50, 320), { width: 100, height: 50 });
+});
+
+test("videos start at a readable size, in their own shape", () => {
+  assert.deepStrictEqual(videoSize(), { width: 480, height: 270 });
+  assert.deepStrictEqual(videoSize(640, 480), { width: 480, height: 360 });
+  // Portrait videos stay about as big as a wide one.
+  assert.deepStrictEqual(videoSize(1080, 1920), { width: 203, height: 360 });
+  // Videos saved at 16x9 pixels by an early build are shown at the default size.
+  assert.deepStrictEqual(itemDisplaySize("video", { width: 16, height: 9 }), { width: 480, height: 270 });
+  assert.deepStrictEqual(itemDisplaySize("video", { width: 160, height: 90 }), { width: 160, height: 90 });
+  assert.deepStrictEqual(itemDisplaySize("image", { width: 16, height: 9 }), { width: 16, height: 9 });
 });
 
 test("named colors resolve, unknown ones fall back", () => {

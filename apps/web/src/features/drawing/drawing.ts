@@ -149,6 +149,29 @@ export function mediaKind(url: string): MediaKind | null {
   return null;
 }
 
+/** Default width of a new video on a moodboard (pictures use 360). */
+export const VIDEO_WIDTH = 480;
+/** Shortest side a video can be resized to. */
+export const VIDEO_MIN_SIDE = 90;
+
+/**
+ * Size of a new video: VIDEO_WIDTH wide at its own shape (16:9 when unknown),
+ * with tall videos capped so they stay about as big as a wide one.
+ */
+export function videoSize(w?: number, h?: number): { width: number; height: number } {
+  let ratio = w && h && w > 0 && h > 0 ? w / h : 16 / 9;
+  ratio = Math.min(21 / 9, Math.max(9 / 16, ratio));
+  if (ratio >= 1) return { width: VIDEO_WIDTH, height: Math.round(VIDEO_WIDTH / ratio) };
+  const height = Math.round(VIDEO_WIDTH * 0.75);
+  return { width: Math.round(height * ratio), height };
+}
+
+/** Box an item is shown at: repairs videos saved at a few pixels by early builds. */
+export function itemDisplaySize(type: string, size: { width: number; height: number }): { width: number; height: number } {
+  if (type === "video" && Math.max(size.width, size.height) < VIDEO_MIN_SIDE) return videoSize(size.width, size.height);
+  return size;
+}
+
 /** Size that fits `w` x `h` inside `max` x `max`, keeping its shape. */
 export function fitSize(w: number, h: number, max: number): { width: number; height: number } {
   if (!(w > 0) || !(h > 0)) return { width: max, height: Math.round(max * 0.5625) };

@@ -70,3 +70,22 @@ export function youTubeThumbnail(url: string): string | null {
   const id = youTubeId(url);
   return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
 }
+
+/** Natural size of a video file or URL, or null when it can't be read quickly. */
+export function videoUrlSize(url: string, timeoutMs = 4000): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    const done = (v: { width: number; height: number } | null) => {
+      clearTimeout(timer);
+      video.removeAttribute("src");
+      video.load();
+      resolve(v);
+    };
+    const timer = setTimeout(() => done(null), timeoutMs);
+    video.preload = "metadata";
+    video.muted = true;
+    video.onloadedmetadata = () => done(video.videoWidth > 0 ? { width: video.videoWidth, height: video.videoHeight } : null);
+    video.onerror = () => done(null);
+    video.src = url;
+  });
+}
