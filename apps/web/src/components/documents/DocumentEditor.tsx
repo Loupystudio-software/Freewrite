@@ -37,6 +37,8 @@ import { convertSectionToConversation } from "./convertToFlow";
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
+import { useRemoteFields, type FieldEditor } from "../../features/presence/presence";
+import { RemoteField, remoteVars } from "../presence/RemoteField";
 
 interface DocumentEditorProps {
   document: NarrativeDocument;
@@ -97,6 +99,16 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
   // Without edit rights (read-only role, or a locked file) the document opens
   // in present mode, and folding sections only changes the local view.
   const editable = useCanEditFile(document.id);
+  // Fields collaborators are typing in, keyed "title" or "<sectionId>:<part>".
+  const remoteFields = useRemoteFields(`doc:${document.id}`);
+  const sectionEditors = (sectionId: string): FieldEditor | undefined => {
+    let found: FieldEditor | undefined;
+    for (const [key, who] of remoteFields) {
+      if (!key.startsWith(`${sectionId}:`)) continue;
+      found = found ? { color: found.color, name: `${found.name}, ${who.name}` } : who;
+    }
+    return found;
+  };
   const locked = useLockedFiles().has(document.id);
   const mode: EditorMode = editable ? chosenMode : "present";
   const [localFold, setLocalFold] = useState<Record<string, boolean>>({});
@@ -196,15 +208,21 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
             <ListTree size={15} />
           </button>
 
-          <input
-            readOnly={!editable}
-            value={document.title}
-            onChange={(e) =>
-              updateDocument(document.id, { title: e.target.value })
-            }
-            className="bg-transparent text-sm font-semibold text-white focus:outline-none focus:bg-fw-bg px-2 py-1 rounded border border-transparent focus:border-fw-border min-w-[160px] flex-1 max-w-md"
-            placeholder="Document Title"
-          />
+          <RemoteField
+            field="title"
+            who={remoteFields.get("title")}
+            className="flex min-w-[160px] flex-1 max-w-md fw-tag-below"
+          >
+            <input
+              readOnly={!editable}
+              value={document.title}
+              onChange={(e) =>
+                updateDocument(document.id, { title: e.target.value })
+              }
+              className="bg-transparent text-sm font-semibold text-white focus:outline-none focus:bg-fw-bg px-2 py-1 rounded border border-transparent focus:border-fw-border w-full"
+              placeholder="Document Title"
+            />
+          </RemoteField>
 
           <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-fw-bg border border-fw-border text-fw-muted shrink-0">
             {document.category.replace("_", " ")}
@@ -313,6 +331,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
               ) : (
                 document.sections.map((sec) => {
                   const isSelected = sec.id === activeSectionId;
+                  const editing = sectionEditors(sec.id);
                   const indent =
                     sec.level === 1 ? "pl-2" : sec.level === 2 ? "pl-5" : "pl-8";
                   return (
@@ -333,6 +352,13 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                       <span className="truncate flex-1">
                         {sec.title || "Untitled Section"}
                       </span>
+                      {editing && (
+                        <span
+                          className="fw-remote-dot w-2 h-2 rounded-full shrink-0"
+                          style={{ background: editing.color }}
+                          title={`${editing.name} editing`}
+                        />
+                      )}
                     </button>
                   );
                 })
@@ -401,6 +427,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
             ) : (
               document.sections.map((section, idx) => {
                 const isSelected = section.id === activeSectionId;
+                const editing = sectionEditors(section.id);
                 const typeMeta = SECTION_TYPE_META[section.type] || SECTION_TYPE_META.text;
                 const levelIndent =
                   section.level === 1
@@ -426,7 +453,8 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                       section.type === "callout"
                         ? "bg-amber-950/15 border-amber-800/50"
                         : "bg-fw-panel border-fw-border"
-                    } ${isSelected ? "ring-1 ring-fw-accent/60" : ""}`}
+                    } ${isSelected ? "ring-1 ring-fw-accent/60" : ""} ${editing ? "fw-remote-within" : ""}`}
+                    style={remoteVars(editing)}
                   >
                     {/* Collapsible Section Header (Articy:Draft style: click title/bar to collapse) */}
                     <div
@@ -448,17 +476,23 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                             {section.title || "Untitled Section"}
                           </span>
                         ) : (
-                          <input
-                            value={section.title}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) =>
-                              updateSection(document.id, section.id, {
-                                title: e.target.value,
-                              })
-                            }
-                            className={`bg-transparent ${titleSize} text-white focus:outline-none focus:bg-fw-bg px-1.5 py-0.5 rounded min-w-[120px] flex-1`}
-                            placeholder="Section title..."
-                          />
+                          <RemoteField
+                            field={`${section.id}:title`}
+                            who={remoteFields.get(`${section.id}:title`)}
+                            className="flex min-w-[120px] flex-1"
+                          >
+                            <input
+                              value={section.title}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) =>
+                                updateSection(document.id, section.id, {
+                                  title: e.target.value,
+                                })
+                              }
+                              className={`bg-transparent ${titleSize} text-white focus:outline-none focus:bg-fw-bg px-1.5 py-0.5 rounded w-full`}
+                              placeholder="Section title..."
+                            />
+                          </RemoteField>
                         )}
 
                         <span
@@ -475,37 +509,49 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                           className="flex items-center gap-1 shrink-0"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <select
-                            value={section.level}
-                            onChange={(e) =>
-                              updateSection(document.id, section.id, {
-                                level: Number(e.target.value),
-                              })
-                            }
-                            className="bg-fw-bg border border-fw-border rounded text-[10px] text-fw-muted px-1 py-0.5 focus:outline-none"
-                            title="Heading Level"
+                          <RemoteField
+                            field={`${section.id}:level`}
+                            who={remoteFields.get(`${section.id}:level`)}
+                            className="inline-flex"
                           >
-                            <option value={1}>H1</option>
-                            <option value={2}>H2</option>
-                            <option value={3}>H3</option>
-                          </select>
+                            <select
+                              value={section.level}
+                              onChange={(e) =>
+                                updateSection(document.id, section.id, {
+                                  level: Number(e.target.value),
+                                })
+                              }
+                              className="bg-fw-bg border border-fw-border rounded text-[10px] text-fw-muted px-1 py-0.5 focus:outline-none"
+                              title="Heading Level"
+                            >
+                              <option value={1}>H1</option>
+                              <option value={2}>H2</option>
+                              <option value={3}>H3</option>
+                            </select>
+                          </RemoteField>
 
-                          <select
-                            value={section.type}
-                            onChange={(e) =>
-                              updateSection(document.id, section.id, {
-                                type: e.target.value as DocumentSectionType,
-                              })
-                            }
-                            className="bg-fw-bg border border-fw-border rounded text-[10px] text-fw-muted px-1 py-0.5 focus:outline-none"
-                            title="Section Type"
+                          <RemoteField
+                            field={`${section.id}:type`}
+                            who={remoteFields.get(`${section.id}:type`)}
+                            className="inline-flex"
                           >
-                            <option value="text">Text</option>
-                            <option value="todo">Checklist</option>
-                            <option value="table">Table</option>
-                            <option value="screenplay">Screenplay</option>
-                            <option value="callout">Callout</option>
-                          </select>
+                            <select
+                              value={section.type}
+                              onChange={(e) =>
+                                updateSection(document.id, section.id, {
+                                  type: e.target.value as DocumentSectionType,
+                                })
+                              }
+                              className="bg-fw-bg border border-fw-border rounded text-[10px] text-fw-muted px-1 py-0.5 focus:outline-none"
+                              title="Section Type"
+                            >
+                              <option value="text">Text</option>
+                              <option value="todo">Checklist</option>
+                              <option value="table">Table</option>
+                              <option value="screenplay">Screenplay</option>
+                              <option value="callout">Callout</option>
+                            </select>
+                          </RemoteField>
 
                           {section.type === "screenplay" && (
                             <button
@@ -625,7 +671,11 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                           }`}
                         >
                           {mode !== "present" && (
-                            <div className="p-3">
+                            <RemoteField
+                              field={`${section.id}:content`}
+                              who={remoteFields.get(`${section.id}:content`)}
+                              className="m-3"
+                            >
                               <textarea
                                 ref={(el) => {
                                   textareaRefs.current[section.id] = el;
@@ -645,9 +695,9 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                                     ? "GUARD: Halt! Who goes there?\n(The guard raises his lantern.)\nPLAYER: Just passing through."
                                     : "Write Markdown content here..."
                                 }
-                                className="w-full bg-fw-bg/60 border border-fw-border/60 rounded p-2.5 text-xs font-mono text-fw-text focus:outline-none focus:border-fw-accent resize-y leading-relaxed"
+                                className="block w-full bg-fw-bg/60 border border-fw-border/60 rounded p-2.5 text-xs font-mono text-fw-text focus:outline-none focus:border-fw-accent resize-y leading-relaxed"
                               />
-                            </div>
+                            </RemoteField>
                           )}
 
                           {(mode === "split" || mode === "present") && (

@@ -9,6 +9,8 @@ import type {
 import { useDocumentStore } from "../../stores/documentStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { extractEntityReferences } from "../documents/markdownRenderer";
+import { useRemoteFields } from "../../features/presence/presence";
+import { RemoteField } from "../presence/RemoteField";
 
 interface DocumentInspectorProps {
   document: NarrativeDocument;
@@ -18,6 +20,7 @@ interface DocumentInspectorProps {
 export function DocumentInspector({ document }: DocumentInspectorProps) {
   const { updateDocument, setViewMode } = useDocumentStore();
   const { openConversation, setSelectedNodeId } = useConversationStore();
+  const remoteFields = useRemoteFields(`doc:${document.id}`);
 
   const stats = useMemo(() => {
     const allText = document.sections.map((s) => s.content).join("\n");
@@ -50,61 +53,69 @@ export function DocumentInspector({ document }: DocumentInspectorProps) {
     <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
       <div>
         <label className="text-fw-muted block mb-1">Document Title</label>
-        <input
-          className="w-full bg-fw-bg border border-fw-border rounded-sm px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
-          value={document.title}
-          onChange={(e) => updateDocument(document.id, { title: e.target.value })}
-        />
+        <RemoteField field="title" who={remoteFields.get("title")} className="flex">
+          <input
+            className="w-full bg-fw-bg border border-fw-border rounded-sm px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
+            value={document.title}
+            onChange={(e) => updateDocument(document.id, { title: e.target.value })}
+          />
+        </RemoteField>
       </div>
 
       <div>
         <label className="text-fw-muted block mb-1">Category / Template</label>
-        <select
-          className="w-full bg-fw-bg border border-fw-border rounded-sm px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
-          value={document.category}
-          onChange={(e) =>
-            updateDocument(document.id, {
-              category: e.target.value as DocumentCategory,
-            })
-          }
-        >
-          <option value="gdd">Game Design Doc (GDD)</option>
-          <option value="lore">World & Lore</option>
-          <option value="screenplay">Screenplay / Script</option>
-          <option value="quest_brief">Quest Brief</option>
-          <option value="notes">Design Notes</option>
-          <option value="other">Other</option>
-        </select>
+        <RemoteField field="category" who={remoteFields.get("category")} className="flex">
+          <select
+            className="w-full bg-fw-bg border border-fw-border rounded-sm px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
+            value={document.category}
+            onChange={(e) =>
+              updateDocument(document.id, {
+                category: e.target.value as DocumentCategory,
+              })
+            }
+          >
+            <option value="gdd">Game Design Doc (GDD)</option>
+            <option value="lore">World & Lore</option>
+            <option value="screenplay">Screenplay / Script</option>
+            <option value="quest_brief">Quest Brief</option>
+            <option value="notes">Design Notes</option>
+            <option value="other">Other</option>
+          </select>
+        </RemoteField>
       </div>
 
       <div>
         <label className="text-fw-muted block mb-1">Summary / Description</label>
-        <textarea
-          className="w-full bg-fw-bg border border-fw-border rounded-sm px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent resize-none leading-relaxed"
-          rows={3}
-          value={document.description}
-          onChange={(e) =>
-            updateDocument(document.id, { description: e.target.value })
-          }
-          placeholder="Brief overview of this document..."
-        />
+        <RemoteField field="description" who={remoteFields.get("description")} className="flex">
+          <textarea
+            className="w-full bg-fw-bg border border-fw-border rounded-sm px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent resize-none leading-relaxed"
+            rows={3}
+            value={document.description}
+            onChange={(e) =>
+              updateDocument(document.id, { description: e.target.value })
+            }
+            placeholder="Brief overview of this document..."
+          />
+        </RemoteField>
       </div>
 
       <div>
         <label className="text-fw-muted block mb-1">Tags (comma-separated)</label>
-        <input
-          className="w-full bg-fw-bg border border-fw-border rounded-sm px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
-          value={(document.tags || []).join(", ")}
-          onChange={(e) =>
-            updateDocument(document.id, {
-              tags: e.target.value
-                .split(",")
-                .map((t) => t.trim())
-                .filter(Boolean),
-            })
-          }
-          placeholder="chapter-1, main-quest, draft"
-        />
+        <RemoteField field="tags" who={remoteFields.get("tags")} className="flex">
+          <input
+            className="w-full bg-fw-bg border border-fw-border rounded-sm px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
+            value={(document.tags || []).join(", ")}
+            onChange={(e) =>
+              updateDocument(document.id, {
+                tags: e.target.value
+                  .split(",")
+                  .map((t) => t.trim())
+                  .filter(Boolean),
+              })
+            }
+            placeholder="chapter-1, main-quest, draft"
+          />
+        </RemoteField>
       </div>
 
       <hr className="border-fw-border" />
@@ -183,8 +194,10 @@ export function DocumentInspector({ document }: DocumentInspectorProps) {
         </div>
         <div className="space-y-2">
           {(document.fields || []).map((field, idx) => (
-            <div
+            <RemoteField
               key={idx}
+              field={`custom:${idx}`}
+              who={remoteFields.get(`custom:${idx}`)}
               className="p-2 bg-fw-bg border border-fw-border rounded-sm space-y-1.5"
             >
               <div className="flex items-center gap-1">
@@ -211,7 +224,7 @@ export function DocumentInspector({ document }: DocumentInspectorProps) {
                 className="w-full bg-fw-panel border border-fw-border rounded-sm px-1.5 py-0.5 text-[11px] text-fw-text focus:outline-none"
                 placeholder="Value..."
               />
-            </div>
+            </RemoteField>
           ))}
         </div>
       </div>

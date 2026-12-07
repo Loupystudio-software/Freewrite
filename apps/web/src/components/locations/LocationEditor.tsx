@@ -38,9 +38,13 @@ import {
   reportAction,
   reportCursor,
   useCollaboratorsIn,
+  useRemoteFields,
   useRemoteRipples,
+  useRemoteSelections,
+  type FieldEditor,
 } from "../../features/presence/presence";
 import { RemoteCursors } from "../presence/RemoteCursors";
+import { RemoteField, remoteVars } from "../presence/RemoteField";
 import { OffscreenPings } from "../presence/OffscreenPings";
 import { mapBackground } from "../../features/theme/themes";
 import { snapBoxCenter, zoomAround } from "../../features/canvas/grid";
@@ -73,6 +77,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
 
   const [zoom, setZoom] = useState(1);
   const workspace = `loc:${location.id}`;
+  const remoteSelected = useRemoteSelections(workspace);
   const [pan, setPan] = useState({ x: 80, y: 60 });
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
@@ -455,14 +460,16 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
             </button>
           )}
 
-          <input
-            readOnly={!editable}
-            value={location.name}
-            onChange={(e) =>
-              updateLocation(location.id, { name: e.target.value })
-            }
-            className="bg-transparent text-sm font-semibold text-white focus:outline-none focus:bg-fw-bg px-2 py-1 rounded border border-transparent focus:border-fw-border min-w-[140px]"
-          />
+          <LocationNameField workspace={workspace}>
+            <input
+              readOnly={!editable}
+              value={location.name}
+              onChange={(e) =>
+                updateLocation(location.id, { name: e.target.value })
+              }
+              className="bg-transparent text-sm font-semibold text-white focus:outline-none focus:bg-fw-bg px-2 py-1 rounded border border-transparent focus:border-fw-border min-w-[140px]"
+            />
+          </LocationNameField>
 
           <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-fw-bg border border-fw-border text-fw-muted">
             Location Map
@@ -633,6 +640,17 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                           style={{ backgroundColor: el.color }}
                         />
                         <span className="truncate">{el.name}</span>
+                        {remoteSelected
+                          .filter((r) => r.id === el.id)
+                          .slice(0, 1)
+                          .map((r) => (
+                            <span
+                              key={r.id}
+                              className="fw-remote-dot w-2 h-2 rounded-full shrink-0"
+                              style={{ background: r.color }}
+                              title={`${remoteSelected.filter((x) => x.id === el.id).map((x) => x.name).join(", ")} editing`}
+                            />
+                          ))}
                       </div>
                       <div
                         className="flex items-center gap-0.5 shrink-0"
@@ -1051,6 +1069,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
                 </g>
               )}
             </svg>
+            <RemoteElementMarks workspace={workspace} elements={sortedElements} />
             <LocationPresence workspace={workspace} zoom={zoom} />
           </div>
         </div>
@@ -1064,4 +1083,91 @@ function LocationPresence({ workspace, zoom }: { workspace: string; zoom: number
   const others = useCollaboratorsIn(workspace);
   const ripples = useRemoteRipples(workspace, zoom);
   return <RemoteCursors collaborators={others} workspace={workspace} ripples={ripples} zoom={zoom} />;
+}
+
+function LocationNameField({ workspace, children }: { workspace: string; children: React.ReactNode }) {
+  const fields = useRemoteFields(workspace);
+  return (
+    <RemoteField field="name" who={fields.get("name")} className="flex fw-tag-below">
+      {children}
+    </RemoteField>
+  );
+}
+
+/** Spots and links are drawn as a 28px pin centered on (x, y). */
+const PIN_RADIUS = 18;
+
+/**
+ * Shapes and entities collaborators have selected: a ring in their color with
+ * their name, like nodes in dialogue view (#72). Drawn in world coordinates
+ * above the elements, never catching the pointer.
+ */
+function RemoteElementMarks({ workspace, elements }: { workspace: string; elements: LocationElement[] }) {
+  const selections = useRemoteSelections(workspace);
+  const byId = new Map<string, FieldEditor>();
+  for (const sel of selections) {
+    const prev = byId.get(sel.id);
+    byId.set(sel.id, prev ? { color: prev.color, name: `${prev.name}, ${sel.name}` } : sel);
+  }
+  if (byId.size === 0) return null;
+  return (
+    <>
+      {elements.map((el) => {
+        const who = byId.get(el.id);
+        if (!who || !el.visible) return null;
+        const style = remoteVars(who);
+        if (el.type === "spot" || el.type === "link") {
+          return (
+            <div
+              key={el.id}
+              className="fw-remote-mark fw-round"
+              style={{ ...style, left: el.x - PIN_RADIUS, top: el.y - PIN_RADIUS, width: PIN_RADIUS * 2, height: PIN_RADIUS * 2 }}
+            />
+          );
+        }
+        if (el.type === "zone_polygon" || el.type === "path") {
+          if (el.points.length < 2) return null;
+          const xs = el.points.map((p) => p.x);
+          const ys = el.points.map((p) => p.y);
+          const minX = Math.min(...xs);
+          const minY = Math.min(...ys);
+          const pts = el.points.map((p) => `${p.x - minX + 8},${p.y - minY + 8}`).join(" ");
+          const Shape = el.type === "path" ? "polyline" : "polygon";
+          return (
+            <div
+              key={el.id}
+              className="fw-remote-mark fw-bare"
+              style={{
+                ...style,
+                left: minX - 8,
+                top: minY - 8,
+                width: Math.max(...xs) - minX + 16,
+                height: Math.max(...ys) - minY + 16,
+              }}
+            >
+              <svg width="100%" height="100%" style={{ overflow: "visible" }}>
+                <Shape
+                  points={pts}
+                  fill="none"
+                  stroke={who.color}
+                  strokeWidth={el.type === "path" ? 7 : 5}
+                  strokeOpacity={0.85}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+          );
+        }
+        const pad = 4;
+        return (
+          <div
+            key={el.id}
+            className={`fw-remote-mark ${el.type === "zone_circle" ? "fw-round" : ""}`}
+            style={{ ...style, left: el.x - pad, top: el.y - pad, width: el.width + pad * 2, height: el.height + pad * 2 }}
+          />
+        );
+      })}
+    </>
+  );
 }

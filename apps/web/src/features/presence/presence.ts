@@ -25,15 +25,28 @@ export function currentWorkspace(): string | null {
   return conv ? `conv:${conv}` : null;
 }
 
+/** What the local user has selected in the current workspace (node or location element). */
+function currentSelection(ws: string | null): string | null {
+  if (ws?.startsWith("loc:")) return useLocationStore.getState().selectedElementId;
+  if (ws?.startsWith("conv:")) return useConversationStore.getState().selectedNodeId;
+  return null;
+}
+
 /** Keeps the shared workspace field current as the user moves between files. */
 export function initPresence(): void {
   let last: string | null | undefined;
+  let lastSel: string | null | undefined;
   const sync = (force = false) => {
     const ws = currentWorkspace();
-    if (!force && ws === last) return;
+    const sel = currentSelection(ws);
+    if (!force && ws === last && sel === lastSel) return;
+    const moved = force || ws !== last;
     last = ws;
+    lastSel = sel;
     // A cursor from the previous file must not show up in the new one.
-    collaborationManager.updatePresence({ workspace: ws, cursor: null });
+    collaborationManager.updatePresence(
+      moved ? { workspace: ws, cursor: null, selectedNodeId: sel, field: null } : { selectedNodeId: sel }
+    );
   };
   useDocumentStore.subscribe(() => sync());
   useLocationStore.subscribe(() => sync());
@@ -41,6 +54,74 @@ export function initPresence(): void {
   collaborationManager.onStatusChange((status) => {
     if (status === "connected") sync(true);
   });
+  initFieldFocus();
+}
+
+// --- Fields being edited ---------------------------------------------------
+
+/** The data-fw-field key of the element holding focus, if any. */
+function focusedField(): string | null {
+  const el = document.activeElement;
+  return el instanceof HTMLElement ? el.closest<HTMLElement>("[data-fw-field]")?.dataset.fwField ?? null : null;
+}
+
+/**
+ * Shares which tagged field the local user is typing in. Any element inside a
+ * [data-fw-field] wrapper counts, so callers only tag the wrapper.
+ */
+function initFieldFocus(): void {
+  let last: string | null = null;
+  const sync = () => {
+    const field = focusedField();
+    if (field === last) return;
+    last = field;
+    collaborationManager.updatePresence({ field });
+  };
+  document.addEventListener("focusin", sync);
+  // focusout fires before the next element gets focus: wait a tick so moving
+  // between two fields doesn't flash an empty state to everyone else.
+  document.addEventListener("focusout", () => setTimeout(sync, 0));
+  collaborationManager.onStatusChange((status) => {
+    if (status === "connected") {
+      last = null;
+      sync();
+    }
+  });
+}
+
+/** Who is typing in a field: one or several collaborators, names joined. */
+export interface FieldEditor {
+  name: string;
+  color: string;
+}
+
+function fieldKey(all: Collaborator[], workspace: string | null): string {
+  return JSON.stringify(
+    all
+      .filter((c) => workspace && c.workspace === workspace && c.field)
+      .map((c) => [c.field, c.name, c.color])
+      .sort()
+  );
+}
+
+/**
+ * Fields collaborators are editing in this workspace, by data-fw-field key.
+ * Re-renders only when a field changes hands, never on cursor moves.
+ */
+export function useRemoteFields(workspace: string | null): Map<string, FieldEditor> {
+  const [key, setKey] = useState(() => fieldKey(collaborationManager.collaborators, workspace));
+  useEffect(() => {
+    setKey(fieldKey(collaborationManager.collaborators, workspace));
+    return collaborationManager.onCollaboratorsChange((all) => setKey(fieldKey(all, workspace)));
+  }, [workspace]);
+  return useMemo(() => {
+    const map = new Map<string, FieldEditor>();
+    for (const [id, name, color] of JSON.parse(key) as [string, string, string][]) {
+      const prev = map.get(id);
+      map.set(id, prev ? { color: prev.color, name: `${prev.name}, ${name}` } : { name, color });
+    }
+    return map;
+  }, [key]);
 }
 
 // --- Local pointer ---------------------------------------------------------
