@@ -39,6 +39,7 @@ import { playUiSound } from "../../features/audio/uiSounds";
 import { useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
 import { useRemoteFields, type FieldEditor } from "../../features/presence/presence";
 import { RemoteField, remoteVars } from "../presence/RemoteField";
+import { toggleTodoLine } from "../../features/richtext/markdownInline";
 
 interface DocumentEditorProps {
   document: NarrativeDocument;
@@ -165,15 +166,8 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
 
   const handleToggleTodoLine = (section: DocumentSection, lineIndex: number) => {
     if (!editable) return;
-    const lines = section.content.split("\n");
-    const target = lines[lineIndex];
-    if (!target) return;
-    if (/^(\s*[-*]\s+)\[ \]/.test(target)) {
-      lines[lineIndex] = target.replace(/^(\s*[-*]\s+)\[ \]/, "$1[x]");
-    } else if (/^(\s*[-*]\s+)\[(x|X)\]/.test(target)) {
-      lines[lineIndex] = target.replace(/^(\s*[-*]\s+)\[(x|X)\]/, "$1[ ]");
-    }
-    updateSection(document.id, section.id, { content: lines.join("\n") });
+    const content = toggleTodoLine(section.content, lineIndex);
+    if (content !== section.content) updateSection(document.id, section.id, { content });
   };
 
   const handleEntityClick = openEntityLink;

@@ -9,6 +9,7 @@ import { useProjectStore } from "../../../stores/projectStore";
 import { MarkdownRenderer } from "../../documents/markdownRenderer";
 import { EntityReferenceModal } from "../../documents/EntityReferenceModal";
 import { openEntityLink } from "../../documents/entityLinks";
+import { toggleTodoLine } from "../../../features/richtext/markdownInline";
 
 /** A note for the team, in Markdown with entity links like documents (#73). Never exported. */
 export function NoteNodeComponent({ data, selected }: NodeProps) {
@@ -74,7 +75,7 @@ export function NoteNodeComponent({ data, selected }: NodeProps) {
             placeholder="Write a note... (Markdown)"
           />
           <div className="mt-1 flex items-center justify-between text-[9px] text-yellow-500/60">
-            <span>**bold**, *italic*, lists, tables</span>
+            <span>**bold**, [link](url), - [ ] to-do, image/video URLs</span>
             <button
               type="button"
               // Keep the textarea's caret: pick before it blurs.
@@ -93,7 +94,19 @@ export function NoteNodeComponent({ data, selected }: NodeProps) {
         </>
       ) : node?.text?.trim() && project ? (
         <div className="fw-note-markdown text-[11px] text-yellow-100/80 leading-relaxed break-words">
-          <MarkdownRenderer content={node.text} project={project} onEntityClick={openEntityLink} />
+          <MarkdownRenderer
+            content={node.text}
+            project={project}
+            onEntityClick={openEntityLink}
+            onToggleTodo={
+              readOnly
+                ? undefined
+                : (line) => {
+                    const text = toggleTodoLine(node.text, line);
+                    if (text !== node.text) updateNote(node.id, { text });
+                  }
+            }
+          />
         </div>
       ) : (
         <div className="text-[11px] text-yellow-100/80 italic leading-relaxed whitespace-pre-wrap break-words">
