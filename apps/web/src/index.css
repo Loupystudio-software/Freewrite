@@ -539,11 +539,14 @@ button:not(:disabled):active,
   pointer-events: none;
   animation: fw-remote-ripple 650ms var(--fw-ease-out) forwards;
 }
-/* A node a collaborator has selected: ring and name tag in their color. */
+/* A node, field or location element a collaborator is editing: ring and
+   name tag in their color. Same look everywhere (#72). */
 .react-flow__node.fw-remote-selected > * {
   box-shadow: 0 0 0 2px var(--fw-remote-color);
 }
-.react-flow__node.fw-remote-selected::after {
+.react-flow__node.fw-remote-selected::after,
+.fw-remote-editing::after,
+.fw-remote-mark::after {
   content: var(--fw-remote-name);
   position: absolute;
   right: 0;
@@ -554,8 +557,46 @@ button:not(:disabled):active,
   color: #fff;
   font-size: 10px;
   font-weight: 600;
+  line-height: 15px;
   white-space: nowrap;
   pointer-events: none;
+  z-index: 5;
+  animation: fw-remote-tag-in 220ms var(--fw-ease-out) both;
+}
+.fw-remote-field {
+  position: relative;
+  border-radius: calc(4px * var(--fw-radius-scale));
+  transition: box-shadow 200ms var(--fw-ease-out);
+}
+.fw-remote-editing {
+  box-shadow: 0 0 0 2px var(--fw-remote-color);
+  animation: fw-remote-ring-in 320ms var(--fw-ease-out) both;
+}
+/* A section with a field someone is editing: soft ring, so it reads even when
+   the field itself is folded away or the page is in present mode. */
+.fw-remote-within {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fw-remote-color) 70%, transparent),
+    0 0 14px -4px var(--fw-remote-color);
+}
+/* Location map: a box drawn over the element in world coordinates. */
+.fw-remote-mark {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--fw-remote-color);
+  border-radius: calc(4px * var(--fw-radius-scale));
+  animation: fw-remote-ring-in 320ms var(--fw-ease-out) both;
+}
+.fw-remote-editing.fw-tag-below::after { top: auto; bottom: -18px; }
+.fw-remote-mark.fw-round { border-radius: 9999px; }
+.fw-remote-mark.fw-bare { border: 0; }
+.fw-remote-mark.fw-round::after { right: 50%; translate: 50% 0; }
+@keyframes fw-remote-tag-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fw-remote-ring-in {
+  0% { box-shadow: 0 0 0 0 var(--fw-remote-color); opacity: 0.4; }
+  60% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--fw-remote-color) 0%, transparent); opacity: 1; }
 }
 
 /* Fields in a view the user can't edit (read-only role or a locked file). */
@@ -865,4 +906,13 @@ fieldset:disabled :is(input, textarea, select) {
   border: 2px dashed rgb(var(--fw-accent) / 0.8);
   background: rgb(var(--fw-accent) / 0.08);
   border-radius: 8px;
+}
+
+/* Outline list: a dot that breathes next to a section someone is editing. */
+.fw-remote-dot {
+  animation: fw-remote-dot 1.6s ease-in-out infinite;
+}
+@keyframes fw-remote-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.75); }
 }

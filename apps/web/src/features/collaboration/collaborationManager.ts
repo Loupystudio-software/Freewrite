@@ -68,6 +68,8 @@ export interface Collaborator {
   color: string;
   activeConversationId?: string | null;
   selectedNodeId?: string | null;
+  /** The form field the collaborator is typing in, as its data-fw-field key (scoped to workspace). */
+  field?: string | null;
   /** Which file the collaborator has open: "conv:<id>", "doc:<id>", "loc:<id>" or null. */
   workspace?: string | null;
   cursor?: PresenceCursor | null;
@@ -665,6 +667,7 @@ class CollaborationManager {
   public updatePresence(info: {
     activeConversationId?: string | null;
     selectedNodeId?: string | null;
+    field?: string | null;
     workspace?: string | null;
     cursor?: PresenceCursor | null;
     action?: PresenceAction | null;
@@ -843,6 +846,7 @@ class CollaborationManager {
           color: user.color || "#4f8ef7",
           activeConversationId: state.activeConversationId,
           selectedNodeId: state.selectedNodeId,
+          field: typeof state.field === "string" ? state.field : null,
           workspace: state.workspace ?? null,
           cursor: state.cursor ?? null,
           action: state.action ?? null,
