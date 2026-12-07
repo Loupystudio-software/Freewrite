@@ -11,6 +11,7 @@ import {
   type Item,
   type NarrativeDocument,
   type Location,
+  type Moodboard,
   type ValidationResult,
 } from "@freewrite/core";
 import {
@@ -57,6 +58,11 @@ interface ProjectState {
   addLocation: (location: Location) => void;
   updateLocation: (id: string, patch: Partial<Location>) => void;
   removeLocation: (id: string) => void;
+  /**
+   * Replaces the moodboard list. Moodboards play no part in validation, so
+   * this skips it: drawing calls it on every stroke.
+   */
+  setMoodboards: (update: (boards: Moodboard[]) => Moodboard[]) => void;
   markDirty: () => void;
   saveToHandle: () => Promise<void>;
   saveAs: () => Promise<void>;
@@ -342,6 +348,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     };
     const validationResult = validateProject(updated);
     set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+  },
+
+  setMoodboards: (update) => {
+    const { project } = get();
+    if (!project) return;
+    set({
+      project: { ...project, moodboards: update(project.moodboards ?? []) },
+      isDirty: true,
+      saveStatus: "unsaved",
+    });
   },
 
   markDirty: () => set({ isDirty: true, saveStatus: "unsaved" }),

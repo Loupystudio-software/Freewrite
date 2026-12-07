@@ -15,6 +15,7 @@ import type { Variable } from "../models/variable.js";
 import type { Item } from "../models/item.js";
 import type { NarrativeDocument } from "../models/document.js";
 import type { Location } from "../models/location.js";
+import type { Moodboard, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
 
 /**
  * Initializes a Y.Doc structure matching the Freewrite specification from Section 7.2.
@@ -83,6 +84,13 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
       }
     }
 
+    // Moodboards map: items, links and strokes sync one by one.
+    const boardsMap = doc.getMap("moodboards");
+    boardsMap.clear();
+    for (const board of project.moodboards ?? []) {
+      boardsMap.set(board.id, moodboardToYMap(board));
+    }
+
     // Conversations map
     const convsMap = doc.getMap("conversations");
     convsMap.clear();
@@ -103,6 +111,7 @@ const CONVERSATION_META_KEYS = [
   "actorId",
   "conversantId",
   "locationId",
+  "moodboardId",
   "fields",
   "metadata",
 ] as const;
@@ -116,6 +125,7 @@ function conversationMeta(conv: Conversation): Record<string, unknown> {
     actorId: conv.actorId ?? null,
     conversantId: conv.conversantId ?? null,
     locationId: conv.locationId ?? null,
+    moodboardId: conv.moodboardId ?? null,
     fields: conv.fields || [],
     metadata: conv.metadata || {},
   };
@@ -222,6 +232,11 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     });
   }
 
+  const moodboards: Moodboard[] = [];
+  doc.getMap("moodboards").forEach((raw) => {
+    if (raw instanceof Y.Map) moodboards.push(moodboardFromYMap(raw));
+  });
+
   const convsMap = doc.getMap("conversations");
   const conversations: Conversation[] = [];
   const legacy: LegacyConversation[] = [];
@@ -243,6 +258,8 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
       actorId: (convMap.get("actorId") as string) ?? null,
       conversantId: (convMap.get("conversantId") as string) ?? null,
       locationId: (convMap.get("locationId") as string) ?? null,
+      // Only conversations with a background carry the key, as in saved files.
+      ...(convMap.get("moodboardId") ? { moodboardId: convMap.get("moodboardId") as string } : {}),
       fields: (convMap.get("fields") as any) || [],
       metadata: (convMap.get("metadata") as Record<string, unknown>) || {},
     };
@@ -300,6 +317,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     items,
     locations,
     documents,
+    moodboards,
     lua: (rootMetaMap.get("lua") as Project["lua"]) || { customFunctions: [], enabledPacks: [] },
     sequencer: (rootMetaMap.get("sequencer") as Project["sequencer"]) || { enabledPacks: [], customCommands: [], shortcuts: [] },
     metadata: {
@@ -467,6 +485,108 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
       for (const it of project.items) {
         itemsMap.set(it.id, it);
       }
+    }
+  }, "local_client");
+}
+
+// --- Moodboards (issue #22) ---------------------------------------------------
+
+const MOODBOARD_META_KEYS = ["id", "title", "description", "createdAt", "updatedAt", "metadata"] as const;
+type MoodboardPart = "items" | "links" | "strokes";
+
+function moodboardMeta(board: Moodboard): Record<string, unknown> {
+  return {
+    id: board.id,
+    title: board.title,
+    description: board.description ?? "",
+    createdAt: board.createdAt ?? null,
+    updatedAt: board.updatedAt ?? null,
+    metadata: board.metadata ?? {},
+  };
+}
+
+function moodboardToYMap(board: Moodboard): Y.Map<unknown> {
+  const map = new Y.Map<unknown>();
+  const meta = moodboardMeta(board);
+  for (const key of MOODBOARD_META_KEYS) map.set(key, meta[key]);
+  const items = new Y.Map<MoodboardItem>();
+  for (const i of board.items) items.set(i.id, i);
+  map.set("items", items);
+  const links = new Y.Map<MoodboardLink>();
+  for (const l of board.links) links.set(l.id, l);
+  map.set("links", links);
+  const strokes = new Y.Map<MoodboardStroke>();
+  for (const s of board.strokes) strokes.set(s.id, s);
+  map.set("strokes", strokes);
+  return map;
+}
+
+function moodboardFromYMap(map: Y.Map<unknown>): Moodboard {
+  const values = <T,>(key: MoodboardPart): T[] => {
+    const out: T[] = [];
+    const m = map.get(key);
+    if (m instanceof Y.Map) m.forEach((v) => out.push(v as T));
+    return out;
+  };
+  return {
+    id: map.get("id") as string,
+    title: (map.get("title") as string) || "Untitled Moodboard",
+    description: (map.get("description") as string) || "",
+    createdAt: (map.get("createdAt") as string) || undefined,
+    updatedAt: (map.get("updatedAt") as string) || undefined,
+    metadata: (map.get("metadata") as Record<string, unknown>) || {},
+    items: values<MoodboardItem>("items"),
+    links: values<MoodboardLink>("links"),
+    strokes: values<MoodboardStroke>("strokes"),
+  };
+}
+
+/**
+ * Adds a moodboard to a shared Y.Doc, or updates the title and other details
+ * of one that exists. Items, links and strokes of an existing board are left
+ * alone: they sync one by one, so two people can draw on it at once.
+ */
+export function syncMoodboardToYDoc(doc: Y.Doc, board: Moodboard): void {
+  doc.transact(() => {
+    const boards = doc.getMap("moodboards");
+    const existing = boards.get(board.id);
+    if (existing instanceof Y.Map) {
+      const meta = moodboardMeta(board);
+      for (const key of MOODBOARD_META_KEYS) {
+        if (JSON.stringify(existing.get(key)) !== JSON.stringify(meta[key])) existing.set(key, meta[key]);
+      }
+      return;
+    }
+    boards.set(board.id, moodboardToYMap(board));
+  }, "local_client");
+}
+
+export function removeMoodboardFromYDoc(doc: Y.Doc, boardId: string): void {
+  doc.transact(() => {
+    doc.getMap("moodboards").delete(boardId);
+  }, "local_client");
+}
+
+function moodboardPart(doc: Y.Doc, boardId: string, part: MoodboardPart): Y.Map<unknown> | null {
+  const board = doc.getMap("moodboards").get(boardId);
+  if (!(board instanceof Y.Map)) return null;
+  const m = board.get(part);
+  return m instanceof Y.Map ? m : null;
+}
+
+/** Writes or deletes (value null) items, links or strokes of a moodboard, in one transaction. */
+export function syncMoodboardPartsToYDoc(
+  doc: Y.Doc,
+  boardId: string,
+  part: MoodboardPart,
+  changes: ReadonlyArray<{ id: string; value: MoodboardItem | MoodboardLink | MoodboardStroke | null }>
+): void {
+  doc.transact(() => {
+    const m = moodboardPart(doc, boardId, part);
+    if (!m) return;
+    for (const { id, value } of changes) {
+      if (value) m.set(id, value);
+      else m.delete(id);
     }
   }, "local_client");
 }

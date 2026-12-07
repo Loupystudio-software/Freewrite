@@ -3,6 +3,8 @@ import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
+import { useMoodboardStore } from "../../stores/moodboardStore";
+import { MoodboardInspector } from "../inspector/MoodboardInspector";
 import { FrameInspector, NodeInspector, NoteInspector } from "../inspector/NodeInspector";
 import { ConversationInspector } from "../inspector/ConversationInspector";
 import { DocumentInspector } from "../inspector/DocumentInspector";
@@ -16,6 +18,8 @@ export function Inspector() {
   const { activeConversationId, selectedNodeId, selectedConnectionId } = useConversationStore();
   const { activeDocumentId, viewMode } = useDocumentStore();
   const { activeLocationId, selectedElementId } = useLocationStore();
+  const activeMoodboardId = useMoodboardStore((s) => s.activeMoodboardId);
+  const activeBoard = viewMode === "moodboard" ? project?.moodboards?.find((b) => b.id === activeMoodboardId) : undefined;
 
   const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
   const selectedNode =
@@ -33,7 +37,9 @@ export function Inspector() {
 
   // The file whose fields this panel edits; null for project-wide settings.
   const fileId =
-    viewMode === "location" && activeLoc
+    activeBoard
+      ? activeBoard.id
+      : viewMode === "location" && activeLoc
       ? activeLoc.id
       : viewMode === "document" && activeDoc
       ? activeDoc.id
@@ -63,7 +69,9 @@ export function Inspector() {
         </span>
         <PresenceAvatars
           workspace={
-            viewMode === "location" && activeLoc
+            activeBoard
+              ? `mood:${activeBoard.id}`
+              : viewMode === "location" && activeLoc
               ? `loc:${activeLoc.id}`
               : viewMode === "document" && activeDoc
               ? `doc:${activeDoc.id}`
@@ -74,7 +82,9 @@ export function Inspector() {
           highlightNodeId={viewMode === "canvas" ? selectedNode?.id : null}
         />
         <span className="text-[10px] text-fw-muted/70 ml-auto">
-          {viewMode === "location" && activeLoc
+          {activeBoard
+            ? "Moodboard"
+            : viewMode === "location" && activeLoc
             ? selectedLocElement
               ? "Map Element"
               : "Location"
@@ -95,7 +105,9 @@ export function Inspector() {
       <fieldset
         disabled={!editable}
         key={
-          viewMode === "location" && activeLoc
+          activeBoard
+            ? `mood:${activeBoard.id}`
+            : viewMode === "location" && activeLoc
             ? `loc:${selectedLocElement?.id ?? activeLoc.id}`
             : viewMode === "document" && activeDoc
             ? `doc:${activeDoc.id}`
@@ -109,7 +121,9 @@ export function Inspector() {
         }
         className="fw-panel-swap flex-1 flex flex-col min-h-0 min-w-0 border-0 p-0 m-0"
       >
-      {viewMode === "location" && activeLoc ? (
+      {activeBoard ? (
+        <MoodboardInspector key={activeBoard.id} board={activeBoard} project={project} />
+      ) : viewMode === "location" && activeLoc ? (
         <LocationInspector
           key={selectedLocElement ? selectedLocElement.id : activeLoc.id}
           location={activeLoc}

@@ -9,7 +9,7 @@ import type {
 import { useProjectStore } from "./projectStore";
 import { collaborationManager } from "../features/collaboration/collaborationManager";
 
-export type WorkspaceViewMode = "canvas" | "document" | "location";
+export type WorkspaceViewMode = "canvas" | "document" | "location" | "moodboard";
 
 interface DocumentStoreState {
   activeDocumentId: string | null;

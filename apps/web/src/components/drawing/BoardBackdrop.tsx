@@ -1,0 +1,95 @@
+import React, { memo } from "react";
+import { useViewport } from "@xyflow/react";
+import { moodboardColor, type Moodboard, type MoodboardItem } from "@freewrite/core";
+import { Film } from "lucide-react";
+import { PlacedStroke } from "./StrokeSvg";
+import { boxEdgePoint, dashArray, mediaKind, type Bounds } from "../../features/drawing/drawing";
+import { inkColor } from "../../features/drawing/strokePath";
+import { youTubeThumbnail } from "../../features/drawing/mediaFiles";
+import { useProjectStore } from "../../stores/projectStore";
+import { MarkdownRenderer } from "../documents/markdownRenderer";
+
+const box = (i: MoodboardItem): Bounds => ({ x: i.position.x, y: i.position.y, width: i.size.width, height: i.size.height });
+
+function BackdropItem({ item }: { item: MoodboardItem }) {
+  const project = useProjectStore((s) => s.project);
+  const style: React.CSSProperties = {
+    position: "absolute",
+    left: item.position.x,
+    top: item.position.y,
+    width: item.size.width,
+    height: item.size.height,
+    zIndex: item.z,
+  };
+  if (item.type === "note") {
+    return (
+      <div
+        className="fw-mb-note fw-note-markdown rounded-md p-3 text-[13px] leading-relaxed text-fw-text overflow-hidden break-words"
+        style={{ ...style, ["--note" as string]: moodboardColor(item.color, "yellow") }}
+      >
+        {project && item.text.trim() ? <MarkdownRenderer content={item.text} project={project} /> : null}
+      </div>
+    );
+  }
+  if (item.type === "image") {
+    return item.url ? <img src={item.url} alt="" draggable={false} className="rounded-md object-cover" style={style} /> : null;
+  }
+  const thumb = mediaKind(item.url) === "youtube" ? youTubeThumbnail(item.url) : null;
+  return (
+    <div className="rounded-md bg-black overflow-hidden flex items-center justify-center" style={style}>
+      {thumb ? (
+        <img src={thumb} alt="" draggable={false} className="h-full w-full object-cover" />
+      ) : item.url ? (
+        <video src={item.url} preload="metadata" muted className="h-full w-full object-contain" />
+      ) : null}
+      <Film size={20} className="absolute text-white/70" />
+    </div>
+  );
+}
+
+/**
+ * A moodboard shown behind a conversation's nodes (issue #15): drawings,
+ * notes, pictures, videos and links, at the canvas's pan and zoom, never
+ * taking the pointer. Goes inside <ReactFlow>, which puts it above the dot
+ * grid and below the nodes.
+ */
+export const BoardBackdrop = memo(function BoardBackdrop({ board, dimmed }: { board: Moodboard; dimmed: boolean }) {
+  const { x, y, zoom } = useViewport();
+  const items = new Map(board.items.map((i) => [i.id, i]));
+  return (
+    <div className={`fw-board-backdrop${dimmed ? " fw-board-backdrop-dim" : ""}`} aria-hidden="true">
+      <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${zoom})` }}>
+        <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", zIndex: 0 }} width={1} height={1}>
+          {board.links.map((l) => {
+            const a = items.get(l.sourceId);
+            const b = items.get(l.targetId);
+            if (!a || !b) return null;
+            const ba = box(a);
+            const bb = box(b);
+            const p = boxEdgePoint(ba, { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 });
+            const q = boxEdgePoint(bb, { x: ba.x + ba.width / 2, y: ba.y + ba.height / 2 });
+            return (
+              <line
+                key={l.id}
+                x1={p.x}
+                y1={p.y}
+                x2={q.x}
+                y2={q.y}
+                stroke={inkColor(l.color, "grey")}
+                strokeWidth={l.width}
+                strokeLinecap="round"
+                strokeDasharray={dashArray(l.style, l.width)}
+              />
+            );
+          })}
+        </svg>
+        {board.items.map((i) => (
+          <BackdropItem key={i.id} item={i} />
+        ))}
+        {board.strokes.map((s) => (
+          <PlacedStroke key={s.id} stroke={s} />
+        ))}
+      </div>
+    </div>
+  );
+});

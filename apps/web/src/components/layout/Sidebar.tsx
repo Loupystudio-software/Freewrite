@@ -13,11 +13,13 @@ import {
   MapPin,
   Lock,
   Unlock,
+  Palette,
 } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
+import { useMoodboardStore } from "../../stores/moodboardStore";
 import { openProjectFile } from "../../features/storage/fileSystemAccess";
 import { playFoldSound, playUiSound } from "../../features/audio/uiSounds";
 import { toast, confirmAction } from "../../stores/feedbackStore";
@@ -296,6 +298,7 @@ export function Sidebar({
   const { activeDocumentId, viewMode, openDocument, deleteDocument } =
     useDocumentStore();
   const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
+  const { activeMoodboardId, openMoodboard, deleteMoodboard } = useMoodboardStore();
   const rumbles = useSidebarRumbles();
   const occupants = useFileOccupants();
   const hoverFile = useHoverTypingSound();
@@ -513,14 +516,14 @@ export function Sidebar({
                 <button
                   onClick={onNewDocument}
                   className="p-1 text-fw-muted hover:text-sky-400 transition-colors"
-                  title="New Narrative Document"
+                  title="New document or moodboard"
                 >
                   <Plus size={14} />
                 </button>
               )
             }
           >
-            {(project.documents || []).length === 0 ? (
+            {(project.documents || []).length === 0 && (project.moodboards || []).length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No documents yet.
                 {onNewDocument && (
@@ -568,6 +571,49 @@ export function Sidebar({
                           }).then((ok) => {
                             if (!ok) return;
                             deleteDocument(doc.id);
+                            playUiSound("delete");
+                          });
+                        }}
+                      />
+                    </li>
+                  );
+                })}
+                {(project.moodboards || []).map((board) => {
+                  const isActive = viewMode === "moodboard" && board.id === activeMoodboardId;
+                  return (
+                    <li
+                      key={board.id}
+                      onClick={() => openMoodboard(board.id)}
+                      {...hoverProps(board.id)}
+                      className={`${rumbles[board.id] ? "fw-rumble " : ""}group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
+                        isActive
+                          ? "bg-fw-bg text-pink-400 font-medium border-l-2 border-pink-400"
+                          : "text-fw-text hover:bg-fw-bg"
+                      }`}
+                      title={`${board.title} (moodboard)`}
+                    >
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Palette size={13} className="shrink-0 opacity-70 text-pink-400" />
+                        <span className="truncate">{board.title}</span>
+                        {badge(board.id)}
+                        <RumbleDot rumble={rumbles[board.id]} />
+                      </div>
+                      <FileActions
+                        fileId={board.id}
+                        kind="moodboard"
+                        onDelete={(e) => {
+                          e.stopPropagation();
+                          const users = project.conversations.filter((c) => c.moodboardId === board.id).length;
+                          void confirmAction({
+                            title: "Delete moodboard?",
+                            message: `"${board.title}" will be removed from the project${
+                              users ? `, and from the background of ${users} conversation${users > 1 ? "s" : ""}` : ""
+                            }.`,
+                            confirmLabel: "Delete",
+                            danger: true,
+                          }).then((ok) => {
+                            if (!ok) return;
+                            deleteMoodboard(board.id);
                             playUiSound("delete");
                           });
                         }}

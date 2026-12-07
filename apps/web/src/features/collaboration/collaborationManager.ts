@@ -16,6 +16,9 @@ import {
   removeDocumentFromYDoc,
   syncLocationToYDoc,
   removeLocationFromYDoc,
+  syncMoodboardToYDoc,
+  removeMoodboardFromYDoc,
+  syncMoodboardPartsToYDoc,
   syncProjectGlobalsToYDoc,
   syncConversationToYDoc,
   removeConversationFromYDoc,
@@ -26,6 +29,10 @@ import {
   type Frame,
   type NarrativeDocument,
   type Location,
+  type Moodboard,
+  type MoodboardItem,
+  type MoodboardLink,
+  type MoodboardStroke,
   type Conversation,
 } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
@@ -182,6 +189,7 @@ class CollaborationManager {
         old.actorId === conv.actorId &&
         old.conversantId === conv.conversantId &&
         old.locationId === conv.locationId &&
+        old.moodboardId === conv.moodboardId &&
         old.externalId === conv.externalId &&
         old.fields === conv.fields &&
         old.metadata === conv.metadata
@@ -498,6 +506,7 @@ class CollaborationManager {
         const convsMap = doc.getMap("conversations");
         const docsMap = doc.getMap("documents");
         const locsMap = doc.getMap("locations");
+        const boardsMap = doc.getMap("moodboards");
         const actorsMap = doc.getMap("actors");
 
         const hasRemoteData =
@@ -505,6 +514,7 @@ class CollaborationManager {
           convsMap.size > 0 ||
           docsMap.size > 0 ||
           locsMap.size > 0 ||
+          boardsMap.size > 0 ||
           actorsMap.size > 0;
 
         const replacing = replaceRoom && !!project;
@@ -562,6 +572,7 @@ class CollaborationManager {
         ...project.conversations.map((c) => c.id),
         ...(project.documents ?? []).map((d) => d.id),
         ...(project.locations ?? []).map((l) => l.id),
+        ...(project.moodboards ?? []).map((b) => b.id),
       ]);
       const locks = doc.getMap("locks");
       for (const id of Array.from(locks.keys())) if (!keep.has(id)) locks.delete(id);
@@ -761,6 +772,27 @@ class CollaborationManager {
     this.unlockRemoved(locationId);
   }
 
+  public syncMoodboard(board: Moodboard): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", board.id)) return;
+    syncMoodboardToYDoc(this.doc, board);
+  }
+
+  public removeMoodboard(boardId: string): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("delete", boardId)) return;
+    removeMoodboardFromYDoc(this.doc, boardId);
+    this.unlockRemoved(boardId);
+  }
+
+  /** Writes or deletes (value null) items, links or strokes of a moodboard. */
+  public syncMoodboardParts(
+    boardId: string,
+    part: "items" | "links" | "strokes",
+    changes: ReadonlyArray<{ id: string; value: MoodboardItem | MoodboardLink | MoodboardStroke | null }>
+  ): void {
+    if (!this.doc || this.isApplyingRemoteUpdate || !changes.length || !this.guard("edit", boardId)) return;
+    syncMoodboardPartsToYDoc(this.doc, boardId, part, changes);
+  }
+
   /** A deleted file's lock would otherwise linger. */
   private unlockRemoved(fileId: string): void {
     if (this.isLocked(fileId)) this.setFileLocked(fileId, false);
@@ -779,7 +811,8 @@ class CollaborationManager {
         projectMap.has("id") ||
         remoteProject.conversations.length > 0 ||
         remoteProject.documents.length > 0 ||
-        remoteProject.locations.length > 0;
+        remoteProject.locations.length > 0 ||
+        remoteProject.moodboards.length > 0;
 
       if (hasData) {
         useProjectStore.setState({

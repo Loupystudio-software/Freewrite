@@ -189,6 +189,8 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
 
     useProjectStore.getState().addConversation(newConv);
     set({ activeConversationId: id, selectedNodeId: null });
+    // A new conversation opens even from a document, location or moodboard.
+    useDocumentStore.getState().setViewMode("canvas");
 
     collaborationManager.syncConversation(newConv);
     collaborationManager.updatePresence({
