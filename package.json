@@ -15,11 +15,12 @@
     "test:upnp": "node ./scripts/test-upnp.cjs",
     "test:updates": "node ./scripts/test-updates.cjs",
     "test:grid": "node ./scripts/test-grid.cjs",
+    "test:layout": "pnpm --filter @freewrite/core build && node ./scripts/test-auto-layout.cjs",
     "test:keepalive": "pnpm --filter @freewrite/server build && node ./scripts/test-keepalive.cjs",
     "test:secure": "pnpm --filter @freewrite/server build && node ./scripts/test-secure-hosting.cjs",
     "test:lua": "pnpm --filter @freewrite/core build && node ./scripts/test-lua-engine.cjs && node ./scripts/test-lua-wizard.cjs && node ./scripts/test-lua-builtins.cjs && node ./scripts/test-lua-extensions.cjs",
     "test:sequences": "pnpm --filter @freewrite/core build && node ./scripts/test-sequencer.cjs",
-    "test:entries": "pnpm --filter @freewrite/core build && node ./scripts/test-entry-migration.cjs && node ./scripts/test-entry-simulator.cjs && node ./scripts/test-entry-ds4u.cjs && node ./scripts/test-entry-asset.cjs && node ./scripts/test-entry-collab.cjs"
+    "test:entries": "pnpm --filter @freewrite/core build && node ./scripts/test-entry-migration.cjs && node ./scripts/test-entry-simulator.cjs && node ./scripts/test-entry-ds4u.cjs && node ./scripts/test-entry-asset.cjs && node ./scripts/test-entry-collab.cjs && node ./scripts/test-auto-layout.cjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",

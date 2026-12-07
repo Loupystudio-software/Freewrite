@@ -17,6 +17,7 @@ import {
 } from "../../models/entry.js";
 import { exportLinks, type EntryExportOptions, type EntryExportResult, type IdMaps } from "./entryExport.js";
 import type { EntryImportResult } from "./entryImport.js";
+import { autoLayoutEntryProject, exportPosition } from "../../layout/autoLayout.js";
 import {
   isBinaryUnityAsset,
   parseUnityYaml,
@@ -516,6 +517,8 @@ export function importEntryProjectFromDS4UAsset(text: string): EntryImportResult
     lua: { customFunctions: [], enabledPacks: [] },
     metadata: { applicationVersion: "0.1.0", exportSettings: { source: "DS4U_Asset", ds4uAsset: assetMeta } },
   });
+  // canvasRect is for DS4U's 160x30 boxes; lay the conversations out for Freewrite.
+  autoLayoutEntryProject(project);
   return { project, warnings };
 }
 
@@ -814,7 +817,8 @@ export function exportEntryProjectToDS4UAsset(project: EntryProject, options?: E
       const origFca = String((e.metadata?.ds4u as { falseConditionAction?: string } | undefined)?.falseConditionAction ?? "");
       const fca = /^\d+$/.test(origFca) ? String(FalseConditionActionSchema.options.indexOf(e.falseConditionAction)) : e.falseConditionAction;
       const rectExtra = isMap(em?.extra.canvasRect) ? em!.extra.canvasRect : NEW_RECT;
-      const canvasRect: UnityMap = { ...rectExtra, x: num(e.position.x), y: num(e.position.y) };
+      const at = exportPosition(e);
+      const canvasRect: UnityMap = { ...rectExtra, x: num(at.x), y: num(at.y) };
       if (!("width" in canvasRect)) canvasRect.width = "160";
       if (!("height" in canvasRect)) canvasRect.height = "30";
       const rectOrder = isMap(em?.extra.canvasRect) ? ["serializedVersion", "x", "y", ...Object.keys(rectExtra)] : ["serializedVersion", "x", "y", "width", "height"];

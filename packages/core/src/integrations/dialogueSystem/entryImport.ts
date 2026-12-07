@@ -13,6 +13,7 @@ import {
 import { parseCSVRows } from "./csvUtils.js";
 import { readDialogueSystemCSVDatabase } from "./csvDatabase.js";
 import { readChatMapperXMLDatabase } from "./xmlDatabase.js";
+import { autoLayoutEntryProject } from "../../layout/autoLayout.js";
 
 /**
  * DS4U CSV and Chat Mapper XML import into the entry model (schema 2.0.0).
@@ -175,7 +176,8 @@ function build(base: EntryProject, rawEntries: RawEntry[], rawLinks: RawLink[], 
   }
 
   const { conversations: _c, schemaVersion: _v, ...rest } = base;
-  return EntryProjectSchema.parse({ ...rest, schemaVersion: ENTRY_SCHEMA_VERSION, conversations });
+  // DS4U positions are for 160x30 boxes; lay the conversations out for Freewrite.
+  return autoLayoutEntryProject(EntryProjectSchema.parse({ ...rest, schemaVersion: ENTRY_SCHEMA_VERSION, conversations }));
 }
 
 // ---------------------------------------------------------------------------

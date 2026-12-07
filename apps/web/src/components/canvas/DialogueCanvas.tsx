@@ -21,7 +21,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { isPlayerEntry, type Conversation, type Frame, type Link, type Project } from "@freewrite/core";
+import { isAutoLaidOut, isPlayerEntry, type Conversation, type Frame, type Link, type Project } from "@freewrite/core";
 import {
   useConversationStore,
   dropUsesOtherParticipant,
@@ -503,6 +503,21 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     }
     if (Object.keys(positions).length) moveNodes(positions);
   }, [nodes, snapToGrid, moveNodes]);
+
+  // Imported conversations are laid out before their nodes have a size; once
+  // drawn, the nodes still where the layout put them are centered on the grid.
+  const settleAutoLayout = useConversationStore((s) => s.settleAutoLayout);
+  useEffect(() => {
+    if (!snapToGrid || !editable) return;
+    const positions: Record<string, Point> = {};
+    for (const n of nodes) {
+      const entry = conversation.entries.find((e) => e.id === n.id);
+      if (!entry || !isAutoLaidOut(entry) || !n.measured?.width || !n.measured?.height) continue;
+      const next = snapBoxCenter(entry.position, { width: n.measured.width, height: n.measured.height }, CANVAS_GRID_SIZE);
+      if (next.x !== entry.position.x || next.y !== entry.position.y) positions[n.id] = next;
+    }
+    if (Object.keys(positions).length) settleAutoLayout(positions);
+  }, [nodes, conversation.entries, snapToGrid, editable, settleAutoLayout]);
 
   // --- Create / delete / connect effects -----------------------------------
   const fx = useRef<CanvasFx>({ enter: new Set(), pulse: new Set(), newEdges: new Set() });
