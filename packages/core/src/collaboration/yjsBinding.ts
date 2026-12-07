@@ -13,7 +13,7 @@ import {
 import { migrateProjectToEntryModel } from "../migration/toEntryModel.js";
 import type { Variable } from "../models/variable.js";
 import type { Item } from "../models/item.js";
-import type { NarrativeDocument } from "../models/document.js";
+import { normalizeDocumentCategory, type NarrativeDocument } from "../models/document.js";
 import type { Location } from "../models/location.js";
 
 /**
@@ -210,7 +210,9 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
   const documents: NarrativeDocument[] = [];
   if (docsMap) {
     docsMap.forEach((d) => {
-      documents.push(d);
+      // Rooms can still hold documents with a removed category.
+      const category = normalizeDocumentCategory(d.category);
+      documents.push(category === d.category ? d : { ...d, category });
     });
   }
 

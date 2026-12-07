@@ -36,47 +36,61 @@ import {
   buildPathTree,
   CONVERSATION_SEPARATOR,
   leavesOf,
+  NAME_SEPARATOR,
   splitPath,
   type PathNode,
 } from "../../features/naming/pathTree";
 
-/** Pixels each conversation group level is indented by. */
+/** Pixels each folder level is indented by. */
 const INDENT = 12;
 
+/** Fold-state keys of the folders around a name ("doc:Lore" for "Lore/Elves"). */
+function ancestorKeys(prefix: string, name: string | undefined, separator: string): string[] {
+  if (!name) return [];
+  const parts = splitPath(name, separator).slice(0, -1);
+  return parts.map((_, i) => prefix + parts.slice(0, i + 1).join(separator));
+}
+
 /**
- * Conversations whose titles hold "/" nest in folders, like DS4U's
- * conversation picker: "PHONE/LoveLetter" sits in a "PHONE" folder.
+ * Names that hold "/" nest in folders, like DS4U's conversation picker:
+ * "PHONE/LoveLetter" sits in a "PHONE" folder. Conversations, documents and
+ * locations all use it; `groupKey` keeps each section's fold state apart.
  */
-function ConversationTree({
+function PathTree<T>({
   node,
   depth,
+  groupKey,
+  noun,
   collapsed,
   onToggleGroup,
   renderLeaf,
   renderGroupExtras,
 }: {
-  node: PathNode<Conversation>;
+  node: PathNode<T>;
   depth: number;
+  groupKey: (path: string) => string;
+  noun: string;
   collapsed: ReadonlySet<string>;
-  onToggleGroup: (path: string) => void;
-  renderLeaf: (conv: Conversation, segment: string, depth: number) => React.ReactNode;
-  renderGroupExtras: (convs: Conversation[]) => React.ReactNode;
+  onToggleGroup: (key: string) => void;
+  renderLeaf: (item: T, segment: string, depth: number) => React.ReactNode;
+  renderGroupExtras: (items: T[]) => React.ReactNode;
 }) {
   return (
     <ul className="space-y-0.5" role={depth === 0 ? "tree" : "group"}>
       {node.children.map((child) => {
-        if (child.item) return renderLeaf(child.item, child.segment, depth);
-        const open = !collapsed.has(child.path);
-        const convs = leavesOf(child);
+        if (child.item !== undefined) return renderLeaf(child.item, child.segment, depth);
+        const key = groupKey(child.path);
+        const open = !collapsed.has(key);
+        const items = leavesOf(child);
         return (
-          <li key={`group:${child.path}`} role="treeitem" aria-expanded={open} data-testid="conversation-group">
+          <li key={`group:${child.path}`} role="treeitem" aria-expanded={open} data-testid={`${noun}-group`}>
             <button
               type="button"
               data-sound="off"
-              onClick={() => onToggleGroup(child.path)}
+              onClick={() => onToggleGroup(key)}
               style={{ paddingLeft: 4 + depth * INDENT }}
               className="w-full flex items-center gap-1 pr-2 py-1.5 rounded-sm text-xs text-fw-text hover:bg-fw-bg transition-colors text-left"
-              title={`${child.path} (${convs.length} conversation${convs.length === 1 ? "" : "s"})`}
+              title={`${child.path} (${items.length} ${noun}${items.length === 1 ? "" : "s"})`}
             >
               <ChevronRight
                 size={11}
@@ -90,8 +104,8 @@ function ConversationTree({
               <span className="truncate">{child.segment}</span>
               {!open && (
                 <>
-                  <span className="text-[10px] text-fw-muted/80">{convs.length}</span>
-                  {renderGroupExtras(convs)}
+                  <span className="text-[10px] text-fw-muted/80">{items.length}</span>
+                  {renderGroupExtras(items)}
                 </>
               )}
             </button>
@@ -102,9 +116,11 @@ function ConversationTree({
               aria-hidden={!open}
             >
               <div className="overflow-hidden min-h-0 pt-0.5">
-                <ConversationTree
+                <PathTree
                   node={child}
                   depth={depth + 1}
+                  groupKey={groupKey}
+                  noun={noun}
                   collapsed={collapsed}
                   onToggleGroup={onToggleGroup}
                   renderLeaf={renderLeaf}
@@ -316,37 +332,65 @@ export function Sidebar({
     documents: true,
     locations: true,
   });
-  // Conversation groups ("PHONE" for "PHONE/LoveLetter") start unfolded too.
+  // Folders ("PHONE" for "PHONE/LoveLetter") start unfolded too. Keys are
+  // prefixed per section ("conv:PHONE", "doc:PHONE", "loc:PHONE").
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
-  const toggleGroup = (path: string) => {
-    const folding = !collapsedGroups.has(path);
+  const toggleGroup = (key: string) => {
+    const folding = !collapsedGroups.has(key);
     playFoldSound(!folding);
     setCollapsedGroups((prev) => {
       const next = new Set(prev);
-      if (folding) next.add(path);
-      else next.delete(path);
+      if (folding) next.add(key);
+      else next.delete(key);
       return next;
     });
   };
   const conversations = project?.conversations;
+  const documents = project?.documents;
+  const locations = project?.locations;
   const conversationTree = useMemo(
     () => buildPathTree(conversations ?? [], (c) => c.title, CONVERSATION_SEPARATOR),
     [conversations]
   );
-  // Opening a conversation from elsewhere (a jump link, the issues bar)
-  // unfolds the groups around it so the highlighted row is visible.
+  const documentTree = useMemo(
+    () => buildPathTree(documents ?? [], (d) => d.title, NAME_SEPARATOR),
+    [documents]
+  );
+  const locationTree = useMemo(
+    () => buildPathTree(locations ?? [], (l) => l.name, NAME_SEPARATOR),
+    [locations]
+  );
+  // Opening a file from elsewhere (a jump link, the issues bar) unfolds the
+  // folders around it so the highlighted row is visible.
   const activeTitle = conversations?.find((c) => c.id === activeConversationId)?.title;
+  const activeDocTitle = documents?.find((d) => d.id === activeDocumentId)?.title;
+  const activeLocName = locations?.find((l) => l.id === activeLocationId)?.name;
   useEffect(() => {
-    if (!activeTitle) return;
-    const parts = splitPath(activeTitle, CONVERSATION_SEPARATOR).slice(0, -1);
-    const ancestors = parts.map((_, i) => parts.slice(0, i + 1).join(CONVERSATION_SEPARATOR));
+    const ancestors = [
+      ...ancestorKeys("conv:", activeTitle, CONVERSATION_SEPARATOR),
+      ...ancestorKeys("doc:", activeDocTitle, NAME_SEPARATOR),
+      ...ancestorKeys("loc:", activeLocName, NAME_SEPARATOR),
+    ];
+    if (ancestors.length === 0) return;
     setCollapsedGroups((prev) => {
       if (!ancestors.some((a) => prev.has(a))) return prev;
       const next = new Set(prev);
       for (const a of ancestors) next.delete(a);
       return next;
     });
-  }, [activeConversationId, activeTitle]);
+  }, [activeConversationId, activeTitle, activeDocumentId, activeDocTitle, activeLocationId, activeLocName]);
+  const groupExtras = (ids: string[]) => {
+    // A folded folder still shows who works inside it.
+    const seen = new Map<string, FileOccupant>();
+    for (const id of ids) for (const p of occupants[id] ?? []) seen.set(String(p.clientId), p);
+    const rumble = ids.map((id) => rumbles[id]).find(Boolean);
+    return (
+      <>
+        {showBadges && <FileBadge people={[...seen.values()]} />}
+        <RumbleDot rumble={rumble} />
+      </>
+    );
+  };
   const toggleSection = (key: keyof typeof openSections) => {
     playFoldSound(!openSections[key]);
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -451,9 +495,11 @@ export function Sidebar({
                 )}
               </div>
             ) : (
-              <ConversationTree
+              <PathTree
                 node={conversationTree}
                 depth={0}
+                groupKey={(path) => `conv:${path}`}
+                noun="conversation"
                 collapsed={collapsedGroups}
                 onToggleGroup={toggleGroup}
                 renderLeaf={(conv, segment, depth) => {
@@ -485,18 +531,7 @@ export function Sidebar({
                     </li>
                   );
                 }}
-                renderGroupExtras={(convs) => {
-                  // A folded group still shows who works inside it.
-                  const seen = new Map<string, FileOccupant>();
-                  for (const c of convs) for (const p of occupants[c.id] ?? []) seen.set(String(p.clientId), p);
-                  const rumble = convs.map((c) => rumbles[c.id]).find(Boolean);
-                  return (
-                    <>
-                      {showBadges && <FileBadge people={[...seen.values()]} />}
-                      <RumbleDot rumble={rumble} />
-                    </>
-                  );
-                }}
+                renderGroupExtras={(convs) => groupExtras(convs.map((c) => c.id))}
               />
             )}
           </SidebarSection>
@@ -533,8 +568,15 @@ export function Sidebar({
                 )}
               </div>
             ) : (
-              <ul className="space-y-0.5">
-                {(project.documents || []).map((doc) => {
+              <PathTree
+                node={documentTree}
+                depth={0}
+                groupKey={(path) => `doc:${path}`}
+                noun="document"
+                collapsed={collapsedGroups}
+                onToggleGroup={toggleGroup}
+                renderGroupExtras={(docs) => groupExtras(docs.map((d) => d.id))}
+                renderLeaf={(doc, segment, depth) => {
                   const isActive =
                     viewMode === "document" && doc.id === activeDocumentId;
                   return (
@@ -542,7 +584,8 @@ export function Sidebar({
                       key={doc.id}
                       onClick={() => openDocument(doc.id)}
                       {...hoverProps(doc.id)}
-                      className={`${rumbles[doc.id] ? "fw-rumble " : ""}group flex items-center justify-between px-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
+                      style={{ paddingLeft: 8 + depth * INDENT }}
+                      className={`${rumbles[doc.id] ? "fw-rumble " : ""}group flex items-center justify-between pr-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
                         isActive
                           ? "bg-fw-bg text-sky-400 font-medium border-l-2 border-sky-400"
                           : "text-fw-text hover:bg-fw-bg"
@@ -551,7 +594,7 @@ export function Sidebar({
                     >
                       <div className="flex items-center gap-1.5 truncate">
                         <FileText size={13} className="shrink-0 opacity-70" />
-                        <span className="truncate">{doc.title}</span>
+                        <span className="truncate">{segment}</span>
                         {badge(doc.id)}
                         <RumbleDot rumble={rumbles[doc.id]} />
                       </div>
@@ -574,8 +617,8 @@ export function Sidebar({
                       />
                     </li>
                   );
-                })}
-              </ul>
+                }}
+              />
             )}
           </SidebarSection>
         )}
@@ -611,8 +654,15 @@ export function Sidebar({
                 )}
               </div>
             ) : (
-              <ul className="space-y-0.5">
-                {(project.locations || []).map((loc) => {
+              <PathTree
+                node={locationTree}
+                depth={0}
+                groupKey={(path) => `loc:${path}`}
+                noun="location"
+                collapsed={collapsedGroups}
+                onToggleGroup={toggleGroup}
+                renderGroupExtras={(locs) => groupExtras(locs.map((l) => l.id))}
+                renderLeaf={(loc, segment, depth) => {
                   const isActive =
                     viewMode === "location" && loc.id === activeLocationId;
                   const isChild = Boolean(loc.parentId);
@@ -621,9 +671,8 @@ export function Sidebar({
                       key={loc.id}
                       onClick={() => openLocation(loc.id)}
                       {...hoverProps(loc.id)}
-                      className={`${rumbles[loc.id] ? "fw-rumble " : ""}group flex items-center justify-between py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
-                        isChild ? "pl-5 pr-2" : "px-2"
-                      } ${
+                      style={{ paddingLeft: (isChild ? 20 : 8) + depth * INDENT }}
+                      className={`${rumbles[loc.id] ? "fw-rumble " : ""}group flex items-center justify-between pr-2 py-1.5 rounded-sm text-xs cursor-pointer transition-colors ${
                         isActive
                           ? "bg-fw-bg text-emerald-400 font-medium border-l-2 border-emerald-400"
                           : "text-fw-text hover:bg-fw-bg"
@@ -636,7 +685,7 @@ export function Sidebar({
                           className="shrink-0 opacity-80"
                           style={{ color: loc.color }}
                         />
-                        <span className="truncate">{loc.name}</span>
+                        <span className="truncate">{segment}</span>
                         {badge(loc.id)}
                         <RumbleDot rumble={rumbles[loc.id]} />
                       </div>
@@ -659,8 +708,8 @@ export function Sidebar({
                       />
                     </li>
                   );
-                })}
-              </ul>
+                }}
+              />
             )}
           </SidebarSection>
         )}
