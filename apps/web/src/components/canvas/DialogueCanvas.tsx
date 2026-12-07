@@ -11,6 +11,7 @@ import {
   useNodesInitialized,
   useNodesState,
   useEdgesState,
+  useUpdateNodeInternals,
   experimental_useOnNodesChangeMiddleware as useOnNodesChangeMiddleware,
   type NodeChange,
   useViewport,
@@ -39,6 +40,7 @@ import {
 } from "../../features/collaboration/roles";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
+import { GraphFlowContext, dropPosition, jumpOffset, useGraphFlow, type GraphFlow } from "../../features/canvas/flow";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { gridNudge, snapBoxCenter, snapBoxOffset, type Point } from "../../features/canvas/grid";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
@@ -125,8 +127,6 @@ export function frameMembers(conv: Conversation, frame: Frame, sizeOf: SizeOf = 
   return ids;
 }
 
-// Down and to the right of the source, clear of the entries usually placed below it.
-const JUMP_OFFSET = { x: 300, y: 110 };
 
 /** Above this many nodes appearing at once (a load or a sync), skip the effects. */
 const BULK_CHANGE = 12;
@@ -160,7 +160,8 @@ function coreNodesToRF(
   selectedNodeId: string | null,
   fx?: CanvasFx,
   remote?: RemoteSelections,
-  sizeOf: SizeOf = DEFAULT_SIZE
+  sizeOf: SizeOf = DEFAULT_SIZE,
+  flow: GraphFlow = "down"
 ): Node[] {
   const actors = project?.actors ?? [];
   const incoming = new Map<string, string[]>();
@@ -235,7 +236,8 @@ function coreNodesToRF(
     nodes.push({
       id: `jump:${link.id}`,
       type: "jump",
-      position: { x: source.position.x + JUMP_OFFSET.x, y: source.position.y + JUMP_OFFSET.y + n * 56 },
+      // Beside the source, clear of the entries usually placed after it.
+      position: (({ x, y }) => ({ x: source.position.x + x, y: source.position.y + y }))(jumpOffset(flow, n)),
       data: {
         coreNode: null,
         link,
@@ -390,6 +392,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const nodesInitialized = useNodesInitialized();
   const snapToGrid = useSettingsStore((s) => s.snapToGrid);
   const showMinimap = useSettingsStore((s) => s.showMinimap);
+  const flow = useGraphFlow();
+  const updateNodeInternals = useUpdateNodeInternals();
   const toggleMinimap = useSettingsStore((s) => s.toggleMinimap);
 
   const placeOnGrid = useCallback(
@@ -410,7 +414,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   } | null>(null);
 
   const initialNodes = useMemo(
-    () => coreNodesToRF(conversation, project, selectedNodeId),
+    () => coreNodesToRF(conversation, project, selectedNodeId, undefined, undefined, DEFAULT_SIZE, flow),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
@@ -642,8 +646,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   // Synchronize when conversation data updates externally
   useEffect(() => {
-    setNodes(coreNodesToRF(conversation, project, selectedNodeId, fx.current, remoteSelections, sizeOf));
-  }, [conversation, project, selectedNodeId, setNodes, fxVersion, remoteSelections, sizeOf]);
+    setNodes(coreNodesToRF(conversation, project, selectedNodeId, fx.current, remoteSelections, sizeOf, flow));
+  }, [conversation, project, selectedNodeId, setNodes, fxVersion, remoteSelections, sizeOf, flow]);
+
+  // Handles moved to other sides: React Flow has to measure them again before edges follow.
+  const lastFlow = useRef(flow);
+  useEffect(() => {
+    if (lastFlow.current === flow) return;
+    lastFlow.current = flow;
+    const frame = requestAnimationFrame(() => updateNodeInternals(getNodes().map((n) => n.id)));
+    return () => cancelAnimationFrame(frame);
+  }, [flow, updateNodeInternals, getNodes]);
 
   useEffect(() => {
     setEdges(coreConnectionsToRF(conversation, fx.current, selectedConnectionId));
@@ -891,10 +904,10 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       const pos = screenToFlowPosition({ x: point.clientX, y: point.clientY });
       const shift = "shiftKey" in event && event.shiftKey;
       snapWhenMeasured(
-        addLinkedEntry(state.fromNode.id, placeOnGrid({ x: pos.x - 110, y: pos.y }), dropUsesOtherParticipant(shift))
+        addLinkedEntry(state.fromNode.id, placeOnGrid(dropPosition(flow, pos)), dropUsesOtherParticipant(shift))
       );
     },
-    [editable, screenToFlowPosition, addLinkedEntry, placeOnGrid, snapWhenMeasured]
+    [editable, screenToFlowPosition, addLinkedEntry, placeOnGrid, snapWhenMeasured, flow]
   );
 
   const focusNode = useConversationStore((s) => s.focusNode);
@@ -985,6 +998,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         <ReadOnlyBadge locked={locked} />
       )}
 
+      <GraphFlowContext.Provider value={flow}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -1056,6 +1070,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           />
         )}
       </ReactFlow>
+      </GraphFlowContext.Provider>
 
       <CanvasOffscreenPings workspace={workspace} />
 

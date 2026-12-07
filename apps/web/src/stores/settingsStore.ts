@@ -2,9 +2,11 @@ import { create } from "zustand";
 import { parseTrailChoice, type TrailChoice } from "../features/cursors/cursorTrails";
 import type { UpdateChannel } from "../features/version/updates";
 import { APP_VERSION } from "../features/version/version";
+import { parseGraphFlow, type GraphFlow } from "../features/canvas/flowTypes";
 
 const SNAP_KEY = "fw_snap_to_grid";
 const SHOW_MINIMAP_KEY = "fw_show_minimap";
+const GRAPH_FLOW_KEY = "fw_graph_flow";
 const UPDATE_CHANNEL_KEY = "fw_update_channel";
 const SHIFT_DRAG_KEY = "fw_shift_drag_same_actor";
 const INLINE_FIELD_KEY = "fw_inline_dialogue_field";
@@ -119,6 +121,9 @@ interface SettingsStoreState {
   /** Minimap in the corner of the conversation canvas; toggled from the canvas controls. */
   showMinimap: boolean;
   toggleMinimap: () => void;
+  /** Which way conversation graphs read, unless the room's host set one for everyone. */
+  graphFlow: GraphFlow;
+  setGraphFlow: (value: GraphFlow) => void;
   /**
    * A link dropped on empty canvas creates an entry with the same actor, or
    * with Shift the other participant. When true, the two are swapped.
@@ -245,6 +250,11 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     set({ snapToGrid: value });
   },
   toggleSnapToGrid: () => get().setSnapToGrid(!get().snapToGrid),
+  graphFlow: parseGraphFlow(read(GRAPH_FLOW_KEY)) ?? "down",
+  setGraphFlow: (value) => {
+    write(GRAPH_FLOW_KEY, value);
+    set({ graphFlow: value });
+  },
   showMinimap: readBool(SHOW_MINIMAP_KEY, true),
   toggleMinimap: () => {
     const value = !get().showMinimap;
