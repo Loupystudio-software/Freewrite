@@ -1274,3 +1274,121 @@ fieldset:disabled :is(input, textarea, select) {
 
 [data-reduced-motion] .fw-ambient,
 [data-reduced-motion] .fw-burst-layer { display: none; }
+/* Backdrop setting (features/backdrop): glass or a wallpaper behind the      */
+/* canvases. Nothing here applies without <html data-backdrop>, so the plain  */
+/* default stays exactly as it was.                                           */
+/*   native    = the window draws real glass (Windows 11 acrylic, macOS)      */
+/*   glass     = painted stand-in (browser, Linux, Windows 10, slow machines) */
+/*   wallpaper = a picture the user picked                                    */
+/* ------------------------------------------------------------------------- */
+
+:root[data-backdrop] {
+  --fw-backdrop-canvas: var(--fw-canvas);
+  --fw-canvas-bg: rgb(var(--fw-backdrop-canvas) / var(--fw-backdrop-tint, 0.55));
+  --fw-map-bg: rgb(var(--fw-backdrop-canvas) / var(--fw-backdrop-tint, 0.55));
+}
+/* The original look's canvases are React Flow's #141414. */
+:root[data-backdrop][data-theme="default"] {
+  --fw-backdrop-canvas: 20 20 20;
+}
+:root[data-backdrop],
+:root[data-backdrop] body,
+:root[data-backdrop] #root,
+:root[data-backdrop] .fw-app {
+  background-color: transparent;
+  background-image: none;
+}
+:root[data-backdrop] .react-flow,
+:root[data-backdrop] .fw-backdrop-surface {
+  background-color: transparent !important;
+}
+/* Surfaces that are not a React Flow canvas (documents, locations, empty views). */
+:root[data-backdrop] .fw-backdrop-tinted {
+  background-color: rgb(var(--fw-backdrop-canvas) / var(--fw-backdrop-tint, 0.55)) !important;
+}
+
+.fw-backdrop-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: rgb(var(--fw-backdrop-canvas, var(--fw-canvas)));
+}
+.fw-backdrop-wallpaper {
+  position: absolute;
+  /* Pushed out past the edges so the blur doesn't fade them. */
+  inset: calc(var(--fw-wallpaper-blur, 0px) * -2);
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--fw-wallpaper-blur, 0px));
+}
+/* Desktop picture behind glass without real blur: the size of the display,
+   moved so it lines up with the real desktop, then blurred like acrylic. */
+.fw-backdrop-desktop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(36px) saturate(1.3);
+}
+
+/* Glass stand-in: soft blobs of the theme's colors under a sheen. Plain
+   gradients only, no filters, so it costs nothing to draw. */
+.fw-backdrop-glass {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(125deg, rgb(255 255 255 / 0.10) 0%, rgb(255 255 255 / 0.02) 38%, transparent 39%, transparent 62%, rgb(255 255 255 / 0.05) 63%, transparent 100%),
+    radial-gradient(55% 60% at 12% 18%, rgb(var(--fw-accent) / 0.55), transparent 70%),
+    radial-gradient(45% 55% at 88% 12%, rgb(var(--c-purple-500) / 0.42), transparent 70%),
+    radial-gradient(60% 55% at 78% 92%, rgb(var(--c-teal-500) / 0.38), transparent 70%),
+    radial-gradient(50% 50% at 25% 95%, rgb(var(--c-pink-500) / 0.30), transparent 70%),
+    rgb(var(--fw-backdrop-canvas, var(--fw-canvas)));
+}
+
+/* Desktop app with the system title bar hidden (features/window): the top bar
+   drags the window, everything clickable in it doesn't. */
+.fw-titlebar {
+  -webkit-app-region: drag;
+}
+.fw-titlebar :is(button, input, select, textarea, a, [role="button"], .cursor-pointer) {
+  -webkit-app-region: no-drag;
+}
+/* macOS keeps its traffic lights over the left end of the bar. */
+:root[data-frameless="mac"] .fw-titlebar {
+  padding-left: 78px;
+}
+
+/* Idle animation: sleepy Z's in the bottom right corner. */
+.fw-idle {
+  position: fixed;
+  right: 28px;
+  bottom: 44px;
+  width: 80px;
+  height: 140px;
+  z-index: 60;
+  pointer-events: none;
+  font-family: var(--fw-font);
+  font-weight: 700;
+  color: rgb(var(--fw-text) / 0.75);
+  animation: fw-fade-in 600ms ease-out both;
+}
+.fw-idle > span {
+  position: absolute;
+  line-height: 1;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
+}
+@keyframes fw-idle-z {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+  15% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(var(--fw-z-drift, -40px), -110px) rotate(var(--fw-z-tilt, -15deg)) scale(1.1); }
+}
+.fw-idle-z {
+  bottom: 0;
+  animation: fw-idle-z 3200ms ease-out forwards;
+}
+.fw-idle-still > span {
+  opacity: 0.6;
+}

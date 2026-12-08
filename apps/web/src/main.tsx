@@ -4,6 +4,8 @@ import "./index.css";
 import App from "./App";
 import { initMotionPreference } from "./features/motion/motion";
 import { initUiTheme } from "./features/theme/themes";
+import { initBackdrop } from "./features/backdrop/backdrop";
+import { initWindowChrome } from "./features/window/windowChrome";
 import { initPresence } from "./features/presence/presence";
 import { initActivity } from "./features/presence/activity";
 import { initUpdateCheck } from "./features/version/updates";
@@ -13,6 +15,8 @@ import { useSettingsStore } from "./stores/settingsStore";
 import { initClickSounds, initMotionSounds, initSoundPacks, initTypingSounds } from "./features/audio/uiSounds";
 
 initUiTheme();
+initBackdrop();
+initWindowChrome();
 initPresence();
 initActivity();
 initMotionPreference();

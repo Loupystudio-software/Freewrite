@@ -276,7 +276,7 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
 
   return (
     <main
-      className="fw-welcome flex-1 relative overflow-hidden"
+      className="fw-welcome fw-backdrop-tinted flex-1 relative overflow-hidden"
       onDragEnter={(e) => {
         if (!isFileDrag(e)) return;
         e.preventDefault();

@@ -23,6 +23,8 @@ import { collaborationManager } from "../../features/collaboration/collaboration
 import { canUseProjectFiles, guardProjectFiles, useCanUseProjectFiles } from "../../features/collaboration/fileAccess";
 import { WelcomeScreen } from "../welcome/WelcomeScreen";
 import { ToastStack } from "../feedback/ToastStack";
+import { IdleOverlay } from "../feedback/IdleOverlay";
+import { BackdropLayer } from "../backdrop/BackdropLayer";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { chooseAction } from "../../stores/feedbackStore";
 
@@ -160,6 +162,7 @@ export function AppShell() {
 
   return (
     <div className="fw-app h-screen flex flex-col bg-fw-bg text-fw-text overflow-hidden select-none">
+      <BackdropLayer />
       <TopBar
         onNewProject={() => setShowNewProject(true)}
         onOpenActors={() => setShowActorsModal(true)}
@@ -240,6 +243,7 @@ export function AppShell() {
         />
       )}
 
+      <IdleOverlay />
       <ConfirmDialog />
       <ToastStack />
     </div>
