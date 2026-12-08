@@ -21,6 +21,7 @@ import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
 import { canUseProjectFiles, guardProjectFiles, useCanUseProjectFiles } from "../../features/collaboration/fileAccess";
+import { WelcomeScreen } from "../welcome/WelcomeScreen";
 import { ToastStack } from "../feedback/ToastStack";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { chooseAction } from "../../stores/feedbackStore";
@@ -175,18 +176,27 @@ export function AppShell() {
 
       {/* Main area */}
       <div className="flex-1 flex overflow-hidden">
-        <Sidebar
-          onNewProject={() => setShowNewProject(true)}
-          onNewConversation={() => setShowNewConversation(true)}
-          onNewDocument={() => setShowNewDocument(true)}
-          onNewLocation={() => setShowNewLocation(true)}
-        />
-        <CanvasArea
-          onNewConversation={() => setShowNewConversation(true)}
-          onNewDocument={() => setShowNewDocument(true)}
-          onNewLocation={() => setShowNewLocation(true)}
-        />
-        <Inspector />
+        {project ? (
+          <>
+            <Sidebar
+              onNewProject={() => setShowNewProject(true)}
+              onNewConversation={() => setShowNewConversation(true)}
+              onNewDocument={() => setShowNewDocument(true)}
+              onNewLocation={() => setShowNewLocation(true)}
+            />
+            <CanvasArea
+              onNewConversation={() => setShowNewConversation(true)}
+              onNewDocument={() => setShowNewDocument(true)}
+              onNewLocation={() => setShowNewLocation(true)}
+            />
+            <Inspector />
+          </>
+        ) : (
+          <WelcomeScreen
+            onNewProject={() => setShowNewProject(true)}
+            onOpenCollaboration={() => setShowCollaborationModal(true)}
+          />
+        )}
       </div>
 
       <BottomBar />

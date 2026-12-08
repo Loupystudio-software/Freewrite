@@ -7,6 +7,8 @@ import { initUiTheme } from "./features/theme/themes";
 import { initPresence } from "./features/presence/presence";
 import { initActivity } from "./features/presence/activity";
 import { initUpdateCheck } from "./features/version/updates";
+import { initRecentFiles } from "./features/welcome/recentFiles";
+import { initCollaboratorTime } from "./features/welcome/collaboratorTime";
 import { useSettingsStore } from "./stores/settingsStore";
 import { initClickSounds, initMotionSounds, initSoundPacks, initTypingSounds } from "./features/audio/uiSounds";
 
@@ -18,6 +20,8 @@ initClickSounds();
 initTypingSounds();
 initMotionSounds();
 initSoundPacks();
+initRecentFiles();
+initCollaboratorTime();
 initUpdateCheck(useSettingsStore.getState().updateChannel);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

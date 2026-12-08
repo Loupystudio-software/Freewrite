@@ -1,0 +1,447 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  FileJson,
+  Database,
+  FilePlus,
+  FolderOpen,
+  Users,
+  Pin,
+  PinOff,
+  X,
+  Clock,
+  MessageSquare,
+  FileText,
+  MapPin,
+  Download,
+  Sparkles,
+  Pencil,
+} from "lucide-react";
+import { useSettingsStore } from "../../stores/settingsStore";
+import { collaborationManager } from "../../features/collaboration/collaborationManager";
+import { guardProjectFiles } from "../../features/collaboration/fileAccess";
+import { playUiSound } from "../../features/audio/uiSounds";
+import { isMotionReduced } from "../../features/motion/motion";
+import { useRecentFiles, setPinned, forgetRecent, type RecentFile } from "../../features/welcome/recentFiles";
+import { openRecentFile, pickAndOpenFile, takeDroppedFile, openDroppedFile } from "../../features/welcome/openFile";
+import { usePastCollaborators, formatDuration } from "../../features/welcome/collaboratorTime";
+import { launchSplashLine } from "../../features/welcome/splash";
+import { AmbientBackground } from "./AmbientBackground";
+import { ArtSlot } from "./ArtSlot";
+
+interface Props {
+  onNewProject: () => void;
+  onOpenCollaboration: () => void;
+}
+
+/** What the window shows while no project is open. */
+export function WelcomeScreen({ onNewProject, onOpenCollaboration }: Props) {
+  const files = useRecentFiles((s) => s.files);
+  const pinned = files.filter((f) => f.pinned).sort((a, b) => (a.pinnedAt ?? 0) - (b.pinnedAt ?? 0));
+
+  return (
+    <div className="flex-1 flex overflow-hidden">
+      <RecentPanel files={files} />
+      <WelcomeCenter onNewProject={onNewProject} onOpenCollaboration={onOpenCollaboration} />
+      <aside className="fw-chrome w-72 bg-fw-panel border-l border-fw-border flex flex-col shrink-0 select-none">
+        <PanelHeader icon={<Pin size={12} />} title="Pinned" count={pinned.length} />
+        <div className="flex-1 overflow-y-auto p-2 space-y-2">
+          {pinned.length === 0 ? (
+            <EmptyHint>Pin a recent file to keep it here, one click away.</EmptyHint>
+          ) : (
+            pinned.map((f, i) => <PinnedCard key={f.key} file={f} index={i} />)
+          )}
+        </div>
+        <CollaboratorsPanel />
+      </aside>
+    </div>
+  );
+}
+
+function PanelHeader({ icon, title, count }: { icon: React.ReactNode; title: string; count?: number }) {
+  return (
+    <div className="flex items-center gap-1.5 px-3 py-2 border-b border-fw-border text-fw-muted">
+      {icon}
+      <span className="text-xs font-semibold uppercase tracking-wider">{title}</span>
+      {count ? <span className="ml-auto text-[10px] tabular-nums opacity-70">{count}</span> : null}
+    </div>
+  );
+}
+
+function EmptyHint({ children }: { children: React.ReactNode }) {
+  return <div className="text-xs text-fw-muted text-center mt-6 leading-relaxed px-3">{children}</div>;
+}
+
+function relativeTime(ms: number): string {
+  const s = Math.round((Date.now() - ms) / 1000);
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  if (d === 1) return "yesterday";
+  if (d < 30) return `${d} days ago`;
+  return new Date(ms).toLocaleDateString();
+}
+
+function KindIcon({ kind, size = 13 }: { kind: RecentFile["kind"]; size?: number }) {
+  return kind === "asset" ? (
+    <Database size={size} className="shrink-0 text-emerald-400 opacity-80" />
+  ) : (
+    <FileJson size={size} className="shrink-0 text-fw-accent opacity-80" />
+  );
+}
+
+async function openEntry(file: RecentFile, target: HTMLElement) {
+  if (!guardProjectFiles("open", target)) return;
+  await openRecentFile(file);
+}
+
+function RecentPanel({ files }: { files: RecentFile[] }) {
+  return (
+    <aside className="fw-chrome w-64 bg-fw-panel border-r border-fw-border flex flex-col shrink-0 select-none">
+      <PanelHeader icon={<Clock size={12} />} title="Recent files" count={files.length} />
+      <ul className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5">
+        {files.length === 0 && <EmptyHint>Projects you open or save show up here.</EmptyHint>}
+        {files.map((f, i) => (
+          <li
+            key={f.key}
+            role="button"
+            tabIndex={0}
+            onClick={(e) => void openEntry(f, e.currentTarget)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void openEntry(f, e.currentTarget);
+            }}
+            style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}
+            className="fw-welcome-row group flex items-start gap-2 px-2 py-1.5 rounded-sm cursor-pointer text-fw-text hover:bg-fw-bg transition-colors"
+            title={`Open ${f.fileName}`}
+          >
+            <span className="mt-0.5">
+              <KindIcon kind={f.kind} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1 text-xs truncate">
+                <span className="truncate">{f.name}</span>
+                {f.pinned && <Pin size={10} className="shrink-0 text-fw-accent" />}
+              </span>
+              <span className="block text-[10px] text-fw-muted truncate">
+                {f.fileName} · {relativeTime(f.touchedAt)}
+              </span>
+            </span>
+            <span className="flex items-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+              <button
+                className="p-0.5 text-fw-muted hover:text-fw-accent"
+                title={f.pinned ? "Unpin" : "Pin to the right panel"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playUiSound(f.pinned ? "foldClose" : "select");
+                  void setPinned(f.key, !f.pinned);
+                }}
+              >
+                {f.pinned ? <PinOff size={12} /> : <Pin size={12} />}
+              </button>
+              <button
+                className="p-0.5 text-fw-muted hover:text-fw-error"
+                title="Remove from the list (the file stays on disk)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playUiSound("delete");
+                  void forgetRecent(f.key);
+                }}
+              >
+                <X size={12} />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+function PinnedCard({ file, index }: { file: RecentFile; index: number }) {
+  const c = file.counts;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={(e) => void openEntry(file, e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") void openEntry(file, e.currentTarget);
+      }}
+      style={{ animationDelay: `${index * 50}ms` }}
+      className="fw-welcome-card group relative bg-fw-bg border border-fw-border rounded p-2.5 cursor-pointer hover:border-fw-accent transition-colors"
+      title={`Open ${file.fileName}`}
+    >
+      <div className="flex items-center gap-1.5">
+        <KindIcon kind={file.kind} size={14} />
+        <span className="text-sm font-medium text-fw-text truncate flex-1">{file.name}</span>
+        <button
+          className="p-0.5 text-fw-muted hover:text-fw-accent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
+          title="Unpin"
+          onClick={(e) => {
+            e.stopPropagation();
+            playUiSound("foldClose");
+            void setPinned(file.key, false);
+          }}
+        >
+          <PinOff size={12} />
+        </button>
+      </div>
+      {file.author && <div className="text-[11px] text-fw-muted truncate mt-0.5">by {file.author}</div>}
+      {c && (
+        <div className="flex items-center gap-3 mt-2 text-[11px] text-fw-muted tabular-nums">
+          <span className="flex items-center gap-1" title="Conversations">
+            <MessageSquare size={11} /> {c.conversations}
+          </span>
+          <span className="flex items-center gap-1" title="Documents and moodboards">
+            <FileText size={11} /> {c.documents}
+          </span>
+          <span className="flex items-center gap-1" title="Locations">
+            <MapPin size={11} /> {c.locations}
+          </span>
+          <span className="ml-auto truncate">{relativeTime(file.touchedAt)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const MAX_COLLABORATORS = 5;
+
+function CollaboratorsPanel() {
+  const all = usePastCollaborators();
+  const top = all.slice(0, MAX_COLLABORATORS);
+  const most = top[0]?.seconds ?? 1;
+  return (
+    <div className="border-t border-fw-border">
+      <PanelHeader icon={<Users size={12} />} title="Past collaborators" />
+      <ol className="p-2 space-y-1.5">
+        {top.length === 0 && <EmptyHint>People you write with in a session will be ranked here.</EmptyHint>}
+        {top.map((p, i) => (
+          <li key={p.key} className="fw-welcome-row flex items-center gap-2" style={{ animationDelay: `${i * 60}ms` }}>
+            <span className={`w-4 text-[11px] text-center tabular-nums ${i === 0 ? "text-fw-warning font-bold" : "text-fw-muted"}`}>
+              {i + 1}
+            </span>
+            <span
+              className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-sm"
+              style={{ backgroundColor: p.color }}
+            >
+              {p.name.slice(0, 2).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-fw-text truncate">{p.name}</span>
+              <span className="block h-1 mt-0.5 rounded-full bg-fw-border overflow-hidden">
+                <span
+                  className="fw-welcome-bar block h-full rounded-full"
+                  style={{ width: `${Math.max(6, (p.seconds / most) * 100)}%`, backgroundColor: p.color }}
+                />
+              </span>
+            </span>
+            <span className="text-[10px] text-fw-muted tabular-nums whitespace-nowrap" title="Time spent in a session together">
+              {formatDuration(p.seconds)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
+  const theme = useSettingsStore((s) => s.uiTheme);
+  const [dragging, setDragging] = useState(false);
+  const depth = useRef(0);
+  const mascotRef = useRef<HTMLButtonElement>(null);
+
+  const isFileDrag = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
+
+  return (
+    <main
+      className="fw-welcome flex-1 relative overflow-hidden"
+      onDragEnter={(e) => {
+        if (!isFileDrag(e)) return;
+        e.preventDefault();
+        if (depth.current++ === 0) {
+          setDragging(true);
+          playUiSound("drag");
+        }
+      }}
+      onDragOver={(e) => {
+        if (!isFileDrag(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={(e) => {
+        if (!isFileDrag(e)) return;
+        if (--depth.current <= 0) {
+          depth.current = 0;
+          setDragging(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (!isFileDrag(e)) return;
+        e.preventDefault();
+        depth.current = 0;
+        setDragging(false);
+        const dropped = takeDroppedFile(e.dataTransfer);
+        if (!guardProjectFiles("open", e.currentTarget)) return;
+        void openDroppedFile(dropped);
+      }}
+    >
+      <AmbientBackground />
+
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 pb-24">
+        <ArtSlot
+          sources={[`./welcome/logo-${theme}.png`, "./welcome/logo.png"]}
+          alt="Freewrite"
+          className="fw-welcome-logo h-14 w-auto object-contain"
+          fallback={
+            <div className="fw-welcome-logo flex items-center gap-3">
+              <img src="./freewrite.png" alt="" className="w-10 h-10" draggable={false} />
+              <span className="text-3xl font-bold tracking-tight text-fw-text">Freewrite</span>
+            </div>
+          }
+        />
+
+        <button
+          type="button"
+          ref={mascotRef}
+          className="fw-mascot-slot"
+          onClick={() => {
+            playUiSound("notify");
+            if (isMotionReduced()) return;
+            mascotRef.current?.animate(
+              [
+                { transform: "translateY(0) scale(1, 1)" },
+                { transform: "translateY(2px) scale(1.06, 0.92)", offset: 0.15 },
+                { transform: "translateY(-18px) scale(0.96, 1.05)", offset: 0.45 },
+                { transform: "translateY(0) scale(1.04, 0.96)", offset: 0.8 },
+                { transform: "translateY(0) scale(1, 1)" },
+              ],
+              { duration: 520, easing: "ease-out" }
+            );
+          }}
+          title="Hello!"
+        >
+          <ArtSlot
+            sources={[`./welcome/mascot-${theme}.png`, "./welcome/mascot.png"]}
+            alt="Freewrite mascot"
+            className="fw-mascot h-44 w-auto object-contain"
+            fallback={
+              <span className="fw-mascot fw-mascot-placeholder flex flex-col items-center justify-center gap-1 w-40 h-40 rounded-full border-2 border-dashed border-fw-border text-fw-muted">
+                <Sparkles size={22} />
+                <span className="text-[11px] uppercase tracking-wider">Mascot</span>
+              </span>
+            }
+          />
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={(e) => {
+              if (guardProjectFiles("new", e.currentTarget)) onNewProject();
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-accent text-white rounded text-xs font-medium hover:bg-fw-accent-hover transition-colors shadow"
+          >
+            <FilePlus size={14} />
+            New project
+          </button>
+          <button
+            onClick={(e) => {
+              if (guardProjectFiles("open", e.currentTarget)) void pickAndOpenFile();
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-panel text-fw-text border border-fw-border rounded text-xs hover:border-fw-accent transition-colors shadow"
+          >
+            <FolderOpen size={14} />
+            Open…
+          </button>
+          <button
+            onClick={onOpenCollaboration}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-panel text-fw-text border border-fw-border rounded text-xs hover:border-fw-accent transition-colors shadow"
+          >
+            <Users size={14} />
+            Join a session
+          </button>
+        </div>
+        <div className="text-[11px] text-fw-muted">or drop a .json project or a .asset database anywhere here</div>
+      </div>
+
+      <UserName />
+
+      {dragging && (
+        <div className="fw-drop-overlay absolute inset-4 rounded-lg border-2 border-dashed border-fw-accent bg-fw-surface/90 backdrop-blur-sm flex flex-col items-center justify-center gap-2 pointer-events-none">
+          <Download size={28} className="text-fw-accent" />
+          <div className="text-sm font-medium text-fw-text">Drop to open</div>
+          <div className="text-[11px] text-fw-muted">Freewrite project (.json) or Dialogue System database (.asset)</div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+/** Big name at the bottom left, under a splash line. Click to rename. */
+function UserName() {
+  const [firstTime, setFirstTime] = useState(() => {
+    try {
+      return !localStorage.getItem("fw_collab_name");
+    } catch {
+      return false;
+    }
+  });
+  const splash = launchSplashLine(firstTime);
+  const [name, setName] = useState(() => collaborationManager.getLocalUser().name);
+  const [draft, setDraft] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (draft !== null) inputRef.current?.select();
+  }, [draft !== null]);
+
+  const commit = () => {
+    if (draft === null) return;
+    const next = draft.trim();
+    setDraft(null);
+    if (!next || next === name) return;
+    collaborationManager.setLocalUserName(next);
+    setName(collaborationManager.getLocalUser().name);
+    setFirstTime(false);
+    playUiSound("success");
+  };
+
+  return (
+    <div className="absolute left-6 bottom-5 max-w-[70%] select-none">
+      <div className="fw-welcome-splash text-sm text-fw-muted mb-0.5">{splash}</div>
+      {draft === null ? (
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(name);
+            playUiSound("click");
+          }}
+          className="fw-welcome-name group flex items-center gap-2 text-left text-4xl font-bold tracking-tight text-fw-text hover:text-fw-accent transition-colors"
+          title="Your name in sessions, and the default author of new projects. Click to change."
+        >
+          <span className="truncate">{name}</span>
+          <Pencil size={16} className="opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
+        </button>
+      ) : (
+        <input
+          ref={inputRef}
+          value={draft}
+          maxLength={40}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setDraft(null);
+          }}
+          className="fw-welcome-name block w-[28rem] max-w-full bg-transparent border-b-2 border-fw-accent text-4xl font-bold tracking-tight text-fw-text outline-none"
+          aria-label="Your name"
+        />
+      )}
+      {firstTime && draft === null && (
+        <div className="text-[11px] text-fw-muted mt-1">Click your name to change it. Collaborators will see it.</div>
+      )}
+    </div>
+  );
+}

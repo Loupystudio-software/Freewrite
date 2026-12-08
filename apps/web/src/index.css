@@ -1070,3 +1070,111 @@ fieldset:disabled :is(input, textarea, select) {
   outline: 1px dashed rgb(var(--fw-accent-hover) / 0.8);
   outline-offset: -4px;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Welcome page (no project open): components/welcome.                       */
+/* ------------------------------------------------------------------------- */
+
+.fw-welcome {
+  background-color: rgb(var(--fw-surface));
+  background-image:
+    linear-gradient(to right, rgb(var(--fw-canvas-dot) / 0.7) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--fw-canvas-dot) / 0.7) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+/* Frutiger keeps its sky showing through. */
+[data-theme="frutiger"] .fw-welcome {
+  background-color: transparent;
+}
+/* Soft vignette so the middle reads as the stage. */
+.fw-welcome::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, transparent 35%, rgb(var(--fw-surface) / 0.75) 100%);
+}
+[data-theme="frutiger"] .fw-welcome::before,
+[data-theme="minimalist"] .fw-welcome::before,
+[data-theme="pc98"] .fw-welcome::before {
+  display: none;
+}
+
+@keyframes fw-welcome-row-in {
+  from { opacity: 0; transform: translateX(-8px); }
+}
+.fw-welcome-row {
+  animation: fw-welcome-row-in 320ms var(--fw-ease-out) both;
+}
+@keyframes fw-welcome-card-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+}
+.fw-welcome-card {
+  animation: fw-welcome-card-in 360ms var(--fw-ease-spring) both;
+}
+.fw-welcome-card:hover {
+  box-shadow: 0 0 0 1px rgb(var(--fw-accent) / 0.25), 0 6px 18px -8px rgb(var(--fw-accent) / 0.45);
+}
+@keyframes fw-welcome-bar-in {
+  from { transform: scaleX(0); }
+}
+.fw-welcome-bar {
+  transform-origin: left;
+  animation: fw-welcome-bar-in 700ms var(--fw-ease-out) both;
+}
+@keyframes fw-welcome-drop-in {
+  from { opacity: 0; transform: scale(0.98); }
+}
+@keyframes fw-welcome-drop-pulse {
+  50% { box-shadow: inset 0 0 60px rgb(var(--fw-accent) / 0.25); }
+}
+.fw-drop-overlay {
+  animation:
+    fw-welcome-drop-in 160ms var(--fw-ease-out) both,
+    fw-welcome-drop-pulse 1.4s ease-in-out 160ms infinite;
+}
+@keyframes fw-welcome-logo-in {
+  from { opacity: 0; transform: translateY(-10px); }
+}
+.fw-welcome-logo {
+  animation: fw-welcome-logo-in 600ms var(--fw-ease-out) both;
+}
+@keyframes fw-welcome-name-in {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+}
+.fw-welcome-splash { animation: fw-welcome-name-in 500ms var(--fw-ease-out) 150ms both; }
+.fw-welcome-name { animation: fw-welcome-name-in 600ms var(--fw-ease-out) 250ms both; }
+
+/* Mascot: idle breathing, styled per theme. Art goes in public/welcome/. */
+@keyframes fw-mascot-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.fw-mascot-slot {
+  display: block;
+  cursor: pointer;
+  border-radius: 9999px;
+  outline: none;
+}
+.fw-mascot-slot:active { scale: 1; }
+.fw-mascot-slot:focus-visible { box-shadow: 0 0 0 2px rgb(var(--fw-accent)); }
+.fw-mascot {
+  animation: fw-mascot-idle 3.6s ease-in-out infinite;
+  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.35));
+}
+.fw-mascot-placeholder {
+  background: rgb(var(--fw-panel) / 0.6);
+  filter: none;
+}
+.fw-mascot-slot:hover .fw-mascot-placeholder {
+  border-color: rgb(var(--fw-accent));
+  color: rgb(var(--fw-accent));
+}
+[data-theme-mode="light"] .fw-mascot { filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.15)); }
+[data-theme="frutiger"] .fw-mascot { filter: drop-shadow(0 0 18px rgb(255 255 255 / 0.9)) drop-shadow(0 8px 12px rgb(14 165 233 / 0.35)); }
+[data-theme="gradients"] .fw-mascot { filter: drop-shadow(0 0 22px rgb(139 92 246 / 0.45)); }
+[data-theme="minimalist"] .fw-mascot { filter: grayscale(0.6); animation: none; }
+[data-theme="focused"] .fw-mascot { filter: sepia(0.35) saturate(0.85) drop-shadow(0 8px 12px rgb(0 0 0 / 0.4)); }
+[data-theme="pc98"] .fw-mascot { image-rendering: pixelated; filter: none; animation-timing-function: steps(2); }
+
+[data-reduced-motion] .fw-ambient { display: none; }

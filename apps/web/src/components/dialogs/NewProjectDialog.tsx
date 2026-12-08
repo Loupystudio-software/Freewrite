@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { guardProjectFiles } from "../../features/collaboration/fileAccess";
+import { collaborationManager } from "../../features/collaboration/collaborationManager";
 import { useProjectStore } from "../../stores/projectStore";
 import { useModalSound } from "../../features/audio/useModalSound";
 
@@ -11,7 +12,8 @@ export function NewProjectDialog({ onClose }: Props) {
   useModalSound();
   const createProject = useProjectStore((s) => s.createProject);
   const [name, setName] = useState("My Project");
-  const [author, setAuthor] = useState("");
+  // Defaults to the name shown on the welcome page (and used in sessions).
+  const [author, setAuthor] = useState(() => collaborationManager.getLocalUser().name);
   const [error, setError] = useState("");
 
   const handleCreate = () => {
