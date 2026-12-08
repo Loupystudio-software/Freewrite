@@ -586,7 +586,11 @@ function DiscordSettings() {
           <Row
             label="Theme icon"
             hint={`A small badge with this theme's logo, and its name on hover (${
-              themeAsset(s.uiTheme) === "freewrite_simple_w" ? "the plain white logo for this theme" : "its own logo"
+              themeAsset(s.uiTheme) === "freewrite_simple_w"
+                ? "the plain white logo for this theme"
+                : themeAsset(s.uiTheme) === "freewrite_simple_b"
+                  ? "the plain black logo"
+                  : "its own logo"
             }).`}
             htmlFor="set-discord-theme"
           >

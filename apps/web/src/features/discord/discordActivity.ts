@@ -64,9 +64,10 @@ const THEME_ASSETS: Record<string, string> = {
   default: DISCORD_ASSETS.main,
   pc98: DISCORD_ASSETS.pc98,
   frutiger: DISCORD_ASSETS.aero,
+  daylight: DISCORD_ASSETS.simpleBlack,
 };
 
-/** The small icon for a theme; themes without their own art use the white variant. */
+/** The small icon for a theme; Daylight uses the black variant, themes without their own art the white one. */
 export function themeAsset(themeId: string): string {
   return THEME_ASSETS[themeId] ?? DISCORD_ASSETS.simpleWhite;
 }

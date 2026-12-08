@@ -77,7 +77,8 @@ test("theme icon: own art or the white variant", () => {
   assert.strictEqual(themeAsset("pc98"), "freewrite_98");
   assert.strictEqual(themeAsset("frutiger"), "freewrite_aero");
   assert.strictEqual(themeAsset("default"), "freewrite");
-  for (const t of ["daylight", "gradients", "minimalist", "focused", "someday"])
+  assert.strictEqual(themeAsset("daylight"), "freewrite_simple_b");
+  for (const t of ["gradients", "minimalist", "focused", "someday"])
     assert.strictEqual(themeAsset(t), "freewrite_simple_w");
   const a = buildActivity({ ...base, showTheme: true, themeId: "pc98", themeLabel: "PC-98" });
   assert.strictEqual(a.assets.small_image, "freewrite_98");
