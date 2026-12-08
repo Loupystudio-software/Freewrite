@@ -209,7 +209,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-fw-bg overflow-hidden select-text">
+    <div className="fw-backdrop-tinted flex-1 flex flex-col h-full bg-fw-bg overflow-hidden select-text">
       {/* Document Top Toolbar */}
       <div className="h-11 bg-fw-panel border-b border-fw-border px-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">

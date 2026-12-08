@@ -440,7 +440,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
   ];
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-fw-bg overflow-hidden select-none">
+    <div className="fw-backdrop-tinted flex-1 flex flex-col h-full bg-fw-bg overflow-hidden select-none">
       {/* Location Top Bar */}
       <div className="h-11 bg-fw-panel border-b border-fw-border px-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">

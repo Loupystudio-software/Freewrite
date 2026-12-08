@@ -67,6 +67,40 @@ export interface FreewriteDesktop {
   onUpdateProgress?: (callback: (progress: { percent: number; transferred: number; total: number }) => void) => () => void;
   /** Quits (asking about unsaved changes as usual), installs and starts the new version. */
   restartToUpdate?: () => Promise<boolean>;
+  /** Which real glass the window can draw behind the page, or null (Linux, Windows 10). */
+  getBackdropSupport?: () => Promise<{ glass: "acrylic" | "vibrancy" | null }>;
+  /** Turns the window's glass on ("glass") or off (anything else); true when glass is on. */
+  setBackdrop?: (mode: string) => Promise<boolean>;
+  /** Title bar state: applied this run, saved for the next start, maximized now. */
+  getWindowChrome?: () => Promise<{ hideTitleBar: boolean; savedHideTitleBar: boolean; maximized: boolean }>;
+  /** Saves the title bar setting; it applies on the next start. */
+  setHideTitleBar?: (hide: boolean) => Promise<boolean>;
+  windowControl?: (action: "minimize" | "toggle-maximize" | "close") => void;
+  onWindowState?: (callback: (state: { maximized: boolean; fullScreen: boolean }) => void) => () => void;
+  /** Quits and starts Freewrite again. */
+  relaunch?: () => Promise<boolean>;
+  /**
+   * The desktop picture (Windows, Linux), for glass without real blur. `data`
+   * is null when the caller already has this path and version.
+   */
+  getDesktopWallpaper?: (knownPath?: string, knownMtime?: number) => Promise<DesktopWallpaper | null>;
+  /** Where the page sits on its display, for lining the desktop picture up. */
+  getWindowPlacement?: () => Promise<WindowPlacement | null>;
+  onWindowPlacement?: (callback: (placement: WindowPlacement) => void) => () => void;
+}
+
+export interface DesktopWallpaper {
+  path: string;
+  mtimeMs: number;
+  data: Uint8Array<ArrayBuffer> | null;
+}
+
+export interface WindowPlacement {
+  /** Top left corner of the page, relative to its display. */
+  x: number;
+  y: number;
+  displayWidth: number;
+  displayHeight: number;
 }
 
 export interface DesktopUpdateSupport {

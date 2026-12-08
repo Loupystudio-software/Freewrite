@@ -7,6 +7,12 @@ import { parseGraphFlow, type GraphFlow } from "../features/canvas/flowTypes";
 const SNAP_KEY = "fw_snap_to_grid";
 const SHOW_MINIMAP_KEY = "fw_show_minimap";
 const GRAPH_FLOW_KEY = "fw_graph_flow";
+const TITLE_CENTERED_KEY = "fw_title_centered";
+const BACKDROP_KEY = "fw_backdrop";
+const GLASS_QUALITY_KEY = "fw_glass_quality";
+const BACKDROP_TINT_KEY = "fw_backdrop_tint";
+const WALLPAPER_BLUR_KEY = "fw_wallpaper_blur";
+const IDLE_ANIMATIONS_KEY = "fw_idle_animations";
 const UPDATE_CHANNEL_KEY = "fw_update_channel";
 const SHIFT_DRAG_KEY = "fw_shift_drag_same_actor";
 const INLINE_FIELD_KEY = "fw_inline_dialogue_field";
@@ -60,6 +66,19 @@ export type InlineDialogueField = "dialogueText" | "menuText";
  * reduced-motion preference; the other two override it.
  */
 export type MotionPreference = "system" | "reduced" | "full";
+
+/**
+ * What shows behind canvases (conversations, documents, locations...):
+ * the theme's plain background, glass, or a picture of your choice.
+ */
+export type BackdropMode = "plain" | "glass" | "wallpaper";
+
+/**
+ * "auto" uses the system's real blur where the window supports it (Windows 11,
+ * macOS) and a painted stand-in elsewhere; "light" always uses the stand-in,
+ * which costs nothing to draw.
+ */
+export type GlassQuality = "auto" | "light";
 
 /** How remote cursors are colored: each user's own color, their role's color, or one shared color. */
 export type CursorColorMode = "user" | "role" | "single";
@@ -159,6 +178,22 @@ interface SettingsStoreState {
   setUiTheme: (value: string) => void;
   motion: MotionPreference;
   setMotion: (value: MotionPreference) => void;
+  /** Project name in the middle of the top bar instead of on the left. */
+  titleCentered: boolean;
+  setTitleCentered: (value: boolean) => void;
+  backdrop: BackdropMode;
+  setBackdrop: (value: BackdropMode) => void;
+  glassQuality: GlassQuality;
+  setGlassQuality: (value: GlassQuality) => void;
+  /** How much of the theme's canvas color covers the glass or picture (0 to 0.9). */
+  backdropTint: number;
+  setBackdropTint: (value: number) => void;
+  /** Blur of the wallpaper picture, in pixels. */
+  wallpaperBlur: number;
+  setWallpaperBlur: (value: number) => void;
+  /** A small animation (sleepy Z's) after 5 minutes without input. */
+  idleAnimations: boolean;
+  setIdleAnimations: (value: boolean) => void;
 
   // Local: updates
   /** Which releases to look for on startup; "off" never checks. */
@@ -333,6 +368,39 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setMotion: (value) => {
     write(MOTION_KEY, value);
     set({ motion: value });
+  },
+
+  titleCentered: readBool(TITLE_CENTERED_KEY, false),
+  setTitleCentered: (value) => {
+    write(TITLE_CENTERED_KEY, String(value));
+    set({ titleCentered: value });
+  },
+  backdrop: ((v) => (v === "glass" || v === "wallpaper" ? v : "plain"))(read(BACKDROP_KEY)),
+  setBackdrop: (value) => {
+    write(BACKDROP_KEY, value);
+    set({ backdrop: value });
+  },
+  glassQuality: read(GLASS_QUALITY_KEY) === "light" ? "light" : "auto",
+  setGlassQuality: (value) => {
+    write(GLASS_QUALITY_KEY, value);
+    set({ glassQuality: value });
+  },
+  backdropTint: Math.min(0.9, readFraction(BACKDROP_TINT_KEY, 0.55)),
+  setBackdropTint: (value) => {
+    const v = Math.min(0.9, Math.max(0, value));
+    write(BACKDROP_TINT_KEY, String(v));
+    set({ backdropTint: v });
+  },
+  wallpaperBlur: ((n) => (Number.isFinite(n) ? Math.min(40, Math.max(0, n)) : 0))(Number(read(WALLPAPER_BLUR_KEY) ?? 0)),
+  setWallpaperBlur: (value) => {
+    const v = Math.min(40, Math.max(0, Math.round(value)));
+    write(WALLPAPER_BLUR_KEY, String(v));
+    set({ wallpaperBlur: v });
+  },
+  idleAnimations: readBool(IDLE_ANIMATIONS_KEY, true),
+  setIdleAnimations: (value) => {
+    write(IDLE_ANIMATIONS_KEY, String(value));
+    set({ idleAnimations: value });
   },
 
   updateChannel: readUpdateChannel(),

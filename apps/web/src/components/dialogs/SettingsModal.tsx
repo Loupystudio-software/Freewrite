@@ -19,7 +19,13 @@ import {
   type InlineDialogueField,
   type MotionPreference,
   type CursorColorMode,
+  type BackdropMode,
+  type GlassQuality,
 } from "../../stores/settingsStore";
+import { clearWallpaper, setWallpaperFile, useBackdropStore } from "../../features/backdrop/backdrop";
+import { toast } from "../../stores/feedbackStore";
+import { saveHideTitleBar, useWindowChrome } from "../../features/window/windowChrome";
+import { useProjectStore } from "../../stores/projectStore";
 import {
   collaborationManager,
   COLOR_PALETTE,
@@ -171,6 +177,8 @@ function LocalTab() {
         </div>
       </Section>
 
+      <WindowSettings />
+
       <Section title="Dialogue editor">
         <Row label="Snap nodes to grid" htmlFor="set-snap">
           <Toggle id="set-snap" checked={s.snapToGrid} onChange={s.setSnapToGrid} />
@@ -315,10 +323,222 @@ function LocalTab() {
             <option value="reduced">Reduced</option>
           </select>
         </Row>
+        <Row
+          label="Idle animation"
+          hint="Sleepy Z's float up in the bottom right corner after 5 minutes without moving the mouse or typing."
+          htmlFor="set-idle"
+        >
+          <Toggle id="set-idle" checked={s.idleAnimations} onChange={s.setIdleAnimations} />
+        </Row>
       </Section>
 
       <UpdateSettings />
     </div>
+  );
+}
+
+/** Desktop app only: hide the system title bar (applies after a restart). */
+function TitleBarRow() {
+  const { available, hidden, saved } = useWindowChrome();
+  if (!available) return null;
+  const pending = saved !== hidden;
+  const restart = () => {
+    if (useProjectStore.getState().isDirty) {
+      toast("Save your project first, then restart.", "error");
+      return;
+    }
+    void window.freewriteDesktop?.relaunch?.();
+  };
+  return (
+    <Row
+      label="Hide the title bar"
+      hint={
+        pending
+          ? "Applies when Freewrite restarts."
+          : window.freewriteDesktop?.platform === "darwin"
+            ? "Drops the system title bar. The top bar moves the window, and the window buttons sit at its left."
+            : "Drops the system title bar. The top bar moves the window, and minimize, maximize and close sit right of the settings button."
+      }
+      htmlFor="set-hide-title-bar"
+    >
+      {pending && (
+        <button
+          onClick={restart}
+          className="px-2 py-1 rounded border border-fw-accent/60 text-xs text-fw-text hover:border-fw-accent transition-colors"
+        >
+          Restart now
+        </button>
+      )}
+      <Toggle
+        id="set-hide-title-bar"
+        checked={saved}
+        onChange={(v) => {
+          void saveHideTitleBar(v).then((ok) => {
+            if (!ok) toast("Couldn't save the title bar setting.", "error");
+          });
+        }}
+      />
+    </Row>
+  );
+}
+
+const BACKDROPS: { id: BackdropMode; label: string; description: string }[] = [
+  { id: "plain", label: "Plain", description: "The theme's background and grid." },
+  { id: "glass", label: "Glass", description: "Blurs what is behind the window." },
+  { id: "wallpaper", label: "Wallpaper", description: "A picture of your choice." },
+];
+
+/** Top bar layout and what shows behind conversations, documents and locations. */
+function WindowSettings() {
+  const s = useSettingsStore();
+  const nativeGlass = useBackdropStore((b) => b.nativeGlass);
+  const applied = useBackdropStore((b) => b.applied);
+  const wallpaperName = useBackdropStore((b) => b.wallpaperName);
+  const wallpaperUrl = useBackdropStore((b) => b.wallpaperUrl);
+  const desktopUrl = useBackdropStore((b) => b.desktopUrl);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const glassHint =
+    applied === "native"
+      ? `Real glass, drawn by ${nativeGlass === "vibrancy" ? "macOS" : "Windows"}.`
+      : s.glassQuality === "light"
+        ? "Light: a painted stand-in, no real blur. Easier on slower computers."
+        : desktopUrl
+          ? "Your desktop picture, blurred and lined up with the screen. Windows behind Freewrite don't show through: that needs Windows 11 or macOS."
+          : "This system can't blur what's behind the window, so Freewrite paints a stand-in. Real glass needs the desktop app on Windows 11 or macOS.";
+
+  const pickWallpaper = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      await setWallpaperFile(file);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Couldn't use that picture.", "error");
+    }
+  };
+
+  return (
+    <Section title="Window and background">
+      <TitleBarRow />
+      <Row
+        label="Project name in the middle"
+        hint="Shows the logo and project name at the center of the top bar instead of on the left."
+        htmlFor="set-title-centered"
+      >
+        <Toggle id="set-title-centered" checked={s.titleCentered} onChange={s.setTitleCentered} />
+      </Row>
+      <div className="px-3 py-2.5">
+        <div className="text-xs text-fw-text">Canvas background</div>
+        <div className="text-[10px] text-fw-muted mt-0.5 mb-2">
+          Behind conversations, documents, locations and boards. The grid stays on top.
+        </div>
+        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Canvas background">
+          {BACKDROPS.map((b) => {
+            const active = s.backdrop === b.id;
+            return (
+              <button
+                key={b.id}
+                role="radio"
+                aria-checked={active}
+                onClick={() => s.setBackdrop(b.id)}
+                className={`text-left px-2 py-1.5 rounded border transition-colors ${
+                  active ? "border-fw-accent bg-fw-accent/15" : "border-fw-border hover:border-fw-text bg-fw-panel/60"
+                }`}
+              >
+                <div className="text-xs font-medium text-fw-text">{b.label}</div>
+                <div className="text-[10px] text-fw-muted leading-snug mt-0.5">{b.description}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {s.backdrop === "glass" && (
+        <Row label="Glass effect" hint={glassHint} htmlFor="set-glass-quality">
+          <select
+            id="set-glass-quality"
+            value={s.glassQuality}
+            onChange={(e) => s.setGlassQuality(e.target.value as GlassQuality)}
+            className={selectClass}
+          >
+            <option value="auto">Best available</option>
+            <option value="light">Light (no blur)</option>
+          </select>
+        </Row>
+      )}
+      {s.backdrop === "wallpaper" && (
+        <>
+          <Row
+            label="Picture"
+            hint={wallpaperName ? `${wallpaperName}. Kept on this computer only.` : "None yet: the glass stand-in shows until you pick one."}
+          >
+            {wallpaperUrl && (
+              <div
+                className="w-10 h-6 rounded-sm border border-fw-border bg-cover bg-center"
+                style={{ backgroundImage: `url("${wallpaperUrl}")` }}
+                aria-hidden
+              />
+            )}
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                void pickWallpaper(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <button
+              onClick={() => fileInput.current?.click()}
+              className="px-2 py-1 rounded border border-fw-border text-xs text-fw-muted hover:text-fw-text hover:border-fw-text transition-colors"
+            >
+              {wallpaperUrl ? "Change…" : "Choose picture…"}
+            </button>
+            {wallpaperUrl && (
+              <button
+                onClick={() => void clearWallpaper()}
+                className="px-2 py-1 rounded border border-fw-border text-xs text-fw-muted hover:text-fw-error hover:border-fw-error transition-colors"
+              >
+                Remove
+              </button>
+            )}
+          </Row>
+          <Row label="Picture blur" htmlFor="set-wallpaper-blur">
+            <input
+              id="set-wallpaper-blur"
+              type="range"
+              min={0}
+              max={40}
+              step={1}
+              value={s.wallpaperBlur}
+              onChange={(e) => s.setWallpaperBlur(Number(e.target.value))}
+              className="w-28 accent-fw-accent"
+            />
+            <span className="w-8 text-right text-[10px] font-mono text-fw-muted">{s.wallpaperBlur}px</span>
+          </Row>
+        </>
+      )}
+      {s.backdrop !== "plain" && (
+        <Row
+          label="Tint"
+          hint="How much of the theme's canvas color covers the background. Higher is easier to read."
+          htmlFor="set-backdrop-tint"
+        >
+          <input
+            id="set-backdrop-tint"
+            type="range"
+            min={0}
+            max={90}
+            step={5}
+            value={Math.round(s.backdropTint * 100)}
+            onChange={(e) => s.setBackdropTint(Number(e.target.value) / 100)}
+            className="w-28 accent-fw-accent"
+          />
+          <span className="w-8 text-right text-[10px] font-mono text-fw-muted">
+            {Math.round(s.backdropTint * 100)}%
+          </span>
+        </Row>
+      )}
+    </Section>
   );
 }
 
