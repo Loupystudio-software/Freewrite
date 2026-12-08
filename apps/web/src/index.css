@@ -886,6 +886,25 @@ fieldset:disabled :is(input, textarea, select) {
 .fw-skin-preview { width: 32px; height: 32px; }
 .fw-skin-preview > svg { width: 32px; height: 32px; }
 
+/* DS4U group entries use the node type "group", which React Flow also styles as
+   its own sub-flow box (150px wide, padded, grey). Drop that box: GroupNode
+   draws the whole node itself. */
+.react-flow__node-group,
+.react-flow__node-group.selectable:hover,
+.react-flow__node-group.selectable.selected,
+.react-flow__node-group.selectable:focus,
+.react-flow__node-group.selectable:focus-visible {
+  padding: 0;
+  width: auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+}
+
 /* Node groups (canvas boxes): only the title bar and resize handles catch the
    pointer, so the body lets clicks through to the canvas and the nodes. */
 .react-flow__node-frame {

@@ -110,7 +110,7 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
             <span className="mr-1 text-[10px] text-purple-300/80" title="Menu text">[<RichTextPreview text={node.menuText} />]</span>
           )}
           {node?.dialogueText ? <RichTextPreview text={node.dialogueText} /> : (
-            <span className="italic text-fw-muted">{node?.script ? "Script only" : "Empty entry"}</span>
+            <span className="italic text-fw-muted">{node?.script ? "Script only" : node?.sequence ? "Sequence only" : "Empty entry"}</span>
           )}
         </div>
       )}
