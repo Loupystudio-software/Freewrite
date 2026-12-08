@@ -88,4 +88,4 @@ If this policy changes, the new version will be published at this address with a
 
 ## 10. Contact
 
-For questions about this policy, open an issue at https://github.com/Loupystudio-software/Freewrite/issues or contact Loupystudio through the Freewrite repository.
+For questions about this policy, contact Loupystudio through Freewrite's official website: https://loupystudio-software.itch.io/freewrite

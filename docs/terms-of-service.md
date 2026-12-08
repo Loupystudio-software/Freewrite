@@ -49,4 +49,4 @@ Loupystudio may update these terms. The new version will be published at this ad
 
 ## 10. Contact
 
-For questions about these terms, open an issue at https://github.com/Loupystudio-software/Freewrite/issues.
+For questions about these terms, contact Loupystudio through Freewrite's official website: https://loupystudio-software.itch.io/freewrite
