@@ -23,7 +23,11 @@ export type MediaEmbed =
   | { kind: "video"; url: string; src?: string; loop?: boolean }
   | { kind: "audio"; url: string }
   | { kind: "youtube"; url: string; videoId: string }
-  | { kind: "tenor"; url: string; postId: string };
+  | { kind: "tenor"; url: string; postId: string }
+  /** A Klipy page link: its GIF is only known to Klipy's keyed API, so it shows as a card. */
+  | { kind: "klipy"; url: string; type: KlipyItemType; slug: string };
+
+export type KlipyItemType = "gifs" | "stickers" | "clips";
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i;
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv)$/i;
@@ -79,7 +83,27 @@ export function tenorPostId(url: URL): string | null {
   return m ? m[1] : null;
 }
 
-/** What a link shows under the text, if anything: picture, video, audio, YouTube or Tenor player. */
+/**
+ * Type and slug of a Klipy page link (klipy.com/gifs/<slug>, /stickers/…,
+ * /clips/…, optionally after a locale such as /fr/), or null. Klipy's media
+ * files live at static.klipy.com under hashed names, so the slug alone can't
+ * be turned into a file offline.
+ */
+export function klipyPage(url: URL): { type: KlipyItemType; slug: string } | null {
+  if (url.hostname.replace(/^www\./, "") !== "klipy.com") return null;
+  const m = url.pathname.match(/^\/(?:[a-z]{2}(?:-[A-Za-z]{2})?\/)?(gifs|stickers|clips)\/([A-Za-z0-9][\w-]{0,120})\/?$/);
+  return m ? { type: m[1] as KlipyItemType, slug: m[2] } : null;
+}
+
+/** A readable title from a Klipy slug: "hello-hi-662" -> "Hello hi". */
+export function klipyTitle(slug: string): string {
+  const words = slug.split(/[-_]+/).filter(Boolean);
+  if (words.length > 1 && /^\d+$/.test(words[words.length - 1])) words.pop();
+  const text = words.join(" ");
+  return text ? text[0].toUpperCase() + text.slice(1) : slug;
+}
+
+/** What a link shows under the text, if anything: picture, video, audio, YouTube, Tenor or Klipy GIF. */
 export function mediaEmbed(raw: string): MediaEmbed | null {
   const url = safeUrl(raw);
   if (!url || /^mailto:/i.test(url)) return null;
@@ -96,11 +120,17 @@ export function mediaEmbed(raw: string): MediaEmbed | null {
   if (giphy) return { kind: "image", url, src: giphy };
   const postId = tenorPostId(parsed);
   if (postId) return { kind: "tenor", url, postId };
+  const klipy = klipyPage(parsed);
+  if (klipy) return { kind: "klipy", url, ...klipy };
   // Imgur's .gifv is a page around an MP4 of the same name.
   if (/(^|\.)imgur\.com$/i.test(parsed.hostname) && /\.gifv$/i.test(parsed.pathname)) {
     const mp4 = new URL(url);
     mp4.pathname = mp4.pathname.replace(/\.gifv$/i, ".mp4");
     return { kind: "video", url, src: mp4.toString(), loop: true };
+  }
+  // Klipy's MP4/WebM renditions are GIFs without the weight: loop them silently.
+  if (/^static\d*\.klipy\.com$/i.test(parsed.hostname) && VIDEO_EXT.test(parsed.pathname)) {
+    return { kind: "video", url, loop: true };
   }
   if (IMAGE_EXT.test(parsed.pathname)) return { kind: "image", url };
   if (VIDEO_EXT.test(parsed.pathname)) return { kind: "video", url };

@@ -1,4 +1,12 @@
-import type { Project } from "../models/entry.js";
+import type { Entry, Project } from "../models/entry.js";
+
+/**
+ * An entry that does nothing at all: no line, no menu text, no sequence,
+ * no condition and no script. Any one of them gives it a purpose.
+ */
+export function isEmptyEntry(entry: Pick<Entry, "dialogueText" | "menuText" | "sequence" | "conditions" | "script">): boolean {
+  return ![entry.dialogueText, entry.menuText, entry.sequence, entry.conditions, entry.script].some((v) => (v ?? "").trim());
+}
 
 export interface ValidationIssue {
   code: string;
@@ -59,8 +67,8 @@ export function validateProject(project: Project): ValidationResult {
         errors.push({ code: "DUPLICATE_NODE_ID", message: `Duplicate entry ID ${entry.id} in conversation "${conv.title}"`, entityId: entry.id, entityType: "node" });
       }
       entryIds.add(entry.id);
-      if (entry.kind === "entry" && !entry.dialogueText.trim() && !entry.script.trim()) {
-        warnings.push({ code: "EMPTY_DIALOGUE_TEXT", message: `An entry in "${conv.title}" has no text and no script.`, entityId: entry.id, entityType: "node" });
+      if (entry.kind === "entry" && isEmptyEntry(entry)) {
+        warnings.push({ code: "EMPTY_DIALOGUE_TEXT", message: `An entry in "${conv.title}" has no text, sequence or script.`, entityId: entry.id, entityType: "node" });
       }
     }
 
