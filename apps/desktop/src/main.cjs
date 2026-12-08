@@ -383,15 +383,15 @@ ipcMain.handle("collab:pick-file", async (event, kind) => {
 });
 
 // Window preferences the main process needs before the window exists: the
-// system title bar can only be turned off when the window is created.
+// system title bar and real glass can only be set up when the window is created.
 const WINDOW_PREFS_FILE = () => path.join(app.getPath("userData"), "window-prefs.json");
 
 function readWindowPrefs() {
   try {
     const prefs = JSON.parse(fs.readFileSync(WINDOW_PREFS_FILE(), "utf8"));
-    return { hideTitleBar: prefs.hideTitleBar === true };
+    return { hideTitleBar: prefs.hideTitleBar === true, glass: prefs.glass === true };
   } catch {
-    return { hideTitleBar: false };
+    return { hideTitleBar: false, glass: false };
   }
 }
 
@@ -405,8 +405,8 @@ function writeWindowPrefs(prefs) {
   }
 }
 
-/** Title bar state of the windows created this run (changes need a restart). */
-const windowChrome = { hideTitleBar: false };
+/** Title bar and glass of the windows created this run (changes need a restart). */
+const windowChrome = { hideTitleBar: false, glass: false };
 
 function createWindow() {
   const appRoot = app.getAppPath();
@@ -418,7 +418,8 @@ function createWindow() {
     ? iconIco
     : undefined;
 
-  windowChrome.hideTitleBar = readWindowPrefs().hideTitleBar;
+  const prefs = readWindowPrefs();
+  windowChrome.hideTitleBar = prefs.hideTitleBar;
   // Hidden title bar: no system frame. Windows and Linux get minimize /
   // maximize / close buttons in the page's top bar; macOS keeps its traffic
   // lights, drawn over the top bar's left end.
@@ -427,6 +428,18 @@ function createWindow() {
     : process.platform === "darwin"
     ? { titleBarStyle: "hidden", trafficLightPosition: { x: 12, y: 12 } }
     : { frame: false };
+
+  // Real glass is set up here, never on a window that already exists: a window
+  // turned see-through after creation keeps compositing onto its old surface,
+  // so old frames pile up (Windows 11 ghosting, #117).
+  const glassKind = prefs.glass ? nativeGlassKind() : null;
+  windowChrome.glass = glassKind !== null;
+  const glass =
+    glassKind === "acrylic"
+      ? { backgroundMaterial: "acrylic", backgroundColor: "#00000000" }
+      : glassKind === "vibrancy"
+      ? { vibrancy: "under-window", visualEffectState: "followWindow", backgroundColor: "#00000000" }
+      : {};
 
   const win = new BrowserWindow({
     ...chrome,
@@ -437,6 +450,7 @@ function createWindow() {
     title: "Freewrite",
     icon: windowIcon,
     backgroundColor: DEFAULT_WINDOW_COLOR,
+    ...glass,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(appRoot, "preload.cjs"),
@@ -500,6 +514,9 @@ function askToClose(win, forQuit) {
 
 // Window backdrop (glass setting). Windows 11 22H2+ draws acrylic behind the
 // page, macOS draws vibrancy; elsewhere the page fakes the look on its own.
+// Glass is chosen when the window is created (see createWindow), so turning
+// it on or off applies after a restart. While a glass window shows another
+// backdrop, the page simply paints over the glass.
 const DEFAULT_WINDOW_COLOR = "#181818";
 
 function nativeGlassKind() {
@@ -511,22 +528,17 @@ function nativeGlassKind() {
   return null;
 }
 
-ipcMain.handle("window:backdrop-support", () => ({ glass: nativeGlassKind() }));
+ipcMain.handle("window:backdrop-support", () => ({
+  glass: nativeGlassKind(),
+  active: windowChrome.glass,
+  saved: readWindowPrefs().glass,
+}));
 
-ipcMain.handle("window:set-backdrop", (event, mode) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
-  const kind = nativeGlassKind();
-  if (!win || win.isDestroyed()) return false;
-  const glass = mode === "glass" && kind !== null;
-  try {
-    if (kind === "acrylic") win.setBackgroundMaterial(glass ? "acrylic" : "none");
-    if (kind === "vibrancy") win.setVibrancy(glass ? "under-window" : null);
-    win.setBackgroundColor(glass ? "#00000000" : DEFAULT_WINDOW_COLOR);
-  } catch (err) {
-    console.warn("Could not change the window backdrop:", err);
-    return false;
-  }
-  return glass;
+// Saves whether the next window gets real glass. Returns true when saved.
+ipcMain.handle("window:set-backdrop", (_event, mode) => {
+  const prefs = readWindowPrefs();
+  prefs.glass = mode === "glass" && nativeGlassKind() !== null;
+  return writeWindowPrefs(prefs);
 });
 
 ipcMain.handle("window:chrome", (event) => {
