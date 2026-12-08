@@ -74,3 +74,5 @@ Freewrite is free software: you can redistribute it and/or modify it under the t
 Freewrite is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [LICENSE](LICENSE) file for details.
 
 Copyright (C) 2026 Loupystudio and the Freewrite contributors.
+
+See also the [Privacy Policy](docs/privacy-policy.md) and [Terms of Service](docs/terms-of-service.md).

@@ -54,6 +54,10 @@ const HOST_UPNP_KEY = "fw_host_upnp";
 const HOST_SECURE_KEY = "fw_host_secure";
 const HOST_CERT_KEY = "fw_host_cert_path";
 const HOST_KEY_KEY = "fw_host_key_path";
+const HOST_DISCORD_PUBLIC_KEY = "fw_host_discord_public";
+const DISCORD_PRESENCE_KEY = "fw_discord_presence";
+const DISCORD_SHOW_PROJECT_KEY = "fw_discord_show_project";
+const DISCORD_SHOW_THEME_KEY = "fw_discord_show_theme";
 
 /**
  * Which line of a dialogue node double-click editing on the canvas changes:
@@ -276,6 +280,20 @@ interface SettingsStoreState {
   setHostCertPath: (value: string) => void;
   hostKeyPath: string;
   setHostKeyPath: (value: string) => void;
+  /** Rooms you host show a Join button on Discord when they have no password. Off by default. */
+  hostDiscordPublic: boolean;
+  setHostDiscordPublic: (value: boolean) => void;
+
+  // Discord (desktop app)
+  /** Show what you're working on in your Discord status. */
+  discordPresence: boolean;
+  setDiscordPresence: (value: boolean) => void;
+  /** Show the project's name, or only "Working on a project". */
+  discordShowProject: boolean;
+  setDiscordShowProject: (value: boolean) => void;
+  /** Small icon: the current theme's logo, with its name on hover. Off by default. */
+  discordShowTheme: boolean;
+  setDiscordShowTheme: (value: boolean) => void;
 }
 
 export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
@@ -550,5 +568,25 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setHostKeyPath: (value) => {
     write(HOST_KEY_KEY, value.trim());
     set({ hostKeyPath: value.trim() });
+  },
+  hostDiscordPublic: readBool(HOST_DISCORD_PUBLIC_KEY, false),
+  setHostDiscordPublic: (value) => {
+    write(HOST_DISCORD_PUBLIC_KEY, String(value));
+    set({ hostDiscordPublic: value });
+  },
+  discordPresence: readBool(DISCORD_PRESENCE_KEY, true),
+  setDiscordPresence: (value) => {
+    write(DISCORD_PRESENCE_KEY, String(value));
+    set({ discordPresence: value });
+  },
+  discordShowProject: readBool(DISCORD_SHOW_PROJECT_KEY, true),
+  setDiscordShowProject: (value) => {
+    write(DISCORD_SHOW_PROJECT_KEY, String(value));
+    set({ discordShowProject: value });
+  },
+  discordShowTheme: readBool(DISCORD_SHOW_THEME_KEY, false),
+  setDiscordShowTheme: (value) => {
+    write(DISCORD_SHOW_THEME_KEY, String(value));
+    set({ discordShowTheme: value });
   },
 }));

@@ -432,6 +432,36 @@ class CollaborationManager {
     else this.doc.getMap("session").delete("graphFlow");
   }
 
+  /** The server this client joined (or last tried to). */
+  public getServerUrl(): string {
+    return this.serverUrl;
+  }
+
+  /**
+   * Discord settings the host shares with the room: the address others can
+   * join with, and whether Discord shows a Join button (rooms without a password).
+   */
+  public getRoomDiscord(): { joinUrl: string | null; public: boolean } {
+    const session = this.doc?.getMap("session");
+    const url = session?.get("discordJoinUrl");
+    return {
+      joinUrl: typeof url === "string" && /^wss?:\/\//i.test(url) ? url : null,
+      public: session?.get("discordPublic") === true,
+    };
+  }
+
+  public setRoomDiscord(value: { joinUrl: string | null; public: boolean }): void {
+    if (!this.doc || !this.can("session")) return;
+    const current = this.getRoomDiscord();
+    if (current.joinUrl === value.joinUrl && current.public === value.public) return;
+    const session = this.doc.getMap("session");
+    this.doc.transact(() => {
+      if (value.joinUrl) session.set("discordJoinUrl", value.joinUrl);
+      else session.delete("discordJoinUrl");
+      session.set("discordPublic", value.public);
+    });
+  }
+
   /** Rooms this person has joined on their own server since starting it (issue #67). */
   private hostedRooms = new Set<string>();
 

@@ -14,6 +14,7 @@ import { ActorsModal } from "../dialogs/ActorsModal";
 import { QuestsModal } from "../dialogs/QuestsModal";
 import { DialogueSimulatorModal } from "../simulation/DialogueSimulatorModal";
 import { CollaborationModal } from "../dialogs/CollaborationModal";
+import { useDiscordStore } from "../../features/discord/discordPresence";
 import { ImportExportModal } from "../dialogs/ImportExportModal";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
@@ -43,6 +44,11 @@ export function AppShell() {
   const [showQuestsModal, setShowQuestsModal] = useState(false);
   const [showSimulatorModal, setShowSimulatorModal] = useState(false);
   const [showCollaborationModal, setShowCollaborationModal] = useState(false);
+  // A Discord invite to a room with a password: the Collaborate dialog asks for it.
+  const discordJoin = useDiscordStore((s) => s.pending);
+  useEffect(() => {
+    if (discordJoin) setShowCollaborationModal(true);
+  }, [discordJoin]);
   const [showImportExportModal, setShowImportExportModal] = useState(false);
   const [importExportTab, setImportExportTab] = useState<"import" | "export">("export");
 
@@ -227,7 +233,14 @@ export function AppShell() {
         <QuestsModal onClose={() => setShowQuestsModal(false)} />
       )}
       {showCollaborationModal && (
-        <CollaborationModal onClose={() => setShowCollaborationModal(false)} />
+        <CollaborationModal
+          key={discordJoin ? `${discordJoin.url}|${discordJoin.room}` : "collaborate"}
+          prefill={discordJoin}
+          onClose={() => {
+            setShowCollaborationModal(false);
+            useDiscordStore.getState().clear();
+          }}
+        />
       )}
       {showSimulatorModal && activeConv && project && (
         <DialogueSimulatorModal

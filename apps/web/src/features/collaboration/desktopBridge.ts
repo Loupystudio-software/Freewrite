@@ -87,6 +87,34 @@ export interface FreewriteDesktop {
   /** Where the page sits on its display, for lining the desktop picture up. */
   getWindowPlacement?: () => Promise<WindowPlacement | null>;
   onWindowPlacement?: (callback: (placement: WindowPlacement) => void) => () => void;
+  /** While hosting: ws:// address on the public IP, for others to join from Discord. */
+  getJoinUrl?: () => Promise<string | null>;
+  /** Discord Rich Presence (features/discord). */
+  getDiscordStatus?: () => Promise<DiscordStatus>;
+  /** Shows the activity on Discord (null clears it); enabled false disconnects. */
+  setDiscordActivity?: (activity: unknown, enabled: boolean) => Promise<DiscordStatus>;
+  /** Answers a friend's "Ask to join": true sends them an invite. */
+  respondToDiscordJoin?: (userId: string, accept: boolean) => Promise<boolean>;
+  /** A Join secret that arrived before the page listened (Discord started the app). */
+  takePendingDiscordJoin?: () => Promise<string | null>;
+  onDiscordJoin?: (callback: (secret: string) => void) => () => void;
+  onDiscordJoinRequest?: (callback: (user: DiscordUser) => void) => () => void;
+  onDiscordStatus?: (callback: (status: DiscordStatus) => void) => () => void;
+}
+
+export interface DiscordStatus {
+  /** The app was built with a Discord application id. */
+  configured: boolean;
+  enabled: boolean;
+  /** Talking to the Discord app right now. */
+  connected: boolean;
+  user: { id: string; username: string } | null;
+}
+
+export interface DiscordUser {
+  id: string;
+  username: string;
+  globalName: string | null;
 }
 
 export interface DesktopWallpaper {
