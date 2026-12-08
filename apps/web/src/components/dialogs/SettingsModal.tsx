@@ -348,14 +348,17 @@ function WindowSettings() {
   const applied = useBackdropStore((b) => b.applied);
   const wallpaperName = useBackdropStore((b) => b.wallpaperName);
   const wallpaperUrl = useBackdropStore((b) => b.wallpaperUrl);
+  const desktopUrl = useBackdropStore((b) => b.desktopUrl);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const glassHint =
     applied === "native"
       ? `Real glass, drawn by ${nativeGlass === "vibrancy" ? "macOS" : "Windows"}.`
-      : nativeGlass && s.glassQuality === "light"
+      : s.glassQuality === "light"
         ? "Light: a painted stand-in, no real blur. Easier on slower computers."
-        : "This system can't blur what's behind the window, so Freewrite paints a stand-in. Real glass needs the desktop app on Windows 11 or macOS.";
+        : desktopUrl
+          ? "Your desktop picture, blurred and lined up with the screen. Windows behind Freewrite don't show through: that needs Windows 11 or macOS."
+          : "This system can't blur what's behind the window, so Freewrite paints a stand-in. Real glass needs the desktop app on Windows 11 or macOS.";
 
   const pickWallpaper = async (file: File | undefined) => {
     if (!file) return;

@@ -1,12 +1,14 @@
 import { create } from "zustand";
 import { useSettingsStore } from "../../stores/settingsStore";
+import type { WindowPlacement } from "../collaboration/desktopBridge";
 
 /**
  * What the page shows behind its canvases, as <html data-backdrop="...">:
  * - absent: the theme's plain background (the default, untouched);
  * - "native": the window itself draws glass (Windows 11 acrylic, macOS vibrancy);
- * - "glass": a painted stand-in for glass, for the browser, Linux, Windows 10
- *   and slower computers;
+ * - "glass": no real blur (browser, Linux, Windows 10, "Light" quality). The
+ *   desktop app shows the desktop picture blurred and lined up with the screen
+ *   where it can find it (Windows, most Linux desktops), else a painted stand-in;
  * - "wallpaper": a picture the user picked.
  * Canvases then get a see-through tint of their theme color (index.css).
  */
@@ -52,6 +54,10 @@ interface BackdropState {
   /** Object URL of the wallpaper picture, kept in IndexedDB on this computer. */
   wallpaperUrl: string | null;
   wallpaperName: string | null;
+  /** Object URL of the desktop picture (desktop app, Windows and Linux). */
+  desktopUrl: string | null;
+  /** Where the page sits on its display, to line the desktop picture up. */
+  placement: WindowPlacement | null;
 }
 
 export const useBackdropStore = create<BackdropState>(() => ({
@@ -59,7 +65,47 @@ export const useBackdropStore = create<BackdropState>(() => ({
   nativeGlass: null,
   wallpaperUrl: null,
   wallpaperName: null,
+  desktopUrl: null,
+  placement: null,
 }));
+
+let desktopKnown = { path: "", mtimeMs: 0 };
+let placementUnsub: (() => void) | null = null;
+
+/** Loads (or refreshes) the desktop picture; drops it when there is none. */
+async function loadDesktopWallpaper(): Promise<void> {
+  const desktop = window.freewriteDesktop;
+  if (!desktop?.getDesktopWallpaper) return;
+  try {
+    const found = await desktop.getDesktopWallpaper(desktopKnown.path, desktopKnown.mtimeMs);
+    const prev = useBackdropStore.getState().desktopUrl;
+    if (!found) {
+      if (prev) URL.revokeObjectURL(prev);
+      desktopKnown = { path: "", mtimeMs: 0 };
+      useBackdropStore.setState({ desktopUrl: null });
+      return;
+    }
+    if (!found.data) return; // unchanged
+    if (prev) URL.revokeObjectURL(prev);
+    desktopKnown = { path: found.path, mtimeMs: found.mtimeMs };
+    useBackdropStore.setState({ desktopUrl: URL.createObjectURL(new Blob([found.data])) });
+  } catch {
+    // Keep whatever we had; the stand-in shows otherwise.
+  }
+}
+
+/** Follows the window around while the desktop picture is shown. */
+function followWindow(on: boolean): void {
+  const desktop = window.freewriteDesktop;
+  if (!on) {
+    placementUnsub?.();
+    placementUnsub = null;
+    return;
+  }
+  if (placementUnsub || !desktop?.onWindowPlacement) return;
+  placementUnsub = desktop.onWindowPlacement((placement) => useBackdropStore.setState({ placement }));
+  desktop.getWindowPlacement?.().then((placement) => useBackdropStore.setState({ placement })).catch(() => {});
+}
 
 function showWallpaper(blob: Blob | null): void {
   const prev = useBackdropStore.getState().wallpaperUrl;
@@ -112,6 +158,12 @@ async function apply(): Promise<void> {
     if (wantNative && nativeOn) applied = "native";
   }
 
+  // Glass without real blur: the desktop picture, where the desktop app finds one.
+  const useDesktop = applied === "glass" && s.glassQuality === "auto" && !!desktop?.getDesktopWallpaper;
+  if (useDesktop) await loadDesktopWallpaper();
+  if (token !== applyToken) return;
+  followWindow(useDesktop);
+
   if (applied) root.dataset.backdrop = applied;
   else delete root.dataset.backdrop;
   useBackdropStore.setState({ applied });
@@ -129,6 +181,10 @@ export function initBackdrop(): void {
     ) {
       void apply();
     }
+  });
+  // The desktop picture may have changed while Freewrite was in the background.
+  window.addEventListener("focus", () => {
+    if (placementUnsub) void loadDesktopWallpaper();
   });
   window.freewriteDesktop
     ?.getBackdropSupport?.()

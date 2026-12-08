@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, dialog, session } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, dialog, session, screen } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -13,6 +13,8 @@ const { createRoomPolicy } = require("../../server/src/roomPolicy.ts");
 const { createPortMapper } = require("./portMapper.cjs");
 // One-click update of installed builds (setup.exe, AppImage).
 const { registerUpdater } = require("./updater.cjs");
+// Desktop picture for the glass setting where real glass isn't available.
+const { readDesktopWallpaper } = require("./desktopWallpaper.cjs");
 // Secure (WSS) hosting: certificate checks and an https listener (issue #17).
 const { loadCertificate, listenSecure, CertificateError } = require("../../server/src/secureHosting.ts");
 
@@ -408,6 +410,7 @@ function createWindow() {
   }
 
   guardUnsavedChanges(win);
+  trackPlacement(win);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("http://") || url.startsWith("https://")) {
@@ -469,6 +472,38 @@ ipcMain.handle("window:set-backdrop", (event, mode) => {
   }
   return glass;
 });
+
+// Glass without real blur shows the desktop picture, lined up with the screen
+// so the window looks see-through. The page asks for the picture (again on
+// focus, cheap when unchanged) and gets where its content sits on the display.
+ipcMain.handle("window:desktop-wallpaper", (_event, knownPath, knownMtime) =>
+  readDesktopWallpaper(knownPath, knownMtime)
+);
+
+function contentPlacement(win) {
+  const content = win.getContentBounds();
+  const display = screen.getDisplayMatching(content).bounds;
+  return {
+    x: content.x - display.x,
+    y: content.y - display.y,
+    displayWidth: display.width,
+    displayHeight: display.height,
+  };
+}
+
+ipcMain.handle("window:placement", (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  return win && !win.isDestroyed() ? contentPlacement(win) : null;
+});
+
+function trackPlacement(win) {
+  const send = () => {
+    if (!win.isDestroyed()) win.webContents.send("window:placement", contentPlacement(win));
+  };
+  for (const name of ["move", "resize", "maximize", "unmaximize", "enter-full-screen", "leave-full-screen"]) {
+    win.on(name, send);
+  }
+}
 
 ipcMain.on("app:unsaved-changes", (event, dirty) => {
   const win = BrowserWindow.fromWebContents(event.sender);

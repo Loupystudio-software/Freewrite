@@ -71,6 +71,28 @@ export interface FreewriteDesktop {
   getBackdropSupport?: () => Promise<{ glass: "acrylic" | "vibrancy" | null }>;
   /** Turns the window's glass on ("glass") or off (anything else); true when glass is on. */
   setBackdrop?: (mode: string) => Promise<boolean>;
+  /**
+   * The desktop picture (Windows, Linux), for glass without real blur. `data`
+   * is null when the caller already has this path and version.
+   */
+  getDesktopWallpaper?: (knownPath?: string, knownMtime?: number) => Promise<DesktopWallpaper | null>;
+  /** Where the page sits on its display, for lining the desktop picture up. */
+  getWindowPlacement?: () => Promise<WindowPlacement | null>;
+  onWindowPlacement?: (callback: (placement: WindowPlacement) => void) => () => void;
+}
+
+export interface DesktopWallpaper {
+  path: string;
+  mtimeMs: number;
+  data: Uint8Array<ArrayBuffer> | null;
+}
+
+export interface WindowPlacement {
+  /** Top left corner of the page, relative to its display. */
+  x: number;
+  y: number;
+  displayWidth: number;
+  displayHeight: number;
 }
 
 export interface DesktopUpdateSupport {

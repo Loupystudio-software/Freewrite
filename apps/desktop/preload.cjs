@@ -27,5 +27,8 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   onUpdateProgress: subscribe("update:progress"),
   getBackdropSupport: () => ipcRenderer.invoke("window:backdrop-support"),
   setBackdrop: (mode) => ipcRenderer.invoke("window:set-backdrop", mode),
+  getDesktopWallpaper: (knownPath, knownMtime) => ipcRenderer.invoke("window:desktop-wallpaper", knownPath, knownMtime),
+  getWindowPlacement: () => ipcRenderer.invoke("window:placement"),
+  onWindowPlacement: subscribe("window:placement"),
   restartToUpdate: () => ipcRenderer.invoke("update:restart"),
 });

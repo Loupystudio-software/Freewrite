@@ -1121,6 +1121,17 @@ fieldset:disabled :is(input, textarea, select) {
   background-position: center;
   filter: blur(var(--fw-wallpaper-blur, 0px));
 }
+/* Desktop picture behind glass without real blur: the size of the display,
+   moved so it lines up with the real desktop, then blurred like acrylic. */
+.fw-backdrop-desktop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(36px) saturate(1.3);
+}
+
 /* Glass stand-in: soft blobs of the theme's colors under a sheen. Plain
    gradients only, no filters, so it costs nothing to draw. */
 .fw-backdrop-glass {
