@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   FileJson,
   Database,
@@ -26,6 +26,8 @@ import { usePastCollaborators, formatDuration } from "../../features/welcome/col
 import { launchSplashLine } from "../../features/welcome/splash";
 import { AmbientBackground } from "./AmbientBackground";
 import { ArtSlot } from "./ArtSlot";
+import { WelcomeIntro, takeIntro, INTRO_DELAY_S } from "./WelcomeIntro";
+import { MascotBurstLayer, type MascotBurstHandle } from "./MascotBurstLayer";
 
 interface Props {
   onNewProject: () => void;
@@ -37,11 +39,20 @@ export function WelcomeScreen({ onNewProject, onOpenCollaboration }: Props) {
   const files = useRecentFiles((s) => s.files);
   const pinned = files.filter((f) => f.pinned).sort((a, b) => (a.pinnedAt ?? 0) - (b.pinnedAt ?? 0));
 
+  const theme = useSettingsStore((s) => s.uiTheme);
+  // The opening intro plays once per launch; the page's entrances wait for it.
+  const [intro, setIntro] = useState(takeIntro);
+  const [introDelay] = useState(() => (intro ? `${INTRO_DELAY_S}s` : "0s"));
+
   return (
-    <div className="flex-1 flex overflow-hidden">
+    <div
+      className={`flex-1 flex overflow-hidden${introDelay !== "0s" ? " fw-intro-played" : ""}${intro ? " fw-intro-running" : ""}`}
+      style={{ "--fw-intro": introDelay } as React.CSSProperties}
+    >
+      {intro && <WelcomeIntro theme={theme} onDone={() => setIntro(false)} />}
       <RecentPanel files={files} />
       <WelcomeCenter onNewProject={onNewProject} onOpenCollaboration={onOpenCollaboration} />
-      <aside className="fw-chrome w-72 bg-fw-panel border-l border-fw-border flex flex-col shrink-0 select-none">
+      <aside className="fw-welcome-panel-right fw-chrome w-72 bg-fw-panel border-l border-fw-border flex flex-col shrink-0 select-none">
         <PanelHeader icon={<Pin size={12} />} title="Pinned" count={pinned.length} />
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
           {pinned.length === 0 ? (
@@ -68,6 +79,11 @@ function PanelHeader({ icon, title, count }: { icon: React.ReactNode; title: str
 
 function EmptyHint({ children }: { children: React.ReactNode }) {
   return <div className="text-xs text-fw-muted text-center mt-6 leading-relaxed px-3">{children}</div>;
+}
+
+/** An entrance delay that also waits for the opening intro. */
+function introDelayed(ms: number): string {
+  return `calc(var(--fw-intro, 0s) + ${ms}ms)`;
 }
 
 function relativeTime(ms: number): string {
@@ -98,7 +114,7 @@ async function openEntry(file: RecentFile, target: HTMLElement) {
 
 function RecentPanel({ files }: { files: RecentFile[] }) {
   return (
-    <aside className="fw-chrome w-64 bg-fw-panel border-r border-fw-border flex flex-col shrink-0 select-none">
+    <aside className="fw-welcome-panel-left fw-chrome w-64 bg-fw-panel border-r border-fw-border flex flex-col shrink-0 select-none">
       <PanelHeader icon={<Clock size={12} />} title="Recent files" count={files.length} />
       <ul className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5">
         {files.length === 0 && <EmptyHint>Projects you open or save show up here.</EmptyHint>}
@@ -111,7 +127,7 @@ function RecentPanel({ files }: { files: RecentFile[] }) {
             onKeyDown={(e) => {
               if (e.key === "Enter") void openEntry(f, e.currentTarget);
             }}
-            style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}
+            style={{ animationDelay: introDelayed(250 + Math.min(i, 12) * 30) }}
             className="fw-welcome-row group flex items-start gap-2 px-2 py-1.5 rounded-sm cursor-pointer text-fw-text hover:bg-fw-bg transition-colors"
             title={`Open ${f.fileName}`}
           >
@@ -168,7 +184,7 @@ function PinnedCard({ file, index }: { file: RecentFile; index: number }) {
       onKeyDown={(e) => {
         if (e.key === "Enter") void openEntry(file, e.currentTarget);
       }}
-      style={{ animationDelay: `${index * 50}ms` }}
+      style={{ animationDelay: introDelayed(250 + index * 50) }}
       className="fw-welcome-card group relative bg-fw-bg border border-fw-border rounded p-2.5 cursor-pointer hover:border-fw-accent transition-colors"
       title={`Open ${file.fileName}`}
     >
@@ -218,7 +234,7 @@ function CollaboratorsPanel() {
       <ol className="p-2 space-y-1.5">
         {top.length === 0 && <EmptyHint>People you write with in a session will be ranked here.</EmptyHint>}
         {top.map((p, i) => (
-          <li key={p.key} className="fw-welcome-row flex items-center gap-2" style={{ animationDelay: `${i * 60}ms` }}>
+          <li key={p.key} className="fw-welcome-row flex items-center gap-2" style={{ animationDelay: introDelayed(400 + i * 60) }}>
             <span className={`w-4 text-[11px] text-center tabular-nums ${i === 0 ? "text-fw-warning font-bold" : "text-fw-muted"}`}>
               {i + 1}
             </span>
@@ -253,6 +269,8 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
   const depth = useRef(0);
   // The content column centers in the space the mascot leaves free.
   const [mascotWidth, setMascotWidth] = useState(0);
+  const burstRef = useRef<MascotBurstHandle>(null);
+  const poke = useCallback((x: number, y: number) => burstRef.current?.play(x, y), []);
 
   const isFileDrag = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
@@ -291,7 +309,8 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
     >
       <AmbientBackground />
 
-      <Mascot theme={theme} onWidth={setMascotWidth} />
+      <MascotBurstLayer ref={burstRef} theme={theme} />
+      <Mascot theme={theme} onWidth={setMascotWidth} onPoke={poke} />
 
       <div
         className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 pb-24"
@@ -308,7 +327,7 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
         </div>
 
 
-        <div className="flex items-center gap-2">
+        <div className="fw-welcome-rise flex items-center gap-2" style={{ animationDelay: introDelayed(250) }}>
           <button
             onClick={(e) => {
               if (guardProjectFiles("new", e.currentTarget)) onNewProject();
@@ -335,7 +354,7 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
             Join a session
           </button>
         </div>
-        <div className="text-[11px] text-fw-muted">or drop a .json project or a .asset database anywhere here</div>
+        <div className="fw-welcome-rise text-[11px] text-fw-muted" style={{ animationDelay: introDelayed(350) }}>or drop a .json project or a .asset database anywhere here</div>
       </div>
 
       <UserName />
@@ -356,7 +375,15 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
  * Art: public/welcome/mascot[-<theme>].png; nothing shows without one.
  * Hidden on narrow windows (CSS), which reports a width of 0.
  */
-function Mascot({ theme, onWidth }: { theme: string; onWidth: (width: number) => void }) {
+function Mascot({
+  theme,
+  onWidth,
+  onPoke,
+}: {
+  theme: string;
+  onWidth: (width: number) => void;
+  onPoke: (x: number, y: number) => void;
+}) {
   const ref = useRef<HTMLButtonElement>(null);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -379,10 +406,11 @@ function Mascot({ theme, onWidth }: { theme: string; onWidth: (width: number) =>
       ref={ref}
       className={`fw-mascot-lean${loaded ? "" : " hidden"}`}
       title="Hi! I'm Freewrite-chan."
-      onClick={() => {
+      onClick={(e) => {
         playUiSound("notify");
         if (isMotionReduced()) return;
-        ref.current?.animate(
+        onPoke(e.clientX, e.clientY);
+        ref.current?.querySelector("img")?.animate(
           [
             { transform: "translateY(0) rotate(0deg)" },
             { transform: "translateY(4px) rotate(0.5deg)", offset: 0.15 },

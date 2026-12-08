@@ -1120,7 +1120,7 @@ fieldset:disabled :is(input, textarea, select) {
 }
 .fw-welcome-bar {
   transform-origin: left;
-  animation: fw-welcome-bar-in 700ms var(--fw-ease-out) both;
+  animation: fw-welcome-bar-in 700ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 500ms) both;
 }
 @keyframes fw-welcome-drop-in {
   from { opacity: 0; transform: scale(0.98); }
@@ -1133,17 +1133,66 @@ fieldset:disabled :is(input, textarea, select) {
     fw-welcome-drop-in 160ms var(--fw-ease-out) both,
     fw-welcome-drop-pulse 1.4s ease-in-out 160ms infinite;
 }
+/* `translate`, not transform, so the hover tilt still applies after it. */
 @keyframes fw-welcome-logo-in {
-  from { opacity: 0; transform: translateY(-10px); }
+  from { opacity: 0; translate: 0 -10px; }
 }
-.fw-welcome-logo {
-  animation: fw-welcome-logo-in 600ms var(--fw-ease-out) both;
+.fw-logo-mark {
+  animation: fw-welcome-logo-in 600ms var(--fw-ease-out) var(--fw-intro, 0s) both;
 }
+.fw-logo-word {
+  animation: fw-welcome-word-in 500ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 150ms) both;
+}
+@keyframes fw-welcome-word-in {
+  from { opacity: 0; transform: translateX(-14px); }
+}
+@keyframes fw-welcome-rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.fw-welcome-rise { animation: fw-welcome-rise-in 500ms var(--fw-ease-out) both; }
+@keyframes fw-welcome-panel-left-in {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes fw-welcome-panel-right-in {
+  from { opacity: 0; transform: translateX(24px); }
+}
+.fw-welcome-panel-left { animation: fw-welcome-panel-left-in 500ms var(--fw-ease-out) var(--fw-intro, 0s) both; }
+.fw-welcome-panel-right { animation: fw-welcome-panel-right-in 500ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 80ms) both; }
+
+/* Opening intro (components/welcome/WelcomeIntro.tsx). While it runs, the row
+   holding the logo stays put and the mark itself waits for the flying logo. */
+.fw-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fw-intro-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--fw-bg));
+}
+[data-theme="frutiger"] .fw-intro-backdrop {
+  background: linear-gradient(180deg, #bfe6ff 0%, #e3f5ff 55%, #c8f0c0 100%);
+}
+.fw-intro-logo {
+  position: relative;
+  width: 14rem;
+  height: 14rem;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.fw-intro-played .fw-logo-mark { animation: none; }
+.fw-intro-running .fw-logo-mark { visibility: hidden; }
+[data-theme="pc98"] .fw-intro-logo img { image-rendering: pixelated; }
 @keyframes fw-welcome-name-in {
   from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
 }
-.fw-welcome-splash { animation: fw-welcome-name-in 500ms var(--fw-ease-out) 150ms both; }
-.fw-welcome-name { animation: fw-welcome-name-in 600ms var(--fw-ease-out) 250ms both; }
+.fw-welcome-splash { animation: fw-welcome-name-in 500ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 350ms) both; }
+.fw-welcome-name { animation: fw-welcome-name-in 600ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 450ms) both; }
 
 /* Mascot (Freewrite-chan) leaning in from the bottom right, cropped by the
    edge. Art goes in public/welcome/; styled per theme below. */
@@ -1152,17 +1201,43 @@ fieldset:disabled :is(input, textarea, select) {
   50% { transform: translateY(-6px) rotate(-0.6deg); }
 }
 @keyframes fw-mascot-in {
-  from { opacity: 0; translate: 40px 60px; }
+  from { opacity: 0; transform: translate(40px, 60px); }
 }
 .fw-mascot-lean {
   position: absolute;
   right: 3%;
   height: 88%;
   bottom: -19%;
-  z-index: 1;
+  /* Above the full-window burst layer (z 45), under modals (z 50). */
+  z-index: 46;
   cursor: pointer;
   outline: none;
-  animation: fw-mascot-in 700ms var(--fw-ease-out) 200ms both;
+  animation: fw-mascot-in 700ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 200ms) both;
+  transition: translate 450ms var(--fw-ease-spring);
+}
+/* Hover: she rises into full view (19% of the area = 21.6% of her height). */
+.fw-mascot-lean:hover { translate: 0 -21.6%; }
+[data-theme="pc98"] .fw-mascot-lean { transition-timing-function: steps(4, end); }
+
+.fw-burst-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fw-burst-wave {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  -webkit-mask-image: radial-gradient(closest-side, transparent 55%, #000 88%, #000 100%);
+  mask-image: radial-gradient(closest-side, transparent 55%, #000 88%, #000 100%);
+}
+.fw-burst-wave-stepped {
+  border-radius: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 0, 50% 6%, 6% 50%, 50% 94%, 94% 50%, 50% 6%);
 }
 .fw-mascot-lean:active { scale: 1; }
 .fw-mascot-lean:focus-visible { filter: drop-shadow(0 0 0 2px rgb(var(--fw-accent))); }
@@ -1197,4 +1272,5 @@ fieldset:disabled :is(input, textarea, select) {
 [data-theme="pc98"] .fw-logo-mark { image-rendering: pixelated; }
 [data-theme="pc98"] .fw-welcome-logo:hover .fw-logo-mark { transform: none; }
 
-[data-reduced-motion] .fw-ambient { display: none; }
+[data-reduced-motion] .fw-ambient,
+[data-reduced-motion] .fw-burst-layer { display: none; }
