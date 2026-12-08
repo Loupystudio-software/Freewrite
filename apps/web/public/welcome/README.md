@@ -5,7 +5,7 @@ them up without code changes. Missing files fall back to placeholders.
 
 | File | Used for |
 | --- | --- |
-| `logo.png` | Logo mark near the center (default theme and fallback) |
+| `logo.png` | Logo mark near the center: neutral white, used by the default theme and any theme without its own |
 | `logo-<theme>.png` | Logo for one theme only (optional) |
 | `mascot.png` | Mascot, every theme (styled per theme in index.css) |
 | `mascot-<theme>.png` | Mascot for one theme only (optional) |
