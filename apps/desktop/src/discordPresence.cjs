@@ -12,7 +12,7 @@ const { registerDiscordLaunch } = require("./discordLaunch.cjs");
 // assets must be named freewrite, freewrite_98, freewrite_aero,
 // freewrite_simple_b and freewrite_simple_w.
 // FREEWRITE_DISCORD_CLIENT_ID overrides it, e.g. to test another application.
-const DISCORD_CLIENT_ID = "";
+const DISCORD_CLIENT_ID = "1579880007470424207";
 
 function clientId() {
   const id = String(process.env.FREEWRITE_DISCORD_CLIENT_ID || DISCORD_CLIENT_ID).trim();
