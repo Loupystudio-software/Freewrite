@@ -10,6 +10,7 @@ export function ArtSlot({
   className,
   fallback,
   onClick,
+  onLoad,
   title,
 }: {
   sources: string[];
@@ -17,6 +18,7 @@ export function ArtSlot({
   className?: string;
   fallback: React.ReactNode;
   onClick?: () => void;
+  onLoad?: () => void;
   title?: string;
 }) {
   const key = sources.join("|");
@@ -32,6 +34,7 @@ export function ArtSlot({
       draggable={false}
       className={className}
       onClick={onClick}
+      onLoad={onLoad}
       onError={() => setIndex((i) => i + 1)}
     />
   );

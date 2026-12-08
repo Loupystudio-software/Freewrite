@@ -1145,36 +1145,45 @@ fieldset:disabled :is(input, textarea, select) {
 .fw-welcome-splash { animation: fw-welcome-name-in 500ms var(--fw-ease-out) 150ms both; }
 .fw-welcome-name { animation: fw-welcome-name-in 600ms var(--fw-ease-out) 250ms both; }
 
-/* Mascot: idle breathing, styled per theme. Art goes in public/welcome/. */
+/* Mascot (Freewrite-chan) leaning in from the bottom right, cropped by the
+   edge. Art goes in public/welcome/; styled per theme below. */
 @keyframes fw-mascot-idle {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(-0.6deg); }
 }
-.fw-mascot-slot {
-  display: block;
+@keyframes fw-mascot-in {
+  from { opacity: 0; translate: 40px 60px; }
+}
+.fw-mascot-lean {
+  position: absolute;
+  right: 3%;
+  height: 88%;
+  bottom: -19%;
+  z-index: 1;
   cursor: pointer;
-  border-radius: 9999px;
   outline: none;
+  animation: fw-mascot-in 700ms var(--fw-ease-out) 200ms both;
 }
-.fw-mascot-slot:active { scale: 1; }
-.fw-mascot-slot:focus-visible { box-shadow: 0 0 0 2px rgb(var(--fw-accent)); }
+.fw-mascot-lean:active { scale: 1; }
+.fw-mascot-lean:focus-visible { filter: drop-shadow(0 0 0 2px rgb(var(--fw-accent))); }
+@media (max-width: 1150px), (max-height: 560px) {
+  .fw-mascot-lean { display: none; }
+}
 .fw-mascot {
-  animation: fw-mascot-idle 3.6s ease-in-out infinite;
-  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.35));
+  display: block;
+  transform-origin: 50% 100%;
+  animation: fw-mascot-idle 4.2s ease-in-out infinite;
+  filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.4));
+  transition: filter 300ms ease;
 }
-.fw-mascot-placeholder {
-  background: rgb(var(--fw-panel) / 0.6);
-  filter: none;
+.fw-mascot-lean:hover .fw-mascot {
+  filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.4)) drop-shadow(0 0 14px rgb(var(--fw-accent) / 0.35));
 }
-.fw-mascot-slot:hover .fw-mascot-placeholder {
-  border-color: rgb(var(--fw-accent));
-  color: rgb(var(--fw-accent));
-}
-[data-theme-mode="light"] .fw-mascot { filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.15)); }
+[data-theme-mode="light"] .fw-mascot { filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.18)); }
 [data-theme="frutiger"] .fw-mascot { filter: drop-shadow(0 0 18px rgb(255 255 255 / 0.9)) drop-shadow(0 8px 12px rgb(14 165 233 / 0.35)); }
 [data-theme="gradients"] .fw-mascot { filter: drop-shadow(0 0 22px rgb(139 92 246 / 0.45)); }
-[data-theme="minimalist"] .fw-mascot { filter: grayscale(0.6); animation: none; }
-[data-theme="focused"] .fw-mascot { filter: sepia(0.35) saturate(0.85) drop-shadow(0 8px 12px rgb(0 0 0 / 0.4)); }
+[data-theme="minimalist"] .fw-mascot { filter: none; animation: none; }
+[data-theme="focused"] .fw-mascot { filter: sepia(0.3) saturate(0.85) drop-shadow(0 8px 12px rgb(0 0 0 / 0.4)); }
 [data-theme="pc98"] .fw-mascot { image-rendering: pixelated; filter: none; animation-timing-function: steps(2); }
 
 /* Logo mark: one PNG per theme in public/welcome/, a slow shimmer on hover. */

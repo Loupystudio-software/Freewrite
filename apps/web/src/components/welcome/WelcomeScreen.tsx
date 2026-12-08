@@ -13,7 +13,6 @@ import {
   FileText,
   MapPin,
   Download,
-  Sparkles,
   Pencil,
 } from "lucide-react";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -252,7 +251,8 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
   const theme = useSettingsStore((s) => s.uiTheme);
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
-  const mascotRef = useRef<HTMLButtonElement>(null);
+  // The content column centers in the space the mascot leaves free.
+  const [mascotWidth, setMascotWidth] = useState(0);
 
   const isFileDrag = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
@@ -291,7 +291,12 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
     >
       <AmbientBackground />
 
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 pb-24">
+      <Mascot theme={theme} onWidth={setMascotWidth} />
+
+      <div
+        className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 pb-24"
+        style={{ paddingRight: mascotWidth ? mascotWidth + 32 : undefined }}
+      >
         <div className="fw-welcome-logo flex items-center gap-4">
           <ArtSlot
             sources={[`./welcome/logo-${theme}.png`, "./welcome/logo.png"]}
@@ -302,38 +307,6 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
           <span className="fw-logo-word text-4xl font-bold tracking-tight text-fw-text">Freewrite</span>
         </div>
 
-        <button
-          type="button"
-          ref={mascotRef}
-          className="fw-mascot-slot"
-          onClick={() => {
-            playUiSound("notify");
-            if (isMotionReduced()) return;
-            mascotRef.current?.animate(
-              [
-                { transform: "translateY(0) scale(1, 1)" },
-                { transform: "translateY(2px) scale(1.06, 0.92)", offset: 0.15 },
-                { transform: "translateY(-18px) scale(0.96, 1.05)", offset: 0.45 },
-                { transform: "translateY(0) scale(1.04, 0.96)", offset: 0.8 },
-                { transform: "translateY(0) scale(1, 1)" },
-              ],
-              { duration: 520, easing: "ease-out" }
-            );
-          }}
-          title="Hello!"
-        >
-          <ArtSlot
-            sources={[`./welcome/mascot-${theme}.png`, "./welcome/mascot.png"]}
-            alt="Freewrite mascot"
-            className="fw-mascot h-44 w-auto object-contain"
-            fallback={
-              <span className="fw-mascot fw-mascot-placeholder flex flex-col items-center justify-center gap-1 w-40 h-40 rounded-full border-2 border-dashed border-fw-border text-fw-muted">
-                <Sparkles size={22} />
-                <span className="text-[11px] uppercase tracking-wider">Mascot</span>
-              </span>
-            }
-          />
-        </button>
 
         <div className="flex items-center gap-2">
           <button
@@ -375,6 +348,60 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
         </div>
       )}
     </main>
+  );
+}
+
+/**
+ * Freewrite-chan leaning in from the bottom right edge, cropped by it.
+ * Art: public/welcome/mascot[-<theme>].png; nothing shows without one.
+ * Hidden on narrow windows (CSS), which reports a width of 0.
+ */
+function Mascot({ theme, onWidth }: { theme: string; onWidth: (width: number) => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !loaded) {
+      onWidth(0);
+      return;
+    }
+    const observer = new ResizeObserver(() => onWidth(el.offsetWidth));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      onWidth(0);
+    };
+  }, [loaded, onWidth]);
+
+  return (
+    <button
+      type="button"
+      ref={ref}
+      className={`fw-mascot-lean${loaded ? "" : " hidden"}`}
+      title="Hi! I'm Freewrite-chan."
+      onClick={() => {
+        playUiSound("notify");
+        if (isMotionReduced()) return;
+        ref.current?.animate(
+          [
+            { transform: "translateY(0) rotate(0deg)" },
+            { transform: "translateY(4px) rotate(0.5deg)", offset: 0.15 },
+            { transform: "translateY(-22px) rotate(-2deg)", offset: 0.45 },
+            { transform: "translateY(0) rotate(0.5deg)", offset: 0.8 },
+            { transform: "translateY(0) rotate(0deg)" },
+          ],
+          { duration: 560, easing: "ease-out" }
+        );
+      }}
+    >
+      <ArtSlot
+        sources={[`./welcome/mascot-${theme}.png`, "./welcome/mascot.png"]}
+        alt="Freewrite-chan, the Freewrite mascot"
+        className="fw-mascot h-full w-auto"
+        onLoad={() => setLoaded(true)}
+        fallback={null}
+      />
+    </button>
   );
 }
 
