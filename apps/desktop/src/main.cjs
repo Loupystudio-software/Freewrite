@@ -662,9 +662,49 @@ function setupEmbedReferer() {
   });
 }
 
+// Website sections (#109) frame other sites. A site that refuses frames
+// (X-Frame-Options, or CSP frame-ancestors) only leaves a blank frame, and the
+// page can't read those headers, so report them: the section then shows a link
+// card. Redirects are followed back to the URL the frame asked for.
+const frameRedirects = new Map();
+
+function refusesFraming(headers) {
+  const get = (name) => {
+    const key = Object.keys(headers || {}).find((k) => k.toLowerCase() === name);
+    return key ? [].concat(headers[key]).join(",") : "";
+  };
+  const xfo = get("x-frame-options").toLowerCase();
+  if (/\b(deny|sameorigin)\b/.test(xfo)) return true;
+  const csp = get("content-security-policy");
+  const ancestors = /(?:^|[;,])\s*frame-ancestors\s+([^;,]*)/i.exec(csp);
+  if (!ancestors) return false;
+  const sources = ancestors[1].trim().split(/\s+/);
+  // Our page is file:// (or the dev server): only a bare * lets it in.
+  return !sources.includes("*");
+}
+
+function setupEmbedWatch() {
+  const filter = { urls: ["http://*/*", "https://*/*"] };
+  session.defaultSession.webRequest.onBeforeRedirect(filter, (details) => {
+    if (details.resourceType !== "subFrame") return;
+    const origin = frameRedirects.get(details.url) || details.url;
+    frameRedirects.set(details.redirectURL, origin);
+    if (frameRedirects.size > 200) frameRedirects.delete(frameRedirects.keys().next().value);
+  });
+  session.defaultSession.webRequest.onHeadersReceived(filter, (details, callback) => {
+    callback({});
+    if (details.resourceType !== "subFrame" || !refusesFraming(details.responseHeaders)) return;
+    const url = frameRedirects.get(details.url) || details.url;
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send("embed:blocked", { url });
+    }
+  });
+}
+
 app.whenReady().then(() => {
   setupCertificateVerification();
   setupEmbedReferer();
+  setupEmbedWatch();
   createWindow();
 
   app.on("activate", () => {

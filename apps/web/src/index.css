@@ -1412,3 +1412,13 @@ fieldset:disabled :is(input, textarea, select) {
 .fw-idle-still > span {
   opacity: 0.6;
 }
+
+/* Music sections (#115): abcjs draws with currentColor; the playing notes light up. */
+.fw-abc-paper svg {
+  max-width: 100%;
+}
+.fw-abc-paper .fw-abc-playing,
+.fw-abc-paper .fw-abc-playing path {
+  fill: rgb(var(--fw-accent));
+  stroke: rgb(var(--fw-accent));
+}

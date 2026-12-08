@@ -36,6 +36,10 @@ export const DocumentSectionTypeSchema = z.enum([
   "conversation",
   /** Shows a relationship graph (target id in linkedEntityIds[0]; "project" = the whole project). GDDs only. */
   "relationships",
+  /** Embeds a website (URL in content, frame height in metadata.height). Never exported. */
+  "website",
+  /** Music notation in ABC (content), with a rendered score preview. GDDs only. Never exported. */
+  "music",
 ]);
 
 /** Section types that show another file instead of Markdown. */

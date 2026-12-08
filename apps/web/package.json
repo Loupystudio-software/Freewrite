@@ -13,6 +13,7 @@
     "@freewrite/core": "workspace:*",
     "@hocuspocus/provider": "^4.8.0",
     "@xyflow/react": "^13.0.2",
+    "abcjs": "^6.7.3",
     "lucide-react": "^0.400.0",
     "perfect-freehand": "^1.2.3",
     "react": "^18.3.0",
