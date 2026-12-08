@@ -67,9 +67,12 @@ export interface FreewriteDesktop {
   onUpdateProgress?: (callback: (progress: { percent: number; transferred: number; total: number }) => void) => () => void;
   /** Quits (asking about unsaved changes as usual), installs and starts the new version. */
   restartToUpdate?: () => Promise<boolean>;
-  /** Which real glass the window can draw behind the page, or null (Linux, Windows 10). */
-  getBackdropSupport?: () => Promise<{ glass: "acrylic" | "vibrancy" | null }>;
-  /** Turns the window's glass on ("glass") or off (anything else); true when glass is on. */
+  /**
+   * Which real glass the window can draw behind the page, or null (Linux,
+   * Windows 10); whether this run's window has it, and the saved choice.
+   */
+  getBackdropSupport?: () => Promise<{ glass: "acrylic" | "vibrancy" | null; active?: boolean; saved?: boolean }>;
+  /** Saves real glass on ("glass") or off for the next start; true when saved. */
   setBackdrop?: (mode: string) => Promise<boolean>;
   /** Title bar state: applied this run, saved for the next start, maximized now. */
   getWindowChrome?: () => Promise<{ hideTitleBar: boolean; savedHideTitleBar: boolean; maximized: boolean }>;

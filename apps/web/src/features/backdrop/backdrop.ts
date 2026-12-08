@@ -5,7 +5,9 @@ import type { WindowPlacement } from "../collaboration/desktopBridge";
 /**
  * What the page shows behind its canvases, as <html data-backdrop="...">:
  * - absent: the theme's plain background (the default, untouched);
- * - "native": the window itself draws glass (Windows 11 acrylic, macOS vibrancy);
+ * - "native": the window itself draws glass (Windows 11 acrylic, macOS vibrancy).
+ *   The window gets its glass when it is created, so switching it on or off
+ *   applies after a restart; until then the "glass" fallback below shows;
  * - "glass": no real blur (browser, Linux, Windows 10, "Light" quality). The
  *   desktop app shows the desktop picture blurred and lined up with the screen
  *   where it can find it (Windows, most Linux desktops), else a painted stand-in;
@@ -51,6 +53,10 @@ interface BackdropState {
   applied: AppliedBackdrop;
   /** Real glass the desktop window can draw, if any. */
   nativeGlass: "acrylic" | "vibrancy" | null;
+  /** This run's window was created with real glass. */
+  nativeActive: boolean;
+  /** Real glass saved for the next start. */
+  nativeSaved: boolean;
   /** Object URL of the wallpaper picture, kept in IndexedDB on this computer. */
   wallpaperUrl: string | null;
   wallpaperName: string | null;
@@ -63,6 +69,8 @@ interface BackdropState {
 export const useBackdropStore = create<BackdropState>(() => ({
   applied: null,
   nativeGlass: null,
+  nativeActive: false,
+  nativeSaved: false,
   wallpaperUrl: null,
   wallpaperName: null,
   desktopUrl: null,
@@ -128,7 +136,6 @@ export async function clearWallpaper(): Promise<void> {
   showWallpaper(null);
 }
 
-let nativeOn = false;
 let applyToken = 0;
 
 async function apply(): Promise<void> {
@@ -136,7 +143,7 @@ async function apply(): Promise<void> {
   const s = useSettingsStore.getState();
   const root = document.documentElement;
   const desktop = window.freewriteDesktop;
-  const { nativeGlass } = useBackdropStore.getState();
+  const { nativeGlass, nativeActive, nativeSaved } = useBackdropStore.getState();
 
   root.style.setProperty("--fw-backdrop-tint", String(s.backdropTint));
   root.style.setProperty("--fw-wallpaper-blur", `${s.wallpaperBlur}px`);
@@ -145,21 +152,25 @@ async function apply(): Promise<void> {
   let applied: AppliedBackdrop = null;
   if (s.backdrop === "wallpaper") applied = "wallpaper";
   else if (s.backdrop === "glass") applied = "glass";
+  // Real glass only where this window was created with it (never switched on
+  // a live window: that leaves ghost frames on Windows 11, #117).
+  if (wantNative && nativeActive) applied = "native";
 
-  // Only talk to the window when its glass has to change, so the default
-  // setting never touches it.
-  if (desktop?.setBackdrop && (wantNative || nativeOn)) {
+  // Save the choice for the next start, only when it changes, so the default
+  // setting never touches the window prefs.
+  if (desktop?.setBackdrop && nativeGlass !== null && wantNative !== nativeSaved) {
     try {
-      nativeOn = await desktop.setBackdrop(wantNative ? "glass" : "plain");
+      if (await desktop.setBackdrop(wantNative ? "glass" : "plain")) {
+        useBackdropStore.setState({ nativeSaved: wantNative });
+      }
     } catch {
-      nativeOn = false;
+      // Stays as saved; the setting still applies to the page.
     }
     if (token !== applyToken) return;
-    if (wantNative && nativeOn) applied = "native";
   }
 
   // Glass without real blur: the desktop picture, where the desktop app finds one.
-  const useDesktop = applied === "glass" && s.glassQuality === "auto" && !!desktop?.getDesktopWallpaper;
+  const useDesktop = applied === "glass" && s.glassQuality !== "light" && !!desktop?.getDesktopWallpaper;
   if (useDesktop) await loadDesktopWallpaper();
   if (token !== applyToken) return;
   followWindow(useDesktop);
@@ -189,7 +200,11 @@ export function initBackdrop(): void {
   window.freewriteDesktop
     ?.getBackdropSupport?.()
     .then((support) => {
-      useBackdropStore.setState({ nativeGlass: support?.glass ?? null });
+      useBackdropStore.setState({
+        nativeGlass: support?.glass ?? null,
+        nativeActive: support?.active === true,
+        nativeSaved: support?.saved === true,
+      });
       if (support?.glass) void apply();
     })
     .catch(() => {});

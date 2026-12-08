@@ -340,18 +340,31 @@ function LocalTab() {
   );
 }
 
+/** Restarts the desktop app to apply window settings, once nothing is unsaved. */
+function restartForWindowSettings() {
+  if (useProjectStore.getState().isDirty) {
+    toast("Save your project first, then restart.", "error");
+    return;
+  }
+  void window.freewriteDesktop?.relaunch?.();
+}
+
+function RestartNowButton() {
+  return (
+    <button
+      onClick={restartForWindowSettings}
+      className="px-2 py-1 rounded border border-fw-accent/60 text-xs text-fw-text hover:border-fw-accent transition-colors"
+    >
+      Restart now
+    </button>
+  );
+}
+
 /** Desktop app only: hide the system title bar (applies after a restart). */
 function TitleBarRow() {
   const { available, hidden, saved } = useWindowChrome();
   if (!available) return null;
   const pending = saved !== hidden;
-  const restart = () => {
-    if (useProjectStore.getState().isDirty) {
-      toast("Save your project first, then restart.", "error");
-      return;
-    }
-    void window.freewriteDesktop?.relaunch?.();
-  };
   return (
     <Row
       label="Hide the title bar"
@@ -364,14 +377,7 @@ function TitleBarRow() {
       }
       htmlFor="set-hide-title-bar"
     >
-      {pending && (
-        <button
-          onClick={restart}
-          className="px-2 py-1 rounded border border-fw-accent/60 text-xs text-fw-text hover:border-fw-accent transition-colors"
-        >
-          Restart now
-        </button>
-      )}
+      {pending && <RestartNowButton />}
       <Toggle
         id="set-hide-title-bar"
         checked={saved}
@@ -395,17 +401,23 @@ const BACKDROPS: { id: BackdropMode; label: string; description: string }[] = [
 function WindowSettings() {
   const s = useSettingsStore();
   const nativeGlass = useBackdropStore((b) => b.nativeGlass);
+  const nativeActive = useBackdropStore((b) => b.nativeActive);
   const applied = useBackdropStore((b) => b.applied);
   const wallpaperName = useBackdropStore((b) => b.wallpaperName);
   const wallpaperUrl = useBackdropStore((b) => b.wallpaperUrl);
   const desktopUrl = useBackdropStore((b) => b.desktopUrl);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const glassHint =
-    applied === "native"
+  // Real glass is set up when the window opens, so it waits for a restart.
+  const glassPending = nativeGlass !== null && s.glassQuality === "auto" && !nativeActive;
+  const glassHint = glassPending
+    ? `Real glass, drawn by ${nativeGlass === "vibrancy" ? "macOS" : "Windows"}, applies when Freewrite restarts.`
+    : applied === "native"
       ? `Real glass, drawn by ${nativeGlass === "vibrancy" ? "macOS" : "Windows"}.`
       : s.glassQuality === "light"
         ? "Light: a painted stand-in, no real blur. Easier on slower computers."
+        : desktopUrl && s.glassQuality === "desktop"
+          ? "Your desktop picture, blurred and lined up with the screen. Windows behind Freewrite don't show through."
         : desktopUrl
           ? "Your desktop picture, blurred and lined up with the screen. Windows behind Freewrite don't show through: that needs Windows 11 or macOS."
           : "This system can't blur what's behind the window, so Freewrite paints a stand-in. Real glass needs the desktop app on Windows 11 or macOS.";
@@ -456,6 +468,7 @@ function WindowSettings() {
       </div>
       {s.backdrop === "glass" && (
         <Row label="Glass effect" hint={glassHint} htmlFor="set-glass-quality">
+          {glassPending && <RestartNowButton />}
           <select
             id="set-glass-quality"
             value={s.glassQuality}
@@ -463,6 +476,9 @@ function WindowSettings() {
             className={selectClass}
           >
             <option value="auto">Best available</option>
+            {(nativeGlass === "acrylic" || s.glassQuality === "desktop") && (
+              <option value="desktop">Desktop picture</option>
+            )}
             <option value="light">Light (no blur)</option>
           </select>
         </Row>
