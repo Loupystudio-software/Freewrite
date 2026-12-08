@@ -5,6 +5,7 @@ import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { SettingsModal } from "../dialogs/SettingsModal";
+import { useSettingsStore } from "../../stores/settingsStore";
 import {
   collaborationManager,
   type ConnectionState,
@@ -43,6 +44,7 @@ export function TopBar({
     (project?.sequencer?.shortcuts.length ?? 0);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const titleCentered = useSettingsStore((s) => s.titleCentered);
   // In a collaboration session only the host and managers can save (issue #78).
   const canUseFiles = useCanUseProjectFiles();
   const hostOnly = canUseFiles ? "" : " fw-host-only";
@@ -124,8 +126,8 @@ export function TopBar({
     }
   };
 
-  return (
-    <div className="fw-chrome h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0">
+  const title = (
+    <>
       <img
         src="./freewrite.png"
         alt="Freewrite"
@@ -158,9 +160,11 @@ export function TopBar({
       {saveStatus !== "none" && (
         <span className={`text-xs ml-1 ${saveColor()}`}>{saveLabel()}</span>
       )}
+    </>
+  );
 
-      <div className="flex-1" />
-
+  const actions = (
+    <>
       {/* Main Action Shortcuts */}
       {project && (
         <div className="flex items-center gap-1.5 mr-2">
@@ -324,16 +328,39 @@ export function TopBar({
           <Settings size={15} className="transition-transform duration-300 hover:rotate-45" />
         </button>
       </div>
+    </>
+  );
 
-      {settingsOpen && (
-        <SettingsModal
-          onClose={() => setSettingsOpen(false)}
-          onOpenCollaboration={() => {
-            setSettingsOpen(false);
-            onOpenCollaboration();
-          }}
-        />
-      )}
+  const settingsModal = settingsOpen && (
+    <SettingsModal
+      onClose={() => setSettingsOpen(false)}
+      onOpenCollaboration={() => {
+        setSettingsOpen(false);
+        onOpenCollaboration();
+      }}
+    />
+  );
+
+  // Setting "Center the project name": logo, name and save state in the middle
+  // of the bar. The grid keeps them centered on the window while the buttons
+  // fit, and lets them slide left when the window is too narrow.
+  if (titleCentered) {
+    return (
+      <div className="fw-chrome h-10 bg-fw-panel border-b border-fw-border grid grid-cols-[1fr_auto_1fr] items-center px-3 gap-3 select-none shrink-0">
+        <div aria-hidden />
+        <div className="flex items-center gap-3 whitespace-nowrap">{title}</div>
+        <div className="flex items-center justify-end gap-3 min-[1180px]:whitespace-nowrap">{actions}</div>
+        {settingsModal}
+      </div>
+    );
+  }
+
+  return (
+    <div className="fw-chrome h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0">
+      {title}
+      <div className="flex-1" />
+      {actions}
+      {settingsModal}
     </div>
   );
 }

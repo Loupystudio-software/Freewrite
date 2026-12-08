@@ -67,6 +67,10 @@ export interface FreewriteDesktop {
   onUpdateProgress?: (callback: (progress: { percent: number; transferred: number; total: number }) => void) => () => void;
   /** Quits (asking about unsaved changes as usual), installs and starts the new version. */
   restartToUpdate?: () => Promise<boolean>;
+  /** Which real glass the window can draw behind the page, or null (Linux, Windows 10). */
+  getBackdropSupport?: () => Promise<{ glass: "acrylic" | "vibrancy" | null }>;
+  /** Turns the window's glass on ("glass") or off (anything else); true when glass is on. */
+  setBackdrop?: (mode: string) => Promise<boolean>;
 }
 
 export interface DesktopUpdateSupport {

@@ -383,7 +383,7 @@ function createWindow() {
     minHeight: 680,
     title: "Freewrite",
     icon: windowIcon,
-    backgroundColor: "#181818",
+    backgroundColor: DEFAULT_WINDOW_COLOR,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(appRoot, "preload.cjs"),
@@ -438,6 +438,37 @@ function askToClose(win, forQuit) {
   win.focus();
   win.webContents.send("app:close-requested");
 }
+
+// Window backdrop (glass setting). Windows 11 22H2+ draws acrylic behind the
+// page, macOS draws vibrancy; elsewhere the page fakes the look on its own.
+const DEFAULT_WINDOW_COLOR = "#181818";
+
+function nativeGlassKind() {
+  if (process.platform === "darwin") return "vibrancy";
+  if (process.platform === "win32") {
+    const build = Number(require("os").release().split(".")[2] || 0);
+    if (build >= 22621) return "acrylic";
+  }
+  return null;
+}
+
+ipcMain.handle("window:backdrop-support", () => ({ glass: nativeGlassKind() }));
+
+ipcMain.handle("window:set-backdrop", (event, mode) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const kind = nativeGlassKind();
+  if (!win || win.isDestroyed()) return false;
+  const glass = mode === "glass" && kind !== null;
+  try {
+    if (kind === "acrylic") win.setBackgroundMaterial(glass ? "acrylic" : "none");
+    if (kind === "vibrancy") win.setVibrancy(glass ? "under-window" : null);
+    win.setBackgroundColor(glass ? "#00000000" : DEFAULT_WINDOW_COLOR);
+  } catch (err) {
+    console.warn("Could not change the window backdrop:", err);
+    return false;
+  }
+  return glass;
+});
 
 ipcMain.on("app:unsaved-changes", (event, dirty) => {
   const win = BrowserWindow.fromWebContents(event.sender);

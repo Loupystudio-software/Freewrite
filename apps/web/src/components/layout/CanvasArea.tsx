@@ -37,7 +37,7 @@ export function CanvasArea({
   if (!project) {
     return (
       <div
-        className="flex-1 relative overflow-hidden"
+        className="fw-backdrop-tinted flex-1 relative overflow-hidden"
         style={{
           backgroundImage: `
             linear-gradient(to right, #262626 1px, transparent 1px),
@@ -84,7 +84,7 @@ export function CanvasArea({
   if (!activeConv) {
     return (
       <div
-        className="flex-1 relative overflow-hidden"
+        className="fw-backdrop-tinted flex-1 relative overflow-hidden"
         style={{
           backgroundImage: `
             linear-gradient(to right, #262626 1px, transparent 1px),

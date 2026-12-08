@@ -90,7 +90,7 @@ export function RelationshipGraphEditor({ graphId, project }: { graphId: string;
   const title = isProjectGraph ? "Project relationships" : saved?.title ?? "Relationships";
 
   return (
-    <div className="flex-1 relative overflow-hidden" style={{ background: "rgb(var(--fw-canvas))" }}>
+    <div className="fw-backdrop-tinted flex-1 relative overflow-hidden" style={{ background: "rgb(var(--fw-canvas))" }}>
       <RelationshipGraphCanvas
         data={filtered}
         styles={project.relationshipStyles}

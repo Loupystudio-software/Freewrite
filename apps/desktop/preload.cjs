@@ -25,5 +25,7 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   getUpdateSupport: () => ipcRenderer.invoke("update:support"),
   downloadUpdate: (tag) => ipcRenderer.invoke("update:download", tag),
   onUpdateProgress: subscribe("update:progress"),
+  getBackdropSupport: () => ipcRenderer.invoke("window:backdrop-support"),
+  setBackdrop: (mode) => ipcRenderer.invoke("window:set-backdrop", mode),
   restartToUpdate: () => ipcRenderer.invoke("update:restart"),
 });
