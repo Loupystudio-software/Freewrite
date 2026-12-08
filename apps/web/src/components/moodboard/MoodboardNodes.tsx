@@ -232,6 +232,7 @@ export const VideoItemNode = memo(function VideoItemNode({ data, selected }: Nod
           title={item.text || "Video"}
           allow="encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
           className="block h-full w-full rounded-md border-0 nodrag"
           style={{ pointerEvents: live ? "auto" : "none" }}
         />

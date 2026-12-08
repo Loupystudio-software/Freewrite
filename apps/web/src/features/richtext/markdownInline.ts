@@ -1,6 +1,6 @@
 // Inline Markdown for notes and documents: code, bold, italic, links and media.
 // Links work like Discord: [label](url) is a link on the text, a bare URL to a
-// picture or video also shows that picture or video under the text, and
+// picture, video, sound, GIF page or YouTube video also shows it under the text, and
 // <url> keeps a bare link without its preview. Pure, tested by
 // scripts/test-markdown-inline.cjs.
 
@@ -14,13 +14,20 @@ export type InlineToken =
   /** ![alt](url): the picture itself, in place. */
   | { kind: "image"; alt: string; url: string };
 
+/**
+ * `url` is the link as written (what a click opens); `src`, when given, is the
+ * media file it resolves to (a Giphy page's GIF, an Imgur .gifv's MP4).
+ */
 export type MediaEmbed =
-  | { kind: "image"; url: string }
-  | { kind: "video"; url: string }
-  | { kind: "youtube"; url: string; videoId: string };
+  | { kind: "image"; url: string; src?: string }
+  | { kind: "video"; url: string; src?: string; loop?: boolean }
+  | { kind: "audio"; url: string }
+  | { kind: "youtube"; url: string; videoId: string }
+  | { kind: "tenor"; url: string; postId: string };
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i;
-const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i;
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv)$/i;
+const AUDIO_EXT = /\.(mp3|wav|ogg|oga|opus|flac|m4a|aac|weba)$/i;
 
 /** Only web and mail links: never javascript:, data: or file: from a shared project. */
 export function safeUrl(raw: string): string | null {
@@ -49,7 +56,30 @@ function youtubeId(url: URL): string | null {
   return id && /^[\w-]{6,20}$/.test(id) ? id : null;
 }
 
-/** What a link shows under the text, if anything: picture, video or YouTube preview. */
+/**
+ * The GIF behind a Giphy page link (giphy.com/gifs/<slug>-<id>, /stickers/…,
+ * /embed/<id>), or null. Giphy serves every GIF at media.giphy.com/media/<id>/.
+ */
+export function giphyMediaUrl(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.hostname.replace(/^www\./, "") !== "giphy.com") return null;
+  const m = url.pathname.match(/^\/(?:gifs|stickers|embed)\/(?:[^/]*-)?([A-Za-z0-9]{6,40})\/?$/);
+  return m ? `https://media.giphy.com/media/${m[1]}/giphy.gif` : null;
+}
+
+/** Post id of a Tenor page link (tenor.com/view/<slug>-<id>, /fr/view/…, /embed/<id>), or null. */
+export function tenorPostId(url: URL): string | null {
+  if (url.hostname.replace(/^www\./, "") !== "tenor.com") return null;
+  const m = url.pathname.match(/^\/(?:[a-z]{2}(?:-[A-Za-z]{2})?\/)?(?:view\/(?:[^/]*-)?|embed\/)(\d{4,24})\/?$/);
+  return m ? m[1] : null;
+}
+
+/** What a link shows under the text, if anything: picture, video, audio, YouTube or Tenor player. */
 export function mediaEmbed(raw: string): MediaEmbed | null {
   const url = safeUrl(raw);
   if (!url || /^mailto:/i.test(url)) return null;
@@ -61,8 +91,20 @@ export function mediaEmbed(raw: string): MediaEmbed | null {
   }
   const videoId = youtubeId(parsed);
   if (videoId) return { kind: "youtube", url, videoId };
+  // GIF sites link to a page, not the file: resolve what can be resolved offline.
+  const giphy = giphyMediaUrl(url);
+  if (giphy) return { kind: "image", url, src: giphy };
+  const postId = tenorPostId(parsed);
+  if (postId) return { kind: "tenor", url, postId };
+  // Imgur's .gifv is a page around an MP4 of the same name.
+  if (/(^|\.)imgur\.com$/i.test(parsed.hostname) && /\.gifv$/i.test(parsed.pathname)) {
+    const mp4 = new URL(url);
+    mp4.pathname = mp4.pathname.replace(/\.gifv$/i, ".mp4");
+    return { kind: "video", url, src: mp4.toString(), loop: true };
+  }
   if (IMAGE_EXT.test(parsed.pathname)) return { kind: "image", url };
   if (VIDEO_EXT.test(parsed.pathname)) return { kind: "video", url };
+  if (AUDIO_EXT.test(parsed.pathname)) return { kind: "audio", url };
   // Discord CDN style links keep the extension in the path; some hosts only say it in ?format=
   const format = parsed.searchParams.get("format");
   if (format && IMAGE_EXT.test(`.${format}`)) return { kind: "image", url };

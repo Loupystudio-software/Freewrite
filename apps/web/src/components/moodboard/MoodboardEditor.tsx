@@ -49,6 +49,7 @@ import { RemoteCursors } from "../presence/RemoteCursors";
 import { CANVAS_GRID_SIZE } from "../../stores/settingsStore";
 import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
 import { TempInkLayer } from "../drawing/TempInkLayer";
+import { giphyMediaUrl } from "../../features/richtext/markdownInline";
 
 const NODE_TYPE: Record<MoodboardItemType, string> = { note: "mbNote", image: "mbImage", video: "mbVideo" };
 const NOTE_SIZE = { width: 200, height: 160 };
@@ -303,7 +304,9 @@ function Inner({ board }: { board: Moodboard }) {
   );
 
   const addUrl = useCallback(
-    async (url: string, at: { x: number; y: number }): Promise<boolean> => {
+    async (link: string, at: { x: number; y: number }): Promise<boolean> => {
+      // A Giphy page link becomes the GIF itself.
+      const url = giphyMediaUrl(link.trim()) ?? link;
       const kind = mediaKind(url);
       if (kind === "image") {
         const { width, height } = await imageUrlSize(url);
