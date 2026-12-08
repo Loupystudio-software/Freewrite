@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
-import { importEntryProjectFromDS4UAsset, type Conversation, type Moodboard, type NarrativeDocument, type RelationshipGraph } from "@freewrite/core";
+import { type Conversation, type Moodboard, type NarrativeDocument, type RelationshipGraph } from "@freewrite/core";
 import {
   ChevronRight,
   Folder,
@@ -22,7 +22,7 @@ import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { PROJECT_GRAPH_ID, useRelationshipStore } from "../../stores/relationshipStore";
-import { openProjectFile } from "../../features/storage/fileSystemAccess";
+import { pickAndOpenFile } from "../../features/welcome/openFile";
 import { playFoldSound, playUiSound } from "../../features/audio/uiSounds";
 import { toast, confirmAction } from "../../stores/feedbackStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
@@ -306,7 +306,7 @@ export function Sidebar({
   onNewDocument,
   onNewLocation,
 }: Props) {
-  const { project, loadProject, setFileHandle } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
   // In a collaboration session only the host and managers can open or create projects (issue #78).
   const canUseFiles = useCanUseProjectFiles();
   const hostOnly = canUseFiles ? "" : " fw-host-only";
@@ -496,26 +496,9 @@ export function Sidebar({
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleOpen = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleOpen = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!guardProjectFiles("open", e.currentTarget)) return;
-    try {
-      const { raw, handle, name } = await openProjectFile();
-      if (name.toLowerCase().endsWith(".asset")) {
-        // A DS4U database opens as a new, unsaved Freewrite project; it goes
-        // back to Unity with Unity DS4U > Download .asset.
-        const { project, warnings } = importEntryProjectFromDS4UAsset(raw);
-        useProjectStore.setState({ project, isDirty: true, saveStatus: "unsaved", lastSaved: null, fileHandle: null, migrationWarnings: [] });
-        useProjectStore.getState().revalidate();
-        if (warnings.length) toast(`Opened with ${warnings.length} warning(s): ${warnings[0]}`, "warning");
-        return;
-      }
-      loadProject(raw);
-      if (handle) setFileHandle(handle);
-    } catch (e) {
-      if ((e as Error).message !== "AbortError") {
-        toast(`Failed to open project: ${(e as Error).message}`, "error");
-      }
-    }
+    void pickAndOpenFile();
   };
 
   const handleDeleteConv = (e: React.MouseEvent, id: string, title: string) => {

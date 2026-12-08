@@ -1072,6 +1072,208 @@ fieldset:disabled :is(input, textarea, select) {
 }
 
 /* ------------------------------------------------------------------------- */
+/* Welcome page (no project open): components/welcome.                       */
+/* ------------------------------------------------------------------------- */
+
+.fw-welcome {
+  background-color: rgb(var(--fw-surface));
+  background-image:
+    linear-gradient(to right, rgb(var(--fw-canvas-dot) / 0.7) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--fw-canvas-dot) / 0.7) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+/* Frutiger keeps its sky showing through. */
+[data-theme="frutiger"] .fw-welcome {
+  background-color: transparent;
+}
+/* Soft vignette so the middle reads as the stage. */
+.fw-welcome::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, transparent 35%, rgb(var(--fw-surface) / 0.75) 100%);
+}
+[data-theme="frutiger"] .fw-welcome::before,
+[data-theme="minimalist"] .fw-welcome::before,
+[data-theme="pc98"] .fw-welcome::before {
+  display: none;
+}
+
+@keyframes fw-welcome-row-in {
+  from { opacity: 0; transform: translateX(-8px); }
+}
+.fw-welcome-row {
+  animation: fw-welcome-row-in 320ms var(--fw-ease-out) both;
+}
+@keyframes fw-welcome-card-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+}
+.fw-welcome-card {
+  animation: fw-welcome-card-in 360ms var(--fw-ease-spring) both;
+}
+.fw-welcome-card:hover {
+  box-shadow: 0 0 0 1px rgb(var(--fw-accent) / 0.25), 0 6px 18px -8px rgb(var(--fw-accent) / 0.45);
+}
+@keyframes fw-welcome-bar-in {
+  from { transform: scaleX(0); }
+}
+.fw-welcome-bar {
+  transform-origin: left;
+  animation: fw-welcome-bar-in 700ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 500ms) both;
+}
+@keyframes fw-welcome-drop-in {
+  from { opacity: 0; transform: scale(0.98); }
+}
+@keyframes fw-welcome-drop-pulse {
+  50% { box-shadow: inset 0 0 60px rgb(var(--fw-accent) / 0.25); }
+}
+.fw-drop-overlay {
+  animation:
+    fw-welcome-drop-in 160ms var(--fw-ease-out) both,
+    fw-welcome-drop-pulse 1.4s ease-in-out 160ms infinite;
+}
+/* `translate`, not transform, so the hover tilt still applies after it. */
+@keyframes fw-welcome-logo-in {
+  from { opacity: 0; translate: 0 -10px; }
+}
+.fw-logo-mark {
+  animation: fw-welcome-logo-in 600ms var(--fw-ease-out) var(--fw-intro, 0s) both;
+}
+.fw-logo-word {
+  animation: fw-welcome-word-in 500ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 150ms) both;
+}
+@keyframes fw-welcome-word-in {
+  from { opacity: 0; transform: translateX(-14px); }
+}
+@keyframes fw-welcome-rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.fw-welcome-rise { animation: fw-welcome-rise-in 500ms var(--fw-ease-out) both; }
+@keyframes fw-welcome-panel-left-in {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes fw-welcome-panel-right-in {
+  from { opacity: 0; transform: translateX(24px); }
+}
+.fw-welcome-panel-left { animation: fw-welcome-panel-left-in 500ms var(--fw-ease-out) var(--fw-intro, 0s) both; }
+.fw-welcome-panel-right { animation: fw-welcome-panel-right-in 500ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 80ms) both; }
+
+/* Opening intro (components/welcome/WelcomeIntro.tsx). While it runs, the row
+   holding the logo stays put and the mark itself waits for the flying logo. */
+.fw-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fw-intro-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--fw-bg));
+}
+[data-theme="frutiger"] .fw-intro-backdrop {
+  background: linear-gradient(180deg, #bfe6ff 0%, #e3f5ff 55%, #c8f0c0 100%);
+}
+.fw-intro-logo {
+  position: relative;
+  width: 14rem;
+  height: 14rem;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.fw-intro-played .fw-logo-mark { animation: none; }
+.fw-intro-running .fw-logo-mark { visibility: hidden; }
+[data-theme="pc98"] .fw-intro-logo img { image-rendering: pixelated; }
+@keyframes fw-welcome-name-in {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+}
+.fw-welcome-splash { animation: fw-welcome-name-in 500ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 350ms) both; }
+.fw-welcome-name { animation: fw-welcome-name-in 600ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 450ms) both; }
+
+/* Mascot (Freewrite-chan) leaning in from the bottom right, cropped by the
+   edge. Art goes in public/welcome/; styled per theme below. */
+@keyframes fw-mascot-idle {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(-0.6deg); }
+}
+@keyframes fw-mascot-in {
+  from { opacity: 0; transform: translate(40px, 60px); }
+}
+.fw-mascot-lean {
+  position: absolute;
+  right: 3%;
+  height: 88%;
+  bottom: -19%;
+  /* Above the full-window burst layer (z 45), under modals (z 50). */
+  z-index: 46;
+  cursor: pointer;
+  outline: none;
+  animation: fw-mascot-in 700ms var(--fw-ease-out) calc(var(--fw-intro, 0s) + 200ms) both;
+  transition: translate 450ms var(--fw-ease-spring);
+}
+/* Hover: she rises into full view (19% of the area = 21.6% of her height). */
+.fw-mascot-lean:hover { translate: 0 -21.6%; }
+[data-theme="pc98"] .fw-mascot-lean { transition-timing-function: steps(4, end); }
+
+.fw-burst-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fw-burst-wave {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  -webkit-mask-image: radial-gradient(closest-side, transparent 55%, #000 88%, #000 100%);
+  mask-image: radial-gradient(closest-side, transparent 55%, #000 88%, #000 100%);
+}
+.fw-burst-wave-stepped {
+  border-radius: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 0, 50% 6%, 6% 50%, 50% 94%, 94% 50%, 50% 6%);
+}
+.fw-mascot-lean:active { scale: 1; }
+.fw-mascot-lean:focus-visible { filter: drop-shadow(0 0 0 2px rgb(var(--fw-accent))); }
+@media (max-width: 1150px), (max-height: 560px) {
+  .fw-mascot-lean { display: none; }
+}
+.fw-mascot {
+  display: block;
+  transform-origin: 50% 100%;
+  animation: fw-mascot-idle 4.2s ease-in-out infinite;
+  filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.4));
+  transition: filter 300ms ease;
+}
+.fw-mascot-lean:hover .fw-mascot {
+  filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.4)) drop-shadow(0 0 14px rgb(var(--fw-accent) / 0.35));
+}
+[data-theme-mode="light"] .fw-mascot { filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.18)); }
+[data-theme="frutiger"] .fw-mascot { filter: drop-shadow(0 0 18px rgb(255 255 255 / 0.9)) drop-shadow(0 8px 12px rgb(14 165 233 / 0.35)); }
+[data-theme="gradients"] .fw-mascot { filter: drop-shadow(0 0 22px rgb(139 92 246 / 0.45)); }
+[data-theme="minimalist"] .fw-mascot { filter: none; animation: none; }
+[data-theme="focused"] .fw-mascot { filter: sepia(0.3) saturate(0.85) drop-shadow(0 8px 12px rgb(0 0 0 / 0.4)); }
+[data-theme="pc98"] .fw-mascot { image-rendering: pixelated; filter: none; animation-timing-function: steps(2); }
+
+/* Logo mark: one PNG per theme in public/welcome/, a slow shimmer on hover. */
+.fw-logo-mark {
+  transition: transform 400ms var(--fw-ease-spring), filter 400ms ease;
+}
+.fw-welcome-logo:hover .fw-logo-mark {
+  transform: rotate(-6deg) scale(1.06);
+  filter: drop-shadow(0 0 12px rgb(var(--fw-accent) / 0.55));
+}
+[data-theme="pc98"] .fw-logo-mark { image-rendering: pixelated; }
+[data-theme="pc98"] .fw-welcome-logo:hover .fw-logo-mark { transform: none; }
+
+[data-reduced-motion] .fw-ambient,
+[data-reduced-motion] .fw-burst-layer { display: none; }
 /* Backdrop setting (features/backdrop): glass or a wallpaper behind the      */
 /* canvases. Nothing here applies without <html data-backdrop>, so the plain  */
 /* default stays exactly as it was.                                           */
