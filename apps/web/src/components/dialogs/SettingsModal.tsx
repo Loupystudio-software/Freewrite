@@ -416,6 +416,8 @@ function WindowSettings() {
       ? `Real glass, drawn by ${nativeGlass === "vibrancy" ? "macOS" : "Windows"}.`
       : s.glassQuality === "light"
         ? "Light: a painted stand-in, no real blur. Easier on slower computers."
+        : desktopUrl && s.glassQuality === "desktop"
+          ? "Your desktop picture, blurred and lined up with the screen. Windows behind Freewrite don't show through."
         : desktopUrl
           ? "Your desktop picture, blurred and lined up with the screen. Windows behind Freewrite don't show through: that needs Windows 11 or macOS."
           : "This system can't blur what's behind the window, so Freewrite paints a stand-in. Real glass needs the desktop app on Windows 11 or macOS.";
@@ -474,6 +476,9 @@ function WindowSettings() {
             className={selectClass}
           >
             <option value="auto">Best available</option>
+            {(nativeGlass === "acrylic" || s.glassQuality === "desktop") && (
+              <option value="desktop">Desktop picture</option>
+            )}
             <option value="light">Light (no blur)</option>
           </select>
         </Row>

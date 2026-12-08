@@ -170,7 +170,7 @@ async function apply(): Promise<void> {
   }
 
   // Glass without real blur: the desktop picture, where the desktop app finds one.
-  const useDesktop = applied === "glass" && s.glassQuality === "auto" && !!desktop?.getDesktopWallpaper;
+  const useDesktop = applied === "glass" && s.glassQuality !== "light" && !!desktop?.getDesktopWallpaper;
   if (useDesktop) await loadDesktopWallpaper();
   if (token !== applyToken) return;
   followWindow(useDesktop);

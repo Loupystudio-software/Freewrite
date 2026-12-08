@@ -25,7 +25,7 @@ export function BackdropLayer() {
 
   // Glass without real blur: the desktop picture, blurred and lined up with
   // the screen so the window looks see-through (desktop app only).
-  if (applied === "glass" && glassQuality === "auto" && desktopUrl && placement) {
+  if (applied === "glass" && glassQuality !== "light" && desktopUrl && placement) {
     return (
       <div className="fw-backdrop-layer" aria-hidden>
         <div

@@ -82,7 +82,9 @@ export type BackdropMode = "plain" | "glass" | "wallpaper";
  * macOS) and a painted stand-in elsewhere; "light" always uses the stand-in,
  * which costs nothing to draw.
  */
-export type GlassQuality = "auto" | "light";
+/** auto = real glass where the window can draw it, else the desktop picture;
+ *  desktop = always the desktop picture; light = painted stand-in. */
+export type GlassQuality = "auto" | "desktop" | "light";
 
 /** How remote cursors are colored: each user's own color, their role's color, or one shared color. */
 export type CursorColorMode = "user" | "role" | "single";
@@ -398,7 +400,7 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     write(BACKDROP_KEY, value);
     set({ backdrop: value });
   },
-  glassQuality: read(GLASS_QUALITY_KEY) === "light" ? "light" : "auto",
+  glassQuality: ((v) => (v === "light" || v === "desktop" ? v : "auto"))(read(GLASS_QUALITY_KEY)),
   setGlassQuality: (value) => {
     write(GLASS_QUALITY_KEY, value);
     set({ glassQuality: value });
