@@ -460,6 +460,7 @@ button:not(:disabled):active,
 .fw-note-markdown button { font-style: normal; }
 .fw-note-markdown input[type="checkbox"] { width: 10px; height: 10px; margin-top: 0.3em; }
 .fw-note-markdown .fw-md-media { max-height: 180px; }
+.fw-note-markdown .fw-md-frame { max-height: none; width: 100%; }
 .fw-note-markdown th,
 .fw-note-markdown td { padding-top: 0.125rem; padding-bottom: 0.125rem; }
 

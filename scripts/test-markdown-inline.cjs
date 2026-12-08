@@ -14,7 +14,7 @@ const { outputText } = ts.transpileModule(source, {
 });
 const mod = { exports: {} };
 new Function("module", "exports", outputText)(mod, mod.exports);
-const { tokenizeInline, lineEmbeds, onlyEmbeds, mediaEmbed, safeUrl, toggleTodoLine } = mod.exports;
+const { tokenizeInline, lineEmbeds, onlyEmbeds, mediaEmbed, giphyMediaUrl, safeUrl, toggleTodoLine } = mod.exports;
 
 let passed = 0;
 function test(name, fn) {
@@ -100,6 +100,50 @@ test("to-dos tick and untick on their own line only", () => {
   assert.strictEqual(toggleTodoLine(text, 3), text);
   assert.strictEqual(toggleTodoLine(text, 9), text);
   assert.strictEqual(toggleTodoLine("- [X] done", 0), "- [ ] done");
+});
+
+test("Giphy page links resolve to the GIF file", () => {
+  const gif = "https://media.giphy.com/media/ICOgUNjpvO0PC/giphy.gif";
+  assert.deepStrictEqual(mediaEmbed("https://giphy.com/gifs/cat-kitten-ICOgUNjpvO0PC"), {
+    kind: "image",
+    url: "https://giphy.com/gifs/cat-kitten-ICOgUNjpvO0PC",
+    src: gif,
+  });
+  assert.strictEqual(giphyMediaUrl("https://giphy.com/gifs/ICOgUNjpvO0PC"), gif);
+  assert.strictEqual(giphyMediaUrl("https://www.giphy.com/stickers/hello-ICOgUNjpvO0PC/"), gif);
+  assert.strictEqual(giphyMediaUrl("https://giphy.com/embed/ICOgUNjpvO0PC"), gif);
+  assert.strictEqual(giphyMediaUrl("https://giphy.com/explore/cats"), null);
+  assert.strictEqual(mediaEmbed("https://media.giphy.com/media/ICOgUNjpvO0PC/giphy.gif?cid=1").kind, "image");
+});
+
+test("Tenor page links use Tenor's player", () => {
+  assert.deepStrictEqual(mediaEmbed("https://tenor.com/view/cat-dance-gif-16443868"), {
+    kind: "tenor",
+    url: "https://tenor.com/view/cat-dance-gif-16443868",
+    postId: "16443868",
+  });
+  assert.strictEqual(mediaEmbed("https://tenor.com/fr/view/chat-gif-123456").postId, "123456");
+  assert.strictEqual(mediaEmbed("https://tenor.com/pt-BR/view/x-gif-98765").postId, "98765");
+  assert.strictEqual(mediaEmbed("https://tenor.com/search/cat-gifs"), null);
+  assert.strictEqual(mediaEmbed("https://media.tenor.com/AbCdAAAAC/cat.gif").kind, "image");
+});
+
+test("Imgur .gifv plays as a looping MP4", () => {
+  const e = mediaEmbed("https://i.imgur.com/abc123.gifv");
+  assert.strictEqual(e.kind, "video");
+  assert.strictEqual(e.src, "https://i.imgur.com/abc123.mp4");
+  assert.strictEqual(e.loop, true);
+});
+
+test("audio links get a player", () => {
+  for (const ext of ["mp3", "wav", "ogg", "flac", "m4a", "opus"]) {
+    assert.deepStrictEqual(mediaEmbed(`https://example.com/sfx/hit.${ext}`), { kind: "audio", url: `https://example.com/sfx/hit.${ext}` });
+  }
+  assert.strictEqual(mediaEmbed("https://example.com/a.MP3?dl=1").kind, "audio");
+  assert.strictEqual(mediaEmbed("https://example.com/clip.ogv").kind, "video");
+  const t = tokenizeInline("https://example.com/theme.mp3");
+  assert.strictEqual(onlyEmbeds(t), true);
+  assert.strictEqual(lineEmbeds(t)[0].kind, "audio");
 });
 
 console.log(`\n${passed} markdown inline tests passed`);

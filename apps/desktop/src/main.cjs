@@ -612,8 +612,32 @@ function guardUnsavedChanges(win) {
 
 registerUpdater({ getWindow: (event) => BrowserWindow.fromWebContents(event.sender) });
 
+// YouTube refuses to play an embed whose request carries no Referer (player
+// error 153). Pages loaded from file:// send none, so name the app the way
+// YouTube asks native apps to: https://<application id>. Only fills a missing
+// header; requests from YouTube's own pages keep theirs.
+const EMBED_REFERER = "https://com.loupystudio.freewrite/";
+function setupEmbedReferer() {
+  const filter = {
+    urls: [
+      "*://*.youtube.com/*",
+      "*://*.youtube-nocookie.com/*",
+      "*://youtube.com/*",
+      "*://youtube-nocookie.com/*",
+      "*://*.ytimg.com/*",
+      "*://*.googlevideo.com/*",
+    ],
+  };
+  session.defaultSession.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
+    const headers = details.requestHeaders;
+    if (!Object.keys(headers).some((k) => k.toLowerCase() === "referer")) headers.Referer = EMBED_REFERER;
+    callback({ requestHeaders: headers });
+  });
+}
+
 app.whenReady().then(() => {
   setupCertificateVerification();
+  setupEmbedReferer();
   createWindow();
 
   app.on("activate", () => {

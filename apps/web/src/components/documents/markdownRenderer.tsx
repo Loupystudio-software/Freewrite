@@ -197,16 +197,22 @@ function InlineImage({ url, alt }: { url: string; alt: string }) {
   );
 }
 
-/** Discord-like preview of a bare link to a picture, video or YouTube video. */
+/** Discord-like preview of a bare link to a picture, video, sound, GIF page or YouTube video. */
 function MediaPreview({ embed }: { embed: MediaEmbed }) {
   const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   if (failed) return <MarkdownLink url={embed.url} label={embed.url} bare />;
   if (embed.kind === "video") {
+    // A looping clip (Imgur .gifv) plays like the GIF it stands for.
     return (
       <video
-        src={embed.url}
-        controls
+        src={embed.src ?? embed.url}
+        controls={!embed.loop}
+        autoPlay={embed.loop}
+        loop={embed.loop}
+        muted={embed.loop}
+        playsInline
         preload="metadata"
         onError={() => setFailed(true)}
         onClick={stop}
@@ -215,17 +221,67 @@ function MediaPreview({ embed }: { embed: MediaEmbed }) {
       />
     );
   }
+  if (embed.kind === "audio") {
+    return (
+      <audio
+        src={embed.url}
+        controls
+        preload="metadata"
+        onError={() => setFailed(true)}
+        onClick={stop}
+        onDoubleClick={stop}
+        onPointerDown={stop}
+        className="fw-md-audio nodrag nowheel block w-80 max-w-full h-9"
+        title={embed.url}
+      />
+    );
+  }
+  if (embed.kind === "tenor") {
+    // Tenor has no public way to turn a page link into its GIF file, but its
+    // own embed player takes the post id.
+    return (
+      <iframe
+        src={`https://tenor.com/embed/${embed.postId}`}
+        title="Tenor GIF"
+        loading="lazy"
+        referrerPolicy="strict-origin-when-cross-origin"
+        onClick={stop}
+        className="fw-md-media fw-md-frame nodrag nowheel block w-64 max-w-full aspect-square rounded border border-fw-border/60 bg-black/20"
+      />
+    );
+  }
+  if (embed.kind === "youtube" && playing) {
+    return (
+      <iframe
+        src={`https://www.youtube-nocookie.com/embed/${embed.videoId}?autoplay=1&rel=0`}
+        title="YouTube video"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+        onClick={stop}
+        onDoubleClick={stop}
+        className="fw-md-media fw-md-frame nodrag nowheel block w-[400px] max-w-full aspect-video rounded border border-fw-border/60 bg-black"
+      />
+    );
+  }
   const thumb =
-    embed.kind === "youtube" ? `https://i.ytimg.com/vi/${embed.videoId}/hqdefault.jpg` : embed.url;
+    embed.kind === "youtube" ? `https://i.ytimg.com/vi/${embed.videoId}/hqdefault.jpg` : embed.src ?? embed.url;
   return (
     <a
       href={embed.url}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={stop}
+      onClick={(e) => {
+        stop(e);
+        // A YouTube preview plays in place; Ctrl/Cmd-click still opens YouTube.
+        if (embed.kind === "youtube" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+          e.preventDefault();
+          setPlaying(true);
+        }
+      }}
       onDoubleClick={stop}
       className="nodrag relative block w-fit max-w-full"
-      title={embed.url}
+      title={embed.kind === "youtube" ? `Play here (Ctrl+click to open on YouTube): ${embed.url}` : embed.url}
     >
       <img
         src={thumb}
