@@ -71,6 +71,14 @@ export interface FreewriteDesktop {
   getBackdropSupport?: () => Promise<{ glass: "acrylic" | "vibrancy" | null }>;
   /** Turns the window's glass on ("glass") or off (anything else); true when glass is on. */
   setBackdrop?: (mode: string) => Promise<boolean>;
+  /** Title bar state: applied this run, saved for the next start, maximized now. */
+  getWindowChrome?: () => Promise<{ hideTitleBar: boolean; savedHideTitleBar: boolean; maximized: boolean }>;
+  /** Saves the title bar setting; it applies on the next start. */
+  setHideTitleBar?: (hide: boolean) => Promise<boolean>;
+  windowControl?: (action: "minimize" | "toggle-maximize" | "close") => void;
+  onWindowState?: (callback: (state: { maximized: boolean; fullScreen: boolean }) => void) => () => void;
+  /** Quits and starts Freewrite again. */
+  relaunch?: () => Promise<boolean>;
   /**
    * The desktop picture (Windows, Linux), for glass without real blur. `data`
    * is null when the caller already has this path and version.

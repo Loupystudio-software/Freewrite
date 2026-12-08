@@ -368,6 +368,32 @@ ipcMain.handle("collab:pick-file", async (event, kind) => {
   return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0];
 });
 
+// Window preferences the main process needs before the window exists: the
+// system title bar can only be turned off when the window is created.
+const WINDOW_PREFS_FILE = () => path.join(app.getPath("userData"), "window-prefs.json");
+
+function readWindowPrefs() {
+  try {
+    const prefs = JSON.parse(fs.readFileSync(WINDOW_PREFS_FILE(), "utf8"));
+    return { hideTitleBar: prefs.hideTitleBar === true };
+  } catch {
+    return { hideTitleBar: false };
+  }
+}
+
+function writeWindowPrefs(prefs) {
+  try {
+    fs.mkdirSync(path.dirname(WINDOW_PREFS_FILE()), { recursive: true });
+    fs.writeFileSync(WINDOW_PREFS_FILE(), JSON.stringify(prefs, null, 2));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Title bar state of the windows created this run (changes need a restart). */
+const windowChrome = { hideTitleBar: false };
+
 function createWindow() {
   const appRoot = app.getAppPath();
   const iconPng = path.join(appRoot, "assets", "freewrite.png");
@@ -378,7 +404,18 @@ function createWindow() {
     ? iconIco
     : undefined;
 
+  windowChrome.hideTitleBar = readWindowPrefs().hideTitleBar;
+  // Hidden title bar: no system frame. Windows and Linux get minimize /
+  // maximize / close buttons in the page's top bar; macOS keeps its traffic
+  // lights, drawn over the top bar's left end.
+  const chrome = !windowChrome.hideTitleBar
+    ? {}
+    : process.platform === "darwin"
+    ? { titleBarStyle: "hidden", trafficLightPosition: { x: 12, y: 12 } }
+    : { frame: false };
+
   const win = new BrowserWindow({
+    ...chrome,
     width: 1440,
     height: 900,
     minWidth: 1024,
@@ -411,6 +448,11 @@ function createWindow() {
 
   guardUnsavedChanges(win);
   trackPlacement(win);
+  const sendState = () => {
+    if (win.isDestroyed()) return;
+    win.webContents.send("window:state", { maximized: win.isMaximized(), fullScreen: win.isFullScreen() });
+  };
+  for (const name of ["maximize", "unmaximize", "enter-full-screen", "leave-full-screen"]) win.on(name, sendState);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("http://") || url.startsWith("https://")) {
@@ -471,6 +513,39 @@ ipcMain.handle("window:set-backdrop", (event, mode) => {
     return false;
   }
   return glass;
+});
+
+ipcMain.handle("window:chrome", (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  return {
+    hideTitleBar: windowChrome.hideTitleBar,
+    savedHideTitleBar: readWindowPrefs().hideTitleBar,
+    maximized: !!win && !win.isDestroyed() && win.isMaximized(),
+  };
+});
+
+ipcMain.handle("window:set-hide-title-bar", (_event, hide) => {
+  const prefs = readWindowPrefs();
+  prefs.hideTitleBar = hide === true;
+  return writeWindowPrefs(prefs);
+});
+
+ipcMain.on("window:control", (event, action) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed()) return;
+  if (action === "minimize") win.minimize();
+  else if (action === "toggle-maximize") {
+    if (win.isFullScreen()) win.setFullScreen(false);
+    else if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+  } else if (action === "close") win.close(); // asks about unsaved changes as usual
+});
+
+// Restart to apply the title bar setting. The page only asks once nothing is unsaved.
+ipcMain.handle("app:relaunch", () => {
+  app.relaunch();
+  app.quit();
+  return true;
 });
 
 // Glass without real blur shows the desktop picture, lined up with the screen

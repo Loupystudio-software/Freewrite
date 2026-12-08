@@ -6,6 +6,8 @@ import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { SettingsModal } from "../dialogs/SettingsModal";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { useWindowChrome } from "../../features/window/windowChrome";
+import { WindowControls } from "./WindowControls";
 import {
   collaborationManager,
   type ConnectionState,
@@ -45,6 +47,8 @@ export function TopBar({
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const titleCentered = useSettingsStore((s) => s.titleCentered);
+  // Desktop app with the system title bar hidden: the top bar drags the window.
+  const frameless = useWindowChrome((s) => s.hidden) ? " fw-titlebar" : "";
   // In a collaboration session only the host and managers can save (issue #78).
   const canUseFiles = useCanUseProjectFiles();
   const hostOnly = canUseFiles ? "" : " fw-host-only";
@@ -328,6 +332,7 @@ export function TopBar({
           <Settings size={15} className="transition-transform duration-300 hover:rotate-45" />
         </button>
       </div>
+      <WindowControls />
     </>
   );
 
@@ -346,7 +351,7 @@ export function TopBar({
   // fit, and lets them slide left when the window is too narrow.
   if (titleCentered) {
     return (
-      <div className="fw-chrome h-10 bg-fw-panel border-b border-fw-border grid grid-cols-[1fr_auto_1fr] items-center px-3 gap-3 select-none shrink-0">
+      <div className={`fw-chrome h-10 bg-fw-panel border-b border-fw-border grid grid-cols-[1fr_auto_1fr] items-center px-3 gap-3 select-none shrink-0${frameless}`}>
         <div aria-hidden />
         <div className="flex items-center gap-3 whitespace-nowrap">{title}</div>
         <div className="flex items-center justify-end gap-3 min-[1180px]:whitespace-nowrap">{actions}</div>
@@ -356,7 +361,7 @@ export function TopBar({
   }
 
   return (
-    <div className="fw-chrome h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0">
+    <div className={`fw-chrome h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0${frameless}`}>
       {title}
       <div className="flex-1" />
       {actions}

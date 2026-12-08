@@ -1146,6 +1146,19 @@ fieldset:disabled :is(input, textarea, select) {
     rgb(var(--fw-backdrop-canvas, var(--fw-canvas)));
 }
 
+/* Desktop app with the system title bar hidden (features/window): the top bar
+   drags the window, everything clickable in it doesn't. */
+.fw-titlebar {
+  -webkit-app-region: drag;
+}
+.fw-titlebar :is(button, input, select, textarea, a, [role="button"], .cursor-pointer) {
+  -webkit-app-region: no-drag;
+}
+/* macOS keeps its traffic lights over the left end of the bar. */
+:root[data-frameless="mac"] .fw-titlebar {
+  padding-left: 78px;
+}
+
 /* Idle animation: sleepy Z's in the bottom right corner. */
 .fw-idle {
   position: fixed;

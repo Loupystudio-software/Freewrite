@@ -24,6 +24,8 @@ import {
 } from "../../stores/settingsStore";
 import { clearWallpaper, setWallpaperFile, useBackdropStore } from "../../features/backdrop/backdrop";
 import { toast } from "../../stores/feedbackStore";
+import { saveHideTitleBar, useWindowChrome } from "../../features/window/windowChrome";
+import { useProjectStore } from "../../stores/projectStore";
 import {
   collaborationManager,
   COLOR_PALETTE,
@@ -335,6 +337,51 @@ function LocalTab() {
   );
 }
 
+/** Desktop app only: hide the system title bar (applies after a restart). */
+function TitleBarRow() {
+  const { available, hidden, saved } = useWindowChrome();
+  if (!available) return null;
+  const pending = saved !== hidden;
+  const restart = () => {
+    if (useProjectStore.getState().isDirty) {
+      toast("Save your project first, then restart.", "error");
+      return;
+    }
+    void window.freewriteDesktop?.relaunch?.();
+  };
+  return (
+    <Row
+      label="Hide the title bar"
+      hint={
+        pending
+          ? "Applies when Freewrite restarts."
+          : window.freewriteDesktop?.platform === "darwin"
+            ? "Drops the system title bar. The top bar moves the window, and the window buttons sit at its left."
+            : "Drops the system title bar. The top bar moves the window, and minimize, maximize and close sit right of the settings button."
+      }
+      htmlFor="set-hide-title-bar"
+    >
+      {pending && (
+        <button
+          onClick={restart}
+          className="px-2 py-1 rounded border border-fw-accent/60 text-xs text-fw-text hover:border-fw-accent transition-colors"
+        >
+          Restart now
+        </button>
+      )}
+      <Toggle
+        id="set-hide-title-bar"
+        checked={saved}
+        onChange={(v) => {
+          void saveHideTitleBar(v).then((ok) => {
+            if (!ok) toast("Couldn't save the title bar setting.", "error");
+          });
+        }}
+      />
+    </Row>
+  );
+}
+
 const BACKDROPS: { id: BackdropMode; label: string; description: string }[] = [
   { id: "plain", label: "Plain", description: "The theme's background and grid." },
   { id: "glass", label: "Glass", description: "Blurs what is behind the window." },
@@ -371,6 +418,7 @@ function WindowSettings() {
 
   return (
     <Section title="Window and background">
+      <TitleBarRow />
       <Row
         label="Project name in the middle"
         hint="Shows the logo and project name at the center of the top bar instead of on the left."
