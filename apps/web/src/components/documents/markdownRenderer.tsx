@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Play } from "lucide-react";
+import { ExternalLink, Play, Sparkles } from "lucide-react";
 import type { Project } from "@freewrite/core";
 import {
+  klipyTitle,
   lineEmbeds,
   onlyEmbeds,
   tokenizeInline,
@@ -248,6 +249,32 @@ function MediaPreview({ embed }: { embed: MediaEmbed }) {
         onClick={stop}
         className="fw-md-media fw-md-frame nodrag nowheel block w-64 max-w-full aspect-square rounded border border-fw-border/60 bg-black/20"
       />
+    );
+  }
+  if (embed.kind === "klipy") {
+    // Klipy's files have hashed names and its pages sit behind a bot check, so
+    // a page link can't be turned into its GIF here: show a card that opens it.
+    // A direct static.klipy.com link (Copy GIF address on Klipy) plays in place.
+    const what = embed.type === "clips" ? "Clip" : embed.type === "stickers" ? "Sticker" : "GIF";
+    return (
+      <a
+        href={embed.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={stop}
+        onDoubleClick={stop}
+        className="fw-md-media nodrag group flex w-72 max-w-full items-center gap-2.5 rounded-lg border border-fw-border/60 border-l-4 border-l-pink-500 bg-fw-panel/80 px-3 py-2 no-underline transition-colors hover:border-fw-accent/60"
+        title={`Open on Klipy (copy the GIF's own address there to show it here): ${embed.url}`}
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-pink-500/15 text-pink-400">
+          <Sparkles size={16} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10px] font-semibold uppercase tracking-wider text-pink-400">Klipy {what}</span>
+          <span className="block truncate text-xs text-fw-text">{klipyTitle(embed.slug)}</span>
+        </span>
+        <ExternalLink size={13} className="shrink-0 text-fw-muted group-hover:text-fw-accent" />
+      </a>
     );
   }
   if (embed.kind === "youtube" && playing) {

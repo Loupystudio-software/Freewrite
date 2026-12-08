@@ -14,7 +14,7 @@ const { outputText } = ts.transpileModule(source, {
 });
 const mod = { exports: {} };
 new Function("module", "exports", outputText)(mod, mod.exports);
-const { tokenizeInline, lineEmbeds, onlyEmbeds, mediaEmbed, giphyMediaUrl, safeUrl, toggleTodoLine } = mod.exports;
+const { tokenizeInline, lineEmbeds, onlyEmbeds, mediaEmbed, giphyMediaUrl, klipyTitle, safeUrl, toggleTodoLine } = mod.exports;
 
 let passed = 0;
 function test(name, fn) {
@@ -126,6 +126,31 @@ test("Tenor page links use Tenor's player", () => {
   assert.strictEqual(mediaEmbed("https://tenor.com/pt-BR/view/x-gif-98765").postId, "98765");
   assert.strictEqual(mediaEmbed("https://tenor.com/search/cat-gifs"), null);
   assert.strictEqual(mediaEmbed("https://media.tenor.com/AbCdAAAAC/cat.gif").kind, "image");
+});
+
+test("Klipy page links are recognised, Klipy media files play directly", () => {
+  assert.deepStrictEqual(mediaEmbed("https://klipy.com/gifs/hello-hi-662"), {
+    kind: "klipy",
+    url: "https://klipy.com/gifs/hello-hi-662",
+    type: "gifs",
+    slug: "hello-hi-662",
+  });
+  assert.strictEqual(mediaEmbed("https://www.klipy.com/gifs/greetings-PSr/").slug, "greetings-PSr");
+  assert.strictEqual(mediaEmbed("https://klipy.com/stickers/cat-wave-12").type, "stickers");
+  assert.strictEqual(mediaEmbed("https://klipy.com/clips/fox-run-1").type, "clips");
+  assert.strictEqual(mediaEmbed("https://klipy.com/fr/gifs/bonjour-3").slug, "bonjour-3");
+  assert.strictEqual(mediaEmbed("https://klipy.com/gifs"), null);
+  assert.strictEqual(mediaEmbed("https://klipy.com/search/love"), null);
+  assert.strictEqual(mediaEmbed("https://klipy.com.evil.example/gifs/x-1"), null);
+  assert.strictEqual(klipyTitle("hello-hi-662"), "Hello hi");
+  assert.strictEqual(klipyTitle("greetings-PSr"), "Greetings PSr");
+  assert.strictEqual(klipyTitle("662"), "662");
+  const base = "/ii/935d7ab9d8c6202580a668421940ec81/14/af/";
+  for (const host of ["static.klipy.com", "static1.klipy.com", "static2.klipy.com"]) {
+    assert.strictEqual(mediaEmbed(`https://${host}${base}um0L4dFH.gif`).kind, "image");
+    assert.strictEqual(mediaEmbed(`https://${host}${base}eUbp2uNc.webp`).kind, "image");
+    assert.deepStrictEqual(mediaEmbed(`https://${host}${base}MCCBoQlZ.mp4`), { kind: "video", url: `https://${host}${base}MCCBoQlZ.mp4`, loop: true });
+  }
 });
 
 test("Imgur .gifv plays as a looping MP4", () => {
