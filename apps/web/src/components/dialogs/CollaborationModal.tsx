@@ -39,6 +39,8 @@ import {
 
 interface Props {
   onClose: () => void;
+  /** A Discord invite to a room with a password: room and server filled in. */
+  prefill?: { room: string; url: string } | null;
 }
 
 /** Whether a URL points at the server this app is hosting (on this computer). */
@@ -53,7 +55,7 @@ function isOwnServer(url: string, host: DesktopServerStatus): boolean {
   }
 }
 
-export function CollaborationModal({ onClose }: Props) {
+export function CollaborationModal({ onClose, prefill = null }: Props) {
   useModalSound();
   const project = useProjectStore((s) => s.project);
   const isDesktop = Boolean(window.freewriteDesktop?.isDesktop);
@@ -64,6 +66,7 @@ export function CollaborationModal({ onClose }: Props) {
   );
   const [userName, setUserName] = useState(collaborationManager.getLocalUser().name);
   const [roomName, setRoomName] = useState(
+    prefill?.room ||
     collaborationManager.roomId ||
       project?.project.name?.replace(/\s+/g, "-").toLowerCase() ||
       "my-project"
@@ -78,6 +81,7 @@ export function CollaborationModal({ onClose }: Props) {
   const [portMapping, setPortMapping] = useState<PortMappingStatus | null>(null);
   const [port, setPort] = useState<number>(() => useSettingsStore.getState().hostPort);
   const [serverUrl, setServerUrl] = useState(() => {
+    if (prefill) return prefill.url;
     const { defaultServerUrl, hostPort } = useSettingsStore.getState();
     return defaultServerUrl || `ws://localhost:${hostPort}`;
   });
@@ -106,7 +110,7 @@ export function CollaborationModal({ onClose }: Props) {
         setHostStatus(st);
         if (st.running) {
           setPort(st.port);
-          setServerUrl(`${st.secure ? "wss" : "ws"}://localhost:${st.port}`);
+          if (!prefill) setServerUrl(`${st.secure ? "wss" : "ws"}://localhost:${st.port}`);
         }
       });
     }
@@ -514,6 +518,14 @@ export function CollaborationModal({ onClose }: Props) {
             </div>
           </div>
 
+          {prefill && (
+            <div className="p-3 rounded border border-fw-accent/50 bg-fw-accent/10 text-fw-text leading-snug">
+              Invited from Discord to <span className="font-mono">{prefill.room}</span>. This room has a
+              password: ask the person who invited you for it, then press Join.
+              {status !== "disconnected" && " Leave the room you're in first."}
+            </div>
+          )}
+
           {/* Connection Settings */}
           {status !== "connected" && (
             <div className="bg-fw-bg p-3 rounded border border-fw-border/80 space-y-3">
@@ -551,6 +563,7 @@ export function CollaborationModal({ onClose }: Props) {
                     type="password"
                     value={roomPassword}
                     onChange={(e) => setRoomPassword(e.target.value)}
+                    autoFocus={!!prefill}
                     placeholder="Leave empty for an open room"
                     autoComplete="off"
                     className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1 text-fw-text focus:outline-none focus:border-fw-accent"

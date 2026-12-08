@@ -35,5 +35,13 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   getDesktopWallpaper: (knownPath, knownMtime) => ipcRenderer.invoke("window:desktop-wallpaper", knownPath, knownMtime),
   getWindowPlacement: () => ipcRenderer.invoke("window:placement"),
   onWindowPlacement: subscribe("window:placement"),
+  getJoinUrl: () => ipcRenderer.invoke("collab:join-url"),
+  getDiscordStatus: () => ipcRenderer.invoke("discord:status"),
+  setDiscordActivity: (activity, enabled) => ipcRenderer.invoke("discord:set-activity", activity, enabled),
+  respondToDiscordJoin: (userId, accept) => ipcRenderer.invoke("discord:respond-join", userId, accept),
+  takePendingDiscordJoin: () => ipcRenderer.invoke("discord:take-pending-join"),
+  onDiscordJoin: subscribe("discord:join"),
+  onDiscordJoinRequest: subscribe("discord:join-request"),
+  onDiscordStatus: subscribe("discord:status"),
   restartToUpdate: () => ipcRenderer.invoke("update:restart"),
 });

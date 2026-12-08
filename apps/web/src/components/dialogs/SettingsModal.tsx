@@ -38,6 +38,8 @@ import { SOUND_THEME_LIST } from "../../features/audio/soundThemes";
 import { SoundPackPicker } from "./SoundPackPicker";
 import { UI_THEMES } from "../../features/theme/themes";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { useDiscordStore } from "../../features/discord/discordPresence";
+import { themeAsset } from "../../features/discord/discordActivity";
 import { APP_VERSION } from "../../features/version/version";
 import { GRAPH_FLOWS, useRoomGraphFlow, type GraphFlow } from "../../features/canvas/flow";
 import {
@@ -333,6 +335,7 @@ function LocalTab() {
       </Section>
 
       <UpdateSettings />
+      {window.freewriteDesktop?.setDiscordActivity && <DiscordSettings />}
     </div>
   );
 }
@@ -548,6 +551,53 @@ const CHANNEL_HINTS: Record<UpdateChannel, string> = {
   nightly: "Every daily build. Untested, may break.",
   off: "Never checks. You can still check by hand.",
 };
+
+/** Discord Rich Presence (desktop app only). */
+function DiscordSettings() {
+  const s = useSettingsStore();
+  const status = useDiscordStore((d) => d.status);
+  let state: React.ReactNode = null;
+  if (status && !status.configured)
+    state = <span className="text-fw-muted">This build has no Discord application id, so nothing is shown.</span>;
+  else if (s.discordPresence && status)
+    state = status.connected ? (
+      <span className="text-fw-success">Connected to Discord{status.user ? ` as ${status.user.username}` : ""}.</span>
+    ) : (
+      <span className="text-fw-muted">Discord isn't running. Freewrite connects when it starts.</span>
+    );
+  return (
+    <Section title="Discord">
+      <Row
+        label="Show on my Discord status"
+        hint="Your profile shows Freewrite, the open project and what kind of file you're on. In a room, friends can ask to join or get your invites."
+        htmlFor="set-discord"
+      >
+        <Toggle id="set-discord" checked={s.discordPresence} onChange={s.setDiscordPresence} />
+      </Row>
+      {s.discordPresence && (
+        <>
+          <Row
+            label="Project name"
+            hint='Off: shows "Working on a project" instead of its name.'
+            htmlFor="set-discord-project"
+          >
+            <Toggle id="set-discord-project" checked={s.discordShowProject} onChange={s.setDiscordShowProject} />
+          </Row>
+          <Row
+            label="Theme icon"
+            hint={`A small badge with this theme's logo, and its name on hover (${
+              themeAsset(s.uiTheme) === "freewrite_simple_w" ? "the plain white logo for this theme" : "its own logo"
+            }).`}
+            htmlFor="set-discord-theme"
+          >
+            <Toggle id="set-discord-theme" checked={s.discordShowTheme} onChange={s.setDiscordShowTheme} />
+          </Row>
+        </>
+      )}
+      {state && <div className="px-3 py-1.5 text-[10px]">{state}</div>}
+    </Section>
+  );
+}
 
 function UpdateSettings() {
   const channel = useSettingsStore((s) => s.updateChannel);
@@ -1300,8 +1350,16 @@ function SecureHostingRows() {
 }
 
 function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void }) {
-  const { defaultServerUrl, setDefaultServerUrl, hostPort, setHostPort, hostUpnp, setHostUpnp } =
-    useSettingsStore();
+  const {
+    defaultServerUrl,
+    setDefaultServerUrl,
+    hostPort,
+    setHostPort,
+    hostUpnp,
+    setHostUpnp,
+    hostDiscordPublic,
+    setHostDiscordPublic,
+  } = useSettingsStore();
   const [url, setUrl] = useState(defaultServerUrl);
   const [port, setPort] = useState(String(hostPort));
   const isDesktop = Boolean(window.freewriteDesktop?.isDesktop);
@@ -1371,6 +1429,15 @@ function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void })
           </Row>
         )}
         {isDesktop && <SecureHostingRows />}
+        {isDesktop && (
+          <Row
+            label="Public on Discord"
+            hint="Rooms you host show a Join button on your Discord status, so anyone who sees it can join. Rooms with a password never do: invite people from Discord instead, and they type the password."
+            htmlFor="set-discord-public"
+          >
+            <Toggle id="set-discord-public" checked={hostDiscordPublic} onChange={setHostDiscordPublic} />
+          </Row>
+        )}
         <Row label="Start, stop and share the server" hint="Live controls are in the Collaborate dialog.">
           <button
             onClick={onOpenCollaboration}

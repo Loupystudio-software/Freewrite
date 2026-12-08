@@ -13,6 +13,7 @@ const { createRoomPolicy } = require("../../server/src/roomPolicy.ts");
 const { createPortMapper } = require("./portMapper.cjs");
 // One-click update of installed builds (setup.exe, AppImage).
 const { registerUpdater } = require("./updater.cjs");
+const { registerDiscordPresence } = require("./discordPresence.cjs");
 // Desktop picture for the glass setting where real glass isn't available.
 const { readDesktopWallpaper } = require("./desktopWallpaper.cjs");
 // Secure (WSS) hosting: certificate checks and an https listener (issue #17).
@@ -335,6 +336,19 @@ ipcMain.handle("collab:public-url", async () => {
   }
 });
 
+// Address people outside this network can join, for Discord's Join button:
+// the public one, or this computer's own when it is reachable directly.
+ipcMain.handle("collab:join-url", async () => {
+  if (!collabServer || collabTls) return null;
+  try {
+    const mapped = portMapper.status();
+    const ip = (await getPublicIp()) || (mapped.port === collabPort ? mapped.externalIp : null);
+    return ip ? `ws://${ip}:${collabPort}` : null;
+  } catch {
+    return null;
+  }
+});
+
 ipcMain.handle("collab:port-mapping-status", () => portMapper.status());
 
 // Re-runs the check, e.g. after the host turns UPnP on or fixes the router.
@@ -611,6 +625,7 @@ function guardUnsavedChanges(win) {
 }
 
 registerUpdater({ getWindow: (event) => BrowserWindow.fromWebContents(event.sender) });
+registerDiscordPresence();
 
 // YouTube refuses to play an embed whose request carries no Referer (player
 // error 153). Pages loaded from file:// send none, so name the app the way

@@ -11,6 +11,7 @@ import { initActivity } from "./features/presence/activity";
 import { initUpdateCheck } from "./features/version/updates";
 import { initRecentFiles } from "./features/welcome/recentFiles";
 import { initCollaboratorTime } from "./features/welcome/collaboratorTime";
+import { initDiscordPresence } from "./features/discord/discordPresence";
 import { useSettingsStore } from "./stores/settingsStore";
 import { initClickSounds, initMotionSounds, initSoundPacks, initTypingSounds } from "./features/audio/uiSounds";
 
@@ -27,6 +28,7 @@ initSoundPacks();
 initRecentFiles();
 initCollaboratorTime();
 initUpdateCheck(useSettingsStore.getState().updateChannel);
+initDiscordPresence();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
