@@ -481,6 +481,13 @@ function createWindow() {
     win.webContents.send("window:state", { maximized: win.isMaximized(), fullScreen: win.isFullScreen() });
   };
   for (const name of ["maximize", "unmaximize", "enter-full-screen", "leave-full-screen"]) win.on(name, sendState);
+  // Windows 11 can drop acrylic when the window leaves fullscreen (#117). The
+  // window is already see-through, so setting the same material again is safe.
+  if (glassKind === "acrylic") {
+    win.on("leave-full-screen", () => {
+      if (!win.isDestroyed()) win.setBackgroundMaterial("acrylic");
+    });
+  }
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("http://") || url.startsWith("https://")) {
