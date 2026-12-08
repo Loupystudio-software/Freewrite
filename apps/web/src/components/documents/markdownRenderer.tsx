@@ -199,7 +199,7 @@ function InlineImage({ url, alt }: { url: string; alt: string }) {
 }
 
 /** Discord-like preview of a bare link to a picture, video, sound, GIF page or YouTube video. */
-function MediaPreview({ embed }: { embed: MediaEmbed }) {
+export function MediaPreview({ embed }: { embed: MediaEmbed }) {
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();

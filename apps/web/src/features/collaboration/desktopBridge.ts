@@ -103,6 +103,8 @@ export interface FreewriteDesktop {
   onDiscordJoin?: (callback: (secret: string) => void) => () => void;
   onDiscordJoinRequest?: (callback: (user: DiscordUser) => void) => () => void;
   onDiscordStatus?: (callback: (status: DiscordStatus) => void) => () => void;
+  /** A page framed by a website section refused to be framed (X-Frame-Options / frame-ancestors). */
+  onEmbedBlocked?: (callback: (event: { url: string }) => void) => () => void;
 }
 
 export interface DiscordStatus {

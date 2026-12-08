@@ -1,3 +1,4 @@
+import { MUSIC_TEMPLATE } from "../features/music/abc";
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
 import type {
@@ -158,6 +159,8 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
           ? "| Column 1 | Column 2 | Notes |\n| --- | --- | --- |\n| Value A | Value B | ... |"
           : opts.type === "screenplay"
           ? "ACTOR: Line of dialogue...\nPLAYER: Response choice..."
+          : opts.type === "music"
+          ? MUSIC_TEMPLATE
           : ""),
       collapsed: false,
       linkedEntityIds: opts.linkedEntityIds ?? [],
