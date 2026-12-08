@@ -1177,4 +1177,15 @@ fieldset:disabled :is(input, textarea, select) {
 [data-theme="focused"] .fw-mascot { filter: sepia(0.35) saturate(0.85) drop-shadow(0 8px 12px rgb(0 0 0 / 0.4)); }
 [data-theme="pc98"] .fw-mascot { image-rendering: pixelated; filter: none; animation-timing-function: steps(2); }
 
+/* Logo mark: one PNG per theme in public/welcome/, a slow shimmer on hover. */
+.fw-logo-mark {
+  transition: transform 400ms var(--fw-ease-spring), filter 400ms ease;
+}
+.fw-welcome-logo:hover .fw-logo-mark {
+  transform: rotate(-6deg) scale(1.06);
+  filter: drop-shadow(0 0 12px rgb(var(--fw-accent) / 0.55));
+}
+[data-theme="pc98"] .fw-logo-mark { image-rendering: pixelated; }
+[data-theme="pc98"] .fw-welcome-logo:hover .fw-logo-mark { transform: none; }
+
 [data-reduced-motion] .fw-ambient { display: none; }

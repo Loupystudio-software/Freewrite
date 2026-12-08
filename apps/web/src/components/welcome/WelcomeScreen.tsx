@@ -292,17 +292,15 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
       <AmbientBackground />
 
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 pb-24">
-        <ArtSlot
-          sources={[`./welcome/logo-${theme}.png`, "./welcome/logo.png"]}
-          alt="Freewrite"
-          className="fw-welcome-logo h-14 w-auto object-contain"
-          fallback={
-            <div className="fw-welcome-logo flex items-center gap-3">
-              <img src="./freewrite.png" alt="" className="w-10 h-10" draggable={false} />
-              <span className="text-3xl font-bold tracking-tight text-fw-text">Freewrite</span>
-            </div>
-          }
-        />
+        <div className="fw-welcome-logo flex items-center gap-4">
+          <ArtSlot
+            sources={[`./welcome/logo-${theme}.png`, "./welcome/logo.png"]}
+            alt=""
+            className="fw-logo-mark h-24 w-24 object-contain"
+            fallback={<img src="./freewrite.png" alt="" className="w-12 h-12" draggable={false} />}
+          />
+          <span className="fw-logo-word text-4xl font-bold tracking-tight text-fw-text">Freewrite</span>
+        </div>
 
         <button
           type="button"
