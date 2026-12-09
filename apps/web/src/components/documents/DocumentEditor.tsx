@@ -22,8 +22,15 @@ import {
   Palette,
   MessageSquare,
   Network,
+  Globe,
+  Music,
+  BookOpen,
+  Film,
 } from "lucide-react";
 import { ReferenceSection } from "./ReferenceSection";
+import { WebsiteSection } from "./WebsiteSection";
+import { MusicScore } from "./MusicScore";
+import { ABC_GUIDE_URL } from "../../features/music/abc";
 import type {
   DocumentSection,
   DocumentSectionType,
@@ -51,6 +58,17 @@ interface DocumentEditorProps {
 }
 
 type EditorMode = "edit" | "split" | "present";
+
+/** Quick inserts for ABC notation in Music sections. */
+const MUSIC_SNIPPETS = [
+  { label: "|", text: " | ", title: "Bar line" },
+  { label: "|: :|", text: " |: :| ", title: "Repeat" },
+  { label: "z", text: "z2 ", title: "Rest (z, with a length)" },
+  { label: '"C"', text: '"C"', title: "Chord symbol above the next note" },
+  { label: "[CEG]", text: "[CEG]2 ", title: "Notes played together" },
+  { label: "V:", text: "\nV:2 clef=bass\n", title: "New voice (another staff)" },
+  { label: "w:", text: "\nw: ly-rics un-der the notes\n", title: "Lyrics for the line above" },
+];
 
 const SECTION_TYPE_META: Record<
   DocumentSectionType,
@@ -96,11 +114,24 @@ const SECTION_TYPE_META: Record<
     icon: <Network size={12} />,
     badgeClass: "bg-violet-950/60 text-violet-300 border-violet-800/60",
   },
+  website: {
+    label: "Website",
+    icon: <Globe size={12} />,
+    badgeClass: "bg-sky-950/60 text-sky-300 border-sky-800/60",
+  },
+  music: {
+    label: "Music",
+    icon: <Music size={12} />,
+    badgeClass: "bg-teal-950/60 text-teal-300 border-teal-800/60",
+  },
 };
 
-/** Sections that show a moodboard or a dialogue instead of Markdown (GDDs only). */
+/** Sections that show a moodboard or a dialogue instead of Markdown (dialogues also in screenplays). */
 const isReferenceSection = (type: DocumentSectionType) =>
   type === "moodboard" || type === "conversation" || type === "relationships";
+
+/** Sections drawn by their own component instead of the Markdown editor. */
+const hasOwnBody = (type: DocumentSectionType) => isReferenceSection(type) || type === "website";
 
 export function DocumentEditor({ document, project }: DocumentEditorProps) {
   const {
@@ -136,6 +167,8 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
   const locked = useLockedFiles().has(document.id);
   const mode: EditorMode = editable ? chosenMode : "present";
   const [localFold, setLocalFold] = useState<Record<string, boolean>>({});
+  // Music sections showing their score in edit mode (split and present always do).
+  const [musicPreview, setMusicPreview] = useState<Record<string, boolean>>({});
   const isCollapsed = (s: DocumentSection) =>
     editable ? !!s.collapsed : localFold[s.id] ?? !!s.collapsed;
   const toggleCollapse = (docId: string, sectionId: string) => {
@@ -417,10 +450,32 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                       type: "screenplay",
                     })
                   }
-                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-purple-300 hover:text-purple-200 col-span-2"
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-purple-300 hover:text-purple-200"
                 >
-                  <Clapperboard size={11} /> Screenplay / Script
+                  <Clapperboard size={11} /> Screenplay
                 </button>
+                <button
+                  onClick={() => addSection(document.id, { title: "Website", type: "website" })}
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-sky-300 hover:text-sky-200"
+                >
+                  <Globe size={11} /> Website
+                </button>
+                <button
+                  onClick={() => addSection(document.id, { title: "Dialogue", type: "conversation" })}
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-blue-300 hover:text-blue-200"
+                >
+                  <MessageSquare size={11} /> Dialogue
+                </button>
+                {document.category === "screenplay" && (
+                  // Keeps the 2-column grid even: a scene heading to start the next scene.
+                  <button
+                    onClick={() => addSection(document.id, { title: "INT. LOCATION - DAY" })}
+                    className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-fw-muted hover:text-fw-text"
+                    title="New scene: a text section titled with a scene heading"
+                  >
+                    <Film size={11} /> Scene
+                  </button>
+                )}
                 {document.category === "gdd" && (
                   <>
                     <button
@@ -430,18 +485,18 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                       <Palette size={11} /> Moodboard
                     </button>
                     <button
-                      onClick={() => addSection(document.id, { title: "Dialogue", type: "conversation" })}
-                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-blue-300 hover:text-blue-200"
-                    >
-                      <MessageSquare size={11} /> Dialogue
-                    </button>
-                    <button
                       onClick={() =>
                         addSection(document.id, { title: "Relationships", type: "relationships", linkedEntityIds: ["project"] })
                       }
-                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-violet-300 hover:text-violet-200 col-span-2"
+                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-violet-300 hover:text-violet-200"
                     >
-                      <Network size={11} /> Relationship graph
+                      <Network size={11} /> Relations
+                    </button>
+                    <button
+                      onClick={() => addSection(document.id, { title: "Music", type: "music" })}
+                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-teal-300 hover:text-teal-200"
+                    >
+                      <Music size={11} /> Music
                     </button>
                   </>
                 )}
@@ -591,11 +646,13 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                               <option value="table">Table</option>
                               <option value="screenplay">Screenplay</option>
                               <option value="callout">Callout</option>
-                              {(document.category === "gdd" || isReferenceSection(section.type)) && (
+                              <option value="website">Website</option>
+                              <option value="conversation">Dialogue</option>
+                              {(document.category === "gdd" || isReferenceSection(section.type) || section.type === "music") && (
                                 <>
                                   <option value="moodboard">Moodboard</option>
-                                  <option value="conversation">Dialogue</option>
                                   <option value="relationships">Relationships</option>
+                                  <option value="music">Music</option>
                                 </>
                               )}
                             </select>
@@ -663,8 +720,58 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                             }
                           />
                         )}
+                        {section.type === "website" && (
+                          <WebsiteSection
+                            section={section}
+                            canEdit={editable && mode !== "present"}
+                            who={remoteFields.get(`${section.id}:content`)}
+                            onChange={(patch) => updateSection(document.id, section.id, patch)}
+                          />
+                        )}
+                        {/* Music toolbar: snippets, preview toggle, notation guide */}
+                        {mode !== "present" && section.type === "music" && (
+                          <div className="flex items-center gap-1 px-3 py-1 bg-fw-bg/50 border-b border-fw-border/40 text-[11px] text-fw-muted flex-wrap">
+                            {MUSIC_SNIPPETS.map((s) => (
+                              <button
+                                key={s.label}
+                                type="button"
+                                onClick={() => handleInsertSnippet(section.id, s.text)}
+                                className="px-1.5 py-0.5 hover:text-fw-text hover:bg-fw-panel rounded font-mono"
+                                title={s.title}
+                              >
+                                {s.label}
+                              </button>
+                            ))}
+                            <a
+                              href={ABC_GUIDE_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-1 px-1.5 py-0.5 hover:text-fw-text hover:bg-fw-panel rounded no-underline text-fw-muted"
+                              title="How to write ABC notation (opens in your browser)"
+                            >
+                              <BookOpen size={11} /> ABC guide
+                            </a>
+                            {mode === "edit" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setMusicPreview((p) => ({ ...p, [section.id]: !p[section.id] }))
+                                }
+                                className={`ml-auto flex items-center gap-1 px-2 py-0.5 border rounded transition-colors ${
+                                  musicPreview[section.id]
+                                    ? "bg-fw-accent/20 border-fw-accent text-fw-text"
+                                    : "bg-fw-panel border-fw-border hover:text-fw-text hover:border-fw-accent"
+                                }`}
+                                title="Show the score under the notation"
+                              >
+                                <Eye size={11} />
+                                <span>Preview</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {/* Formatting & Entity Linking Bar in Edit/Split */}
-                        {mode !== "present" && !isReferenceSection(section.type) && (
+                        {mode !== "present" && !hasOwnBody(section.type) && section.type !== "music" && (
                           <div className="flex items-center gap-1 px-3 py-1 bg-fw-bg/50 border-b border-fw-border/40 text-[11px] text-fw-muted flex-wrap">
                             <button
                               type="button"
@@ -721,7 +828,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                           </div>
                         )}
 
-                        {!isReferenceSection(section.type) && (
+                        {!hasOwnBody(section.type) && (
                         <div
                           className={`grid ${
                             mode === "split"
@@ -752,6 +859,8 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                                 placeholder={
                                   section.type === "screenplay"
                                     ? "GUARD: Halt! Who goes there?\n(The guard raises his lantern.)\nPLAYER: Just passing through."
+                                    : section.type === "music"
+                                    ? "X:1\nT:Title\nM:4/4\nL:1/8\nK:C\nCDEF GABc |"
                                     : "Write Markdown content here..."
                                 }
                                 className="block w-full bg-fw-bg/60 border border-fw-border/60 rounded p-2.5 text-xs font-mono text-fw-text focus:outline-none focus:border-fw-accent resize-y leading-relaxed"
@@ -759,7 +868,13 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                             </RemoteField>
                           )}
 
-                          {(mode === "split" || mode === "present") && (
+                          {section.type === "music" &&
+                            (mode === "split" || mode === "present" || musicPreview[section.id]) && (
+                            <div className="p-4 bg-fw-panel/40 min-w-0">
+                              <MusicScore abc={section.content} />
+                            </div>
+                          )}
+                          {section.type !== "music" && (mode === "split" || mode === "present") && (
                             <div className="p-4 bg-fw-panel/40">
                               <MarkdownRenderer
                                 content={section.content}

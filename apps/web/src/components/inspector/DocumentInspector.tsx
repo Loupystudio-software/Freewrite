@@ -23,7 +23,11 @@ export function DocumentInspector({ document }: DocumentInspectorProps) {
   const remoteFields = useRemoteFields(`doc:${document.id}`);
 
   const stats = useMemo(() => {
-    const allText = document.sections.map((s) => s.content).join("\n");
+    // Website addresses and music notation aren't words.
+    const allText = document.sections
+      .filter((s) => s.type !== "website" && s.type !== "music")
+      .map((s) => s.content)
+      .join("\n");
     const words = allText.trim() ? allText.trim().split(/\s+/).length : 0;
     const refs = extractEntityReferences(allText);
     return { words, sections: document.sections.length, refs };

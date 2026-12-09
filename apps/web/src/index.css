@@ -886,6 +886,25 @@ fieldset:disabled :is(input, textarea, select) {
 .fw-skin-preview { width: 32px; height: 32px; }
 .fw-skin-preview > svg { width: 32px; height: 32px; }
 
+/* DS4U group entries use the node type "group", which React Flow also styles as
+   its own sub-flow box (150px wide, padded, grey). Drop that box: GroupNode
+   draws the whole node itself. */
+.react-flow__node-group,
+.react-flow__node-group.selectable:hover,
+.react-flow__node-group.selectable.selected,
+.react-flow__node-group.selectable:focus,
+.react-flow__node-group.selectable:focus-visible {
+  padding: 0;
+  width: auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+}
+
 /* Node groups (canvas boxes): only the title bar and resize handles catch the
    pointer, so the body lets clicks through to the canvas and the nodes. */
 .react-flow__node-frame {
@@ -1397,4 +1416,65 @@ fieldset:disabled :is(input, textarea, select) {
 /* Canvas lock on (shared file lock): the control shows it in amber. */
 .fw-canvas-controls .fw-canvas-locked svg {
   fill: rgb(var(--c-amber-400));
+/* Music sections (#115): abcjs draws with currentColor; the playing notes light up. */
+.fw-abc-paper svg {
+  max-width: 100%;
+}
+.fw-abc-paper .fw-abc-playing,
+.fw-abc-paper .fw-abc-playing path {
+  fill: rgb(var(--fw-accent));
+  stroke: rgb(var(--fw-accent));
+}
+
+/* Top bar button names (issue #122). Compact bars show icons only; a name
+   slides out while its button is hovered or focused. */
+.fw-tb-compact .fw-tb-label {
+  max-width: 0;
+  opacity: 0;
+  margin-left: -0.375rem; /* cancels the button's gap-1.5 */
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 180ms ease, opacity 140ms ease, margin-left 180ms ease;
+}
+.fw-tb-compact button:hover .fw-tb-label,
+.fw-tb-compact button:focus-visible .fw-tb-label {
+  max-width: 9rem;
+  opacity: 1;
+  margin-left: 0;
+}
+/* Set for one synchronous layout while measuring whether the names fit. */
+.fw-tb-measure .fw-tb-label {
+  max-width: none !important;
+  opacity: 1 !important;
+  margin-left: 0 !important;
+}
+.fw-tb-notrans .fw-tb-label {
+  transition: none !important;
+}
+
+/* Focus (issue #123): the side panels fold away so the center view fills. */
+.fw-focus-panel {
+  display: flex;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease;
+}
+.fw-focus-panel[data-hidden] {
+  width: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+}
+/* The footer's Focus name slides out on hover, like the compact top bar. */
+.fw-focus-label {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 180ms ease, opacity 140ms ease, margin-left 180ms ease;
+}
+.fw-focus-toggle:hover .fw-focus-label,
+.fw-focus-toggle:focus-visible .fw-focus-label {
+  max-width: 6rem;
+  opacity: 1;
+  margin-left: 0.25rem;
 }
