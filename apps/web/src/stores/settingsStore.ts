@@ -8,6 +8,8 @@ const SNAP_KEY = "fw_snap_to_grid";
 const SHOW_MINIMAP_KEY = "fw_show_minimap";
 const GRAPH_FLOW_KEY = "fw_graph_flow";
 const TITLE_CENTERED_KEY = "fw_title_centered";
+const TOP_BAR_LABELS_KEY = "fw_top_bar_labels";
+const FOCUS_MODE_KEY = "fw_focus_mode";
 const BACKDROP_KEY = "fw_backdrop";
 const GLASS_QUALITY_KEY = "fw_glass_quality";
 const BACKDROP_TINT_KEY = "fw_backdrop_tint";
@@ -93,6 +95,12 @@ export type CursorColorMode = "user" | "role" | "single";
 export const CANVAS_GRID_SIZE = 20;
 
 export const DEFAULT_HOST_PORT = 1234;
+
+export type TopBarLabels = "auto" | "small" | "full";
+
+export function parseTopBarLabels(value: string | null): TopBarLabels {
+  return value === "small" || value === "full" ? value : "auto";
+}
 
 function read(key: string): string | null {
   try {
@@ -187,6 +195,16 @@ interface SettingsStoreState {
   /** Project name in the middle of the top bar instead of on the left. */
   titleCentered: boolean;
   setTitleCentered: (value: boolean) => void;
+  /**
+   * Button names in the top bar (issue #122): "full" always shows them, "small"
+   * shows icons only (names on hover), "auto" hides them when the window is too
+   * narrow to fit them.
+   */
+  topBarLabels: TopBarLabels;
+  setTopBarLabels: (value: TopBarLabels) => void;
+  /** Focus (issue #123): side panels hidden so the center view fills the window. */
+  focusMode: boolean;
+  setFocusMode: (value: boolean) => void;
   backdrop: BackdropMode;
   setBackdrop: (value: BackdropMode) => void;
   glassQuality: GlassQuality;
@@ -394,6 +412,16 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setTitleCentered: (value) => {
     write(TITLE_CENTERED_KEY, String(value));
     set({ titleCentered: value });
+  },
+  topBarLabels: parseTopBarLabels(read(TOP_BAR_LABELS_KEY)),
+  setTopBarLabels: (value) => {
+    write(TOP_BAR_LABELS_KEY, value);
+    set({ topBarLabels: value });
+  },
+  focusMode: readBool(FOCUS_MODE_KEY, false),
+  setFocusMode: (value) => {
+    write(FOCUS_MODE_KEY, String(value));
+    set({ focusMode: value });
   },
   backdrop: ((v) => (v === "glass" || v === "wallpaper" ? v : "plain"))(read(BACKDROP_KEY)),
   setBackdrop: (value) => {

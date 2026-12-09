@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { TopBar } from "./TopBar";
 import { Sidebar } from "./Sidebar";
 import { CanvasArea } from "./CanvasArea";
@@ -28,6 +28,8 @@ import { IdleOverlay } from "../feedback/IdleOverlay";
 import { BackdropLayer } from "../backdrop/BackdropLayer";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { chooseAction } from "../../stores/feedbackStore";
+import { useSettingsStore } from "../../stores/settingsStore";
+import { playUiSound } from "../../features/audio/uiSounds";
 
 /** Set once the user chose to close the desktop window, so beforeunload lets it go. */
 let closeConfirmed = false;
@@ -53,6 +55,7 @@ export function AppShell() {
   const [importExportTab, setImportExportTab] = useState<"import" | "export">("export");
 
   const { project, saveToHandle, isDirty } = useProjectStore();
+  const focusMode = useSettingsStore((s) => s.focusMode);
   const canUseFiles = useCanUseProjectFiles();
   useAppFeedback();
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
@@ -101,6 +104,20 @@ export function AppShell() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [saveToHandle]);
+
+  // Focus (issue #123): Ctrl+Shift+F hides or shows the side panels.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || e.key.toLowerCase() !== "f") return;
+      if (!useProjectStore.getState().project) return;
+      e.preventDefault();
+      const settings = useSettingsStore.getState();
+      playUiSound(settings.focusMode ? "foldOpen" : "foldClose");
+      settings.setFocusMode(!settings.focusMode);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   // Warn before leaving with unsaved changes
   useEffect(() => {
@@ -187,18 +204,22 @@ export function AppShell() {
       <div className="flex-1 flex overflow-hidden">
         {project ? (
           <>
-            <Sidebar
-              onNewProject={() => setShowNewProject(true)}
-              onNewConversation={() => setShowNewConversation(true)}
-              onNewDocument={() => setShowNewDocument(true)}
-              onNewLocation={() => setShowNewLocation(true)}
-            />
+            <FocusPanel width="14rem" hidden={focusMode} label="Project panel">
+              <Sidebar
+                onNewProject={() => setShowNewProject(true)}
+                onNewConversation={() => setShowNewConversation(true)}
+                onNewDocument={() => setShowNewDocument(true)}
+                onNewLocation={() => setShowNewLocation(true)}
+              />
+            </FocusPanel>
             <CanvasArea
               onNewConversation={() => setShowNewConversation(true)}
               onNewDocument={() => setShowNewDocument(true)}
               onNewLocation={() => setShowNewLocation(true)}
             />
-            <Inspector />
+            <FocusPanel width="18rem" hidden={focusMode} label="Inspector" alignEnd>
+              <Inspector />
+            </FocusPanel>
           </>
         ) : (
           <WelcomeScreen
@@ -259,6 +280,43 @@ export function AppShell() {
       <IdleOverlay />
       <ConfirmDialog />
       <ToastStack />
+    </div>
+  );
+}
+
+/**
+ * A side panel that folds away in Focus (issue #123). Hidden panels stay
+ * mounted, so their scroll position and open groups come back unchanged, but
+ * leave the tab order.
+ */
+function FocusPanel({
+  width,
+  hidden,
+  label,
+  alignEnd,
+  children,
+}: {
+  width: string;
+  /** Right-hand panels slide out to the right. */
+  alignEnd?: boolean;
+  hidden: boolean;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.inert = hidden;
+  }, [hidden]);
+  return (
+    <div
+      ref={ref}
+      className="fw-focus-panel"
+      style={{ width, justifyContent: alignEnd ? "flex-end" : undefined }}
+      data-hidden={hidden ? "" : undefined}
+      aria-hidden={hidden || undefined}
+      aria-label={label}
+    >
+      {children}
     </div>
   );
 }
