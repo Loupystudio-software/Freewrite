@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { toast } from "../../stores/feedbackStore";
+import { imageFileToData, MAX_MAP_IMAGE_SIDE } from "../../features/drawing/mediaFiles";
 import {
   MousePointer,
   Square,
@@ -184,10 +186,12 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
+    // Scaled down like moodboard pictures (with more room for detail), so a
+    // photo straight from a camera doesn't weigh tens of megabytes in the project.
+    imageFileToData(file, MAX_MAP_IMAGE_SIDE)
+      .then(({ url }) => {
         addElement(location.id, {
           type: "image",
           name: file.name.replace(/\.[^.]+$/, ""),
@@ -195,15 +199,13 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           y: 0,
           width: 800,
           height: 600,
-          imageUrl: reader.result,
+          imageUrl: url,
           opacity: 1,
           zIndex: 0,
         });
         setActiveTool("select");
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
+      })
+      .catch((err: unknown) => toast(err instanceof Error ? err.message : "Couldn't read that picture.", "error"));
   };
 
   const finishPolyOrPath = () => {

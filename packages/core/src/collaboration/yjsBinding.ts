@@ -14,7 +14,7 @@ import { migrateProjectToEntryModel } from "../migration/toEntryModel.js";
 import type { Variable } from "../models/variable.js";
 import type { Item } from "../models/item.js";
 import { normalizeDocumentCategory, type NarrativeDocument } from "../models/document.js";
-import type { Location } from "../models/location.js";
+import type { Location, LocationElement } from "../models/location.js";
 import type { Moodboard, MoodboardFrame, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
 import type { RelationshipGraph, RelationshipStyle } from "../models/relationship.js";
 
@@ -78,11 +78,12 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     }
 
     // Locations map
-    const locsMap = doc.getMap<Location>("locations");
+    // Locations map: elements sync one by one (a map image isn't resent when a pin moves).
+    const locsMap = doc.getMap("locations");
     locsMap.clear();
     if (project.locations) {
       for (const loc of project.locations) {
-        locsMap.set(loc.id, loc);
+        locsMap.set(loc.id, locationToYMap(loc));
       }
     }
 
@@ -233,13 +234,11 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     });
   }
 
-  const locsMap = doc.getMap<Location>("locations");
   const locations: Location[] = [];
-  if (locsMap) {
-    locsMap.forEach((loc) => {
-      locations.push(loc);
-    });
-  }
+  doc.getMap("locations").forEach((raw) => {
+    // Rooms from before per-element sync hold each location as one plain object.
+    locations.push(raw instanceof Y.Map ? locationFromYMap(raw) : (raw as Location));
+  });
 
   const moodboards: Moodboard[] = [];
   doc.getMap("moodboards").forEach((raw) => {
@@ -445,13 +444,109 @@ export function removeDocumentFromYDoc(doc: Y.Doc, documentId: string): void {
   }, "local_client");
 }
 
+// --- Locations -----------------------------------------------------------------
+// A location is a Y.Map of its details plus an "elements" Y.Map keyed by id and
+// an "order" list of ids. Moving or editing one element sends only that
+// element, never the others (map pictures are data URLs of up to megabytes).
+
+const LOCATION_META_KEYS = [
+  "id",
+  "externalId",
+  "name",
+  "parentId",
+  "description",
+  "color",
+  "backgroundColor",
+  "fields",
+  "metadata",
+] as const;
+
+function locationToYMap(location: Location): Y.Map<unknown> {
+  const map = new Y.Map<unknown>();
+  for (const key of LOCATION_META_KEYS) map.set(key, location[key] ?? null);
+  const elements = new Y.Map<LocationElement>();
+  for (const el of location.elements) elements.set(el.id, el);
+  map.set("elements", elements);
+  map.set("order", location.elements.map((el) => el.id));
+  return map;
+}
+
+function locationFromYMap(map: Y.Map<unknown>): Location {
+  const elements = map.get("elements");
+  const byId = new Map<string, LocationElement>();
+  if (elements instanceof Y.Map) elements.forEach((el, id) => byId.set(id, el as LocationElement));
+  const ordered: LocationElement[] = [];
+  for (const id of (map.get("order") as string[] | undefined) ?? []) {
+    const el = byId.get(id);
+    if (el) {
+      ordered.push(el);
+      byId.delete(id);
+    }
+  }
+  // Added by someone whose order list hasn't arrived yet: by depth.
+  ordered.push(...[...byId.values()].sort((a, b) => a.zIndex - b.zIndex));
+  const location = { elements: ordered } as Location;
+  for (const key of LOCATION_META_KEYS) {
+    const value = map.get(key);
+    if (value !== null && value !== undefined) (location as Record<string, unknown>)[key] = value;
+  }
+  return {
+    ...location,
+    name: location.name || "Untitled Location",
+    parentId: location.parentId ?? null,
+    description: location.description ?? "",
+    fields: location.fields ?? [],
+    metadata: location.metadata ?? {},
+  };
+}
+
+const sameJson = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** Same element, field by field (the picture compared as a string, never serialized). */
+function sameElement(a: LocationElement | undefined, b: LocationElement): boolean {
+  if (!a) return false;
+  if (a === b) return true;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof LocationElement)[]);
+  for (const k of keys) {
+    const x = a[k];
+    const y = b[k];
+    if (x === y) continue;
+    if (typeof x === "object" && typeof y === "object" && sameJson(x, y)) continue;
+    return false;
+  }
+  return true;
+}
+
 /**
- * Syncs a location directly into a shared Y.Doc.
+ * Adds a location to a shared Y.Doc, or writes what changed in one that
+ * exists: its details, and only the elements that were added, changed or removed.
  */
 export function syncLocationToYDoc(doc: Y.Doc, location: Location): void {
   doc.transact(() => {
-    const locsMap = doc.getMap<Location>("locations");
-    locsMap.set(location.id, location);
+    const locsMap = doc.getMap("locations");
+    const existing = locsMap.get(location.id);
+    if (!(existing instanceof Y.Map)) {
+      locsMap.set(location.id, locationToYMap(location));
+      return;
+    }
+    for (const key of LOCATION_META_KEYS) {
+      const value = location[key] ?? null;
+      if (!sameJson(existing.get(key) ?? null, value)) existing.set(key, value);
+    }
+    let elements = existing.get("elements");
+    if (!(elements instanceof Y.Map)) {
+      elements = new Y.Map<LocationElement>();
+      existing.set("elements", elements);
+    }
+    const shared = elements as Y.Map<LocationElement>;
+    const ids = new Set<string>();
+    for (const el of location.elements) {
+      ids.add(el.id);
+      if (!sameElement(shared.get(el.id), el)) shared.set(el.id, el);
+    }
+    for (const id of Array.from(shared.keys())) if (!ids.has(id)) shared.delete(id);
+    const order = location.elements.map((el) => el.id);
+    if (!sameJson(existing.get("order"), order)) existing.set("order", order);
   }, "local_client");
 }
 
