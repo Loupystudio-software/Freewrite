@@ -25,6 +25,7 @@ import {
   Globe,
   Music,
   BookOpen,
+  Film,
 } from "lucide-react";
 import { ReferenceSection } from "./ReferenceSection";
 import { WebsiteSection } from "./WebsiteSection";
@@ -125,7 +126,7 @@ const SECTION_TYPE_META: Record<
   },
 };
 
-/** Sections that show a moodboard or a dialogue instead of Markdown (GDDs only). */
+/** Sections that show a moodboard or a dialogue instead of Markdown (dialogues also in screenplays). */
 const isReferenceSection = (type: DocumentSectionType) =>
   type === "moodboard" || type === "conversation" || type === "relationships";
 
@@ -459,6 +460,22 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                 >
                   <Globe size={11} /> Website
                 </button>
+                <button
+                  onClick={() => addSection(document.id, { title: "Dialogue", type: "conversation" })}
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-blue-300 hover:text-blue-200"
+                >
+                  <MessageSquare size={11} /> Dialogue
+                </button>
+                {document.category === "screenplay" && (
+                  // Keeps the 2-column grid even: a scene heading to start the next scene.
+                  <button
+                    onClick={() => addSection(document.id, { title: "INT. LOCATION - DAY" })}
+                    className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-fw-muted hover:text-fw-text"
+                    title="New scene: a text section titled with a scene heading"
+                  >
+                    <Film size={11} /> Scene
+                  </button>
+                )}
                 {document.category === "gdd" && (
                   <>
                     <button
@@ -466,12 +483,6 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                       className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-pink-300 hover:text-pink-200"
                     >
                       <Palette size={11} /> Moodboard
-                    </button>
-                    <button
-                      onClick={() => addSection(document.id, { title: "Dialogue", type: "conversation" })}
-                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-blue-300 hover:text-blue-200"
-                    >
-                      <MessageSquare size={11} /> Dialogue
                     </button>
                     <button
                       onClick={() =>
@@ -636,10 +647,10 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                               <option value="screenplay">Screenplay</option>
                               <option value="callout">Callout</option>
                               <option value="website">Website</option>
+                              <option value="conversation">Dialogue</option>
                               {(document.category === "gdd" || isReferenceSection(section.type) || section.type === "music") && (
                                 <>
                                   <option value="moodboard">Moodboard</option>
-                                  <option value="conversation">Dialogue</option>
                                   <option value="relationships">Relationships</option>
                                   <option value="music">Music</option>
                                 </>

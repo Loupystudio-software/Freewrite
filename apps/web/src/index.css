@@ -1422,3 +1422,56 @@ fieldset:disabled :is(input, textarea, select) {
   fill: rgb(var(--fw-accent));
   stroke: rgb(var(--fw-accent));
 }
+
+/* Top bar button names (issue #122). Compact bars show icons only; a name
+   slides out while its button is hovered or focused. */
+.fw-tb-compact .fw-tb-label {
+  max-width: 0;
+  opacity: 0;
+  margin-left: -0.375rem; /* cancels the button's gap-1.5 */
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 180ms ease, opacity 140ms ease, margin-left 180ms ease;
+}
+.fw-tb-compact button:hover .fw-tb-label,
+.fw-tb-compact button:focus-visible .fw-tb-label {
+  max-width: 9rem;
+  opacity: 1;
+  margin-left: 0;
+}
+/* Set for one synchronous layout while measuring whether the names fit. */
+.fw-tb-measure .fw-tb-label {
+  max-width: none !important;
+  opacity: 1 !important;
+  margin-left: 0 !important;
+}
+.fw-tb-notrans .fw-tb-label {
+  transition: none !important;
+}
+
+/* Focus (issue #123): the side panels fold away so the center view fills. */
+.fw-focus-panel {
+  display: flex;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease;
+}
+.fw-focus-panel[data-hidden] {
+  width: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+}
+/* The footer's Focus name slides out on hover, like the compact top bar. */
+.fw-focus-label {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 180ms ease, opacity 140ms ease, margin-left 180ms ease;
+}
+.fw-focus-toggle:hover .fw-focus-label,
+.fw-focus-toggle:focus-visible .fw-focus-label {
+  max-width: 6rem;
+  opacity: 1;
+  margin-left: 0.25rem;
+}

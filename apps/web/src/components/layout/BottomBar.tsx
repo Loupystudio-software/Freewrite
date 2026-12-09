@@ -5,6 +5,9 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { APP_VERSION } from "../../features/version/version";
 import { useUpdateStore } from "../../features/version/updates";
 import { useMyRole } from "../../features/collaboration/roles";
+import { Maximize2, Minimize2 } from "lucide-react";
+import { useSettingsStore } from "../../stores/settingsStore";
+import { playUiSound } from "../../features/audio/uiSounds";
 
 interface IssueTarget {
   /** Short label naming the affected element. */
@@ -165,6 +168,8 @@ export function BottomBar() {
         )}
       </div>
 
+      {project && <FocusToggle />}
+
       <div className="flex-1" />
 
       {lastSaved && <LastSaved at={lastSaved} />}
@@ -174,6 +179,35 @@ export function BottomBar() {
 
       <VersionLabel />
     </div>
+  );
+}
+
+/**
+ * Focus (issue #123): hides the side panels so the conversation, document,
+ * location or board in the middle fills the window. Icon only; the name
+ * slides out on hover.
+ */
+function FocusToggle() {
+  const focusMode = useSettingsStore((s) => s.focusMode);
+  const setFocusMode = useSettingsStore((s) => s.setFocusMode);
+  const Icon = focusMode ? Minimize2 : Maximize2;
+  const hint = focusMode ? "Leave focus: show the side panels" : "Focus: hide the side panels";
+  return (
+    <button
+      onClick={() => {
+        playUiSound(focusMode ? "foldOpen" : "foldClose");
+        setFocusMode(!focusMode);
+      }}
+      aria-pressed={focusMode}
+      aria-label="Focus"
+      title={`${hint} (Ctrl+Shift+F)`}
+      className={`fw-focus-toggle flex items-center text-xs transition-colors ${
+        focusMode ? "text-fw-accent hover:text-fw-accent-hover" : "text-fw-muted hover:text-fw-text"
+      }`}
+    >
+      <Icon key={String(focusMode)} size={12} className="fw-pop-in" />
+      <span className="fw-focus-label">Focus</span>
+    </button>
   );
 }
 

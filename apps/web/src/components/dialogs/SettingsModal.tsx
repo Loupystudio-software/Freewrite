@@ -21,6 +21,7 @@ import {
   type CursorColorMode,
   type BackdropMode,
   type GlassQuality,
+  parseTopBarLabels,
 } from "../../stores/settingsStore";
 import { clearWallpaper, setWallpaperFile, useBackdropStore } from "../../features/backdrop/backdrop";
 import { toast } from "../../stores/feedbackStore";
@@ -440,6 +441,22 @@ function WindowSettings() {
         htmlFor="set-title-centered"
       >
         <Toggle id="set-title-centered" checked={s.titleCentered} onChange={s.setTitleCentered} />
+      </Row>
+      <Row
+        label="Top bar button names"
+        hint="Auto shows icons only when the window is too narrow for the names. Small always shows icons only. A hidden name appears when you hover its button."
+        htmlFor="set-top-bar-labels"
+      >
+        <select
+          id="set-top-bar-labels"
+          value={s.topBarLabels}
+          onChange={(e) => s.setTopBarLabels(parseTopBarLabels(e.target.value))}
+          className={selectClass}
+        >
+          <option value="auto">Auto</option>
+          <option value="small">Small</option>
+          <option value="full">Full</option>
+        </select>
       </Row>
       <div className="px-3 py-2.5">
         <div className="text-xs text-fw-text">Canvas background</div>

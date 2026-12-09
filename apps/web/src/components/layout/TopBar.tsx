@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces } from "lucide-react";
 import { ROLE_LABELS, useMyRole } from "../../features/collaboration/roles";
 import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
@@ -47,6 +48,7 @@ export function TopBar({
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const titleCentered = useSettingsStore((s) => s.titleCentered);
+  const labelsSetting = useSettingsStore((s) => s.topBarLabels);
   // Desktop app with the system title bar hidden: the top bar drags the window.
   const frameless = useWindowChrome((s) => s.hidden) ? " fw-titlebar" : "";
   // In a collaboration session only the host and managers can save (issue #78).
@@ -81,6 +83,41 @@ export function TopBar({
       unsubCollab();
     };
   }, []);
+
+  // Button names (issue #122): "small" always shows icons only, "auto" drops the
+  // names while the window is too narrow for them. A hidden name slides out on hover.
+  const barRef = useRef<HTMLDivElement>(null);
+  const [tooNarrow, setTooNarrow] = useState(false);
+  const autoLabels = labelsSetting === "auto";
+  const compact = labelsSetting === "small" || (autoLabels && tooNarrow);
+  // Everything that changes which buttons the bar holds, so auto mode measures again.
+  const contentKey = [
+    project ? 1 : 0,
+    project?.project.name,
+    activeConversationId ? 1 : 0,
+    scriptingCount > 0 ? 1 : 0,
+    collaborators.length,
+    collabStatus,
+    myRole,
+    saveStatus,
+    titleCentered ? 1 : 0,
+  ].join("|");
+
+  useLayoutEffect(() => {
+    if (!autoLabels) return;
+    const bar = barRef.current;
+    if (!bar) return;
+    const check = (sync: boolean) => {
+      const next = topBarOverflows(bar);
+      if (sync) flushSync(() => setTooNarrow(next));
+      else setTooNarrow(next);
+    };
+    check(false);
+    // Resizes land between frames: apply them before the next paint.
+    const observer = new ResizeObserver(() => check(true));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [autoLabels, contentKey]);
 
   const handleNameClick = () => {
     if (!project) return;
@@ -179,7 +216,7 @@ export function TopBar({
             title="Manage Actors & Characters (DS4U)"
           >
             <User size={13} className="text-blue-400" />
-            <span>Actors</span>
+            <span className="fw-tb-label">Actors</span>
             <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
               {project.actors.length}
             </span>
@@ -192,7 +229,7 @@ export function TopBar({
             title="Manage Quests & Items (DS4U)"
           >
             <Compass size={13} className="text-amber-400" />
-            <span>Quests</span>
+            <span className="fw-tb-label">Quests</span>
             <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
               {project.items?.length || 0}
             </span>
@@ -205,7 +242,7 @@ export function TopBar({
             title="Manage Project Variables"
           >
             <Sliders size={13} className="text-fw-accent" />
-            <span>Variables</span>
+            <span className="fw-tb-label">Variables</span>
             <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
               {project.variables.length}
             </span>
@@ -218,7 +255,7 @@ export function TopBar({
             title="Scripting: Lua and sequencer packs, custom functions and commands, sequence shortcuts"
           >
             <Braces size={13} className="text-amber-400" />
-            <span>Scripting</span>
+            <span className="fw-tb-label">Scripting</span>
             {scriptingCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
                 {scriptingCount}
@@ -234,7 +271,7 @@ export function TopBar({
               title="Test & Simulate Conversation"
             >
               <Play size={12} fill="currentColor" className="text-green-400" />
-              <span>Simulate</span>
+              <span className="fw-tb-label">Simulate</span>
             </button>
           )}
 
@@ -245,7 +282,7 @@ export function TopBar({
             title={`Export / Import Dialogue System for Unity (database .asset, CSV, Chat Mapper XML)${hostOnlyHint}`}
           >
             <ArrowDownUp size={13} className="text-amber-400" />
-            <span>Unity DS4U</span>
+            <span className="fw-tb-label">Unity DS4U</span>
           </button>
 
           {/* Save & Save As */}
@@ -261,7 +298,7 @@ export function TopBar({
             title={`Save Project (Ctrl+S)${hostOnlyHint}`}
           >
             <Save size={13} />
-            <span>Save</span>
+            <span className="fw-tb-label">Save</span>
           </button>
 
           <button
@@ -272,7 +309,7 @@ export function TopBar({
             title={`Save Project As...${hostOnlyHint}`}
           >
             <Download size={13} />
-            <span>Save As</span>
+            <span className="fw-tb-label">Save As</span>
           </button>
         </div>
       )}
@@ -305,7 +342,7 @@ export function TopBar({
           ) : (
             <Users size={13} />
           )}
-          <span>
+          <span className="fw-tb-label">
             {collabStatus === "connected"
               ? `Live (${collaborators.length + 1})`
               : "Collaborate"}
@@ -346,12 +383,17 @@ export function TopBar({
     />
   );
 
+  // Outside "full", names never wrap: in auto mode a bar that doesn't fit
+  // switches to icons instead.
+  const labelClasses =
+    (labelsSetting === "full" ? "" : " whitespace-nowrap") + (compact ? " fw-tb-compact" : "");
+
   // Setting "Center the project name": logo, name and save state in the middle
   // of the bar. The grid keeps them centered on the window while the buttons
   // fit, and lets them slide left when the window is too narrow.
   if (titleCentered) {
     return (
-      <div className={`fw-chrome h-10 bg-fw-panel border-b border-fw-border grid grid-cols-[1fr_auto_1fr] items-center px-3 gap-3 select-none shrink-0${frameless}`}>
+      <div ref={barRef} className={`fw-chrome h-10 bg-fw-panel border-b border-fw-border grid grid-cols-[1fr_auto_1fr] items-center px-3 gap-3 select-none shrink-0${frameless}${labelClasses}`}>
         <div aria-hidden />
         <div className="flex items-center gap-3 whitespace-nowrap">{title}</div>
         <div className="flex items-center justify-end gap-3 min-[1180px]:whitespace-nowrap">{actions}</div>
@@ -361,11 +403,25 @@ export function TopBar({
   }
 
   return (
-    <div className={`fw-chrome h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0${frameless}`}>
+    <div ref={barRef} className={`fw-chrome h-10 bg-fw-panel border-b border-fw-border flex items-center px-3 gap-3 select-none shrink-0${frameless}${labelClasses}`}>
       {title}
       <div className="flex-1" />
       {actions}
       {settingsModal}
     </div>
   );
+}
+
+/**
+ * Whether the top bar would overflow with every button name shown. Shows the
+ * names for one synchronous layout, then puts the bar back as it was, so
+ * nothing is painted in between.
+ */
+export function topBarOverflows(bar: HTMLElement): boolean {
+  bar.classList.add("fw-tb-measure", "fw-tb-notrans");
+  const overflows = bar.scrollWidth > bar.clientWidth + 1;
+  bar.classList.remove("fw-tb-measure");
+  void bar.offsetWidth; // apply the restored widths without a transition
+  bar.classList.remove("fw-tb-notrans");
+  return overflows;
 }
