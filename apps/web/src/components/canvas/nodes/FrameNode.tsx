@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react";
+import React, { createContext, useContext, useState } from "react";
 import { NodeResizer, type NodeProps } from "@xyflow/react";
 import type { Frame } from "@freewrite/core";
 import { BoxSelect } from "lucide-react";
@@ -22,6 +22,17 @@ export function frameRgb(frame: Pick<Frame, "color"> | null | undefined, shade =
 export const FRAME_MIN = { width: 160, height: 90 };
 
 /**
+ * Where a group box saves its edits, and what its members are called. The
+ * dialogue canvas uses the conversation store; a moodboard provides its own
+ * (#113).
+ */
+export interface FrameHost {
+  update: (id: string, patch: Partial<Frame>) => void;
+  noun: string;
+}
+export const FrameHostContext = createContext<FrameHost | null>(null);
+
+/**
  * A node group: a titled box (Ctrl-drag on the canvas) that keeps related
  * nodes together. Dragged by its title bar, it carries the nodes inside it.
  * Its body lets clicks through to the canvas, so panning, selecting and
@@ -30,7 +41,10 @@ export const FRAME_MIN = { width: 160, height: 90 };
 export function FrameNodeComponent({ id, data, selected }: NodeProps) {
   const frame = (data as CanvasNodeData).coreNode as Frame;
   const memberCount = (data as CanvasNodeData).memberCount ?? 0;
-  const updateFrame = useConversationStore((s) => s.updateFrame);
+  const updateConversationFrame = useConversationStore((s) => s.updateFrame);
+  const host = useContext(FrameHostContext);
+  const updateFrame = host?.update ?? updateConversationFrame;
+  const noun = host?.noun ?? "node";
   const readOnly = useContext(ReadOnlyContext);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(frame?.title ?? "");
@@ -67,7 +81,7 @@ export function FrameNodeComponent({ id, data, selected }: NodeProps) {
       <div
         className="fw-frame-handle flex h-7 max-w-full items-center gap-1.5 rounded-t-md px-2 text-xs font-semibold"
         style={{ background: frameRgb(frame, 500, selected ? 0.22 : 0.14), color: frameRgb(frame, 300) }}
-        title={readOnly ? undefined : "Drag to move the group and its nodes. Double-click to rename."}
+        title={readOnly ? undefined : `Drag to move the group and its ${noun}s. Double-click to rename.`}
         onDoubleClick={(e) => {
           e.stopPropagation();
           if (readOnly) return;
@@ -94,7 +108,7 @@ export function FrameNodeComponent({ id, data, selected }: NodeProps) {
         )}
         {!editing && (
           <span className="ml-auto shrink-0 text-[10px] font-normal opacity-70">
-            {memberCount} node{memberCount === 1 ? "" : "s"}
+            {memberCount} {noun}{memberCount === 1 ? "" : "s"}
           </span>
         )}
       </div>

@@ -225,7 +225,7 @@ function migrateConversation(conv: Conversation, project: Project, warn: (msg: s
         dropped.end++;
         break;
       case "comment":
-        notes.push({ id: node.id, position: { ...node.position }, text: node.text, color: null });
+        notes.push({ id: node.id, position: { ...node.position }, title: "", text: node.text, color: null });
         break;
     }
   }

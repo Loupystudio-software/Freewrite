@@ -178,3 +178,71 @@ export function fitSize(w: number, h: number, max: number): { width: number; hei
   const s = Math.min(1, max / Math.max(w, h));
   return { width: Math.round(w * s), height: Math.round(h * s) };
 }
+
+// --- Group boxes on a moodboard (#113) -------------------------------------------
+
+interface BoxLike {
+  id: string;
+  position: { x: number; y: number };
+  size: { width: number; height: number };
+}
+
+/**
+ * Ids of what sits inside a moodboard group box: items and strokes whose
+ * center is inside it, and smaller groups that fit entirely inside (the same
+ * rule as dialogue node groups).
+ */
+export function boardFrameMembers(
+  board: {
+    items: (BoxLike & { type: string })[];
+    strokes: { id: string; points: StrokePoint[]; size: number; highlight?: boolean }[];
+    frames?: BoxLike[];
+  },
+  frame: BoxLike
+): { items: string[]; strokes: string[]; frames: string[] } {
+  const x0 = frame.position.x;
+  const y0 = frame.position.y;
+  const x1 = x0 + frame.size.width;
+  const y1 = y0 + frame.size.height;
+  const centerIn = (b: Bounds) => {
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+    return cx >= x0 && cy >= y0 && cx <= x1 && cy <= y1;
+  };
+  const items = board.items
+    .filter((i) => centerIn({ x: i.position.x, y: i.position.y, ...itemDisplaySize(i.type, i.size) }))
+    .map((i) => i.id);
+  const strokes = board.strokes
+    .filter((s) => s.points.length && centerIn(strokeBounds(s.points, s.highlight ? s.size * HIGHLIGHT_SCALE : s.size)))
+    .map((s) => s.id);
+  const frames = (board.frames ?? [])
+    .filter(
+      (f) =>
+        f.id !== frame.id &&
+        f.position.x >= x0 &&
+        f.position.y >= y0 &&
+        f.position.x + f.size.width <= x1 &&
+        f.position.y + f.size.height <= y1
+    )
+    .map((f) => f.id);
+  return { items, strokes, frames };
+}
+
+/** Box around boxes, with room for a group's title bar on top. */
+export function groupBoxAround(
+  boxes: Bounds[],
+  pad = { side: 30, top: 50 },
+  min = { width: 160, height: 90 }
+): { x: number; y: number; width: number; height: number } | null {
+  if (!boxes.length) return null;
+  const x0 = Math.min(...boxes.map((b) => b.x));
+  const y0 = Math.min(...boxes.map((b) => b.y));
+  const x1 = Math.max(...boxes.map((b) => b.x + b.width));
+  const y1 = Math.max(...boxes.map((b) => b.y + b.height));
+  return {
+    x: Math.round(x0 - pad.side),
+    y: Math.round(y0 - pad.top),
+    width: Math.round(Math.max(min.width, x1 - x0 + pad.side * 2)),
+    height: Math.round(Math.max(min.height, y1 - y0 + pad.top + pad.side)),
+  };
+}

@@ -6,7 +6,9 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  ControlButton,
   ConnectionMode,
+  MiniMap,
   ViewportPortal,
   useReactFlow,
   useViewport,
@@ -18,7 +20,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { v4 as uuidv4 } from "uuid";
-import type { Moodboard, MoodboardItem, MoodboardItemType, MoodboardLink, MoodboardStroke, Project } from "@freewrite/core";
+import { moodboardColor, type Moodboard, type MoodboardFrame, type MoodboardItem, type MoodboardItemType, type MoodboardLink, type MoodboardStroke, type Project } from "@freewrite/core";
 import {
   Eraser,
   Film,
@@ -33,25 +35,28 @@ import {
   X,
 } from "lucide-react";
 import { useMoodboardStore, nextZ, getMoodboard, type MoodboardTool } from "../../stores/moodboardStore";
-import { useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
+import { ReadOnlyContext, useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
 import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
 import { BoardContext, moodboardNodeTypes, type BoardContextValue } from "./MoodboardNodes";
 import { LinkStylePopover, moodboardEdgeTypes } from "./MoodboardLinkEdge";
 import { DrawLayer, type NewStroke } from "../drawing/DrawLayer";
 import { strokeBox } from "../drawing/StrokeSvg";
 import { ColorSwatches, SizePicker } from "../drawing/StylePanel";
-import { fitSize, itemDisplaySize, mediaKind, translatePoints, videoSize } from "../../features/drawing/drawing";
+import { boardFrameMembers, fitSize, groupBoxAround, itemDisplaySize, mediaKind, translatePoints, videoSize } from "../../features/drawing/drawing";
 import { imageFileToData, imageUrlSize, MAX_VIDEO_BYTES, videoFileToData, videoUrlSize } from "../../features/drawing/mediaFiles";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { toast } from "../../stores/feedbackStore";
 import { reportAction, reportCursor, useCollaboratorsIn, useRemoteRipples } from "../../features/presence/presence";
 import { RemoteCursors } from "../presence/RemoteCursors";
-import { CANVAS_GRID_SIZE } from "../../stores/settingsStore";
+import { CANVAS_GRID_SIZE, useSettingsStore } from "../../stores/settingsStore";
+import { FRAME_COLORS, FRAME_MIN, FrameHostContext, FrameNodeComponent, frameRgb, type FrameHost } from "../canvas/nodes/FrameNode";
+import { LockIcon, MinimapIcon } from "../canvas/CanvasControlIcons";
 import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
 import { TempInkLayer } from "../drawing/TempInkLayer";
 import { giphyMediaUrl } from "../../features/richtext/markdownInline";
 
 const NODE_TYPE: Record<MoodboardItemType, string> = { note: "mbNote", image: "mbImage", video: "mbVideo" };
+const nodeTypes = { ...moodboardNodeTypes, frame: FrameNodeComponent };
 const NOTE_SIZE = { width: 200, height: 160 };
 const MEDIA_SIDE = 360;
 
@@ -114,12 +119,70 @@ function itemNode(item: MoodboardItem, selected: boolean, editable: boolean, ent
   };
 }
 
+/**
+ * Group boxes, behind everything: bigger ones below smaller ones so a group
+ * drawn inside another stays reachable. Selection lifts a node by 1000, so
+ * the offset keeps them below items even then.
+ */
+function frameNodes(board: Moodboard, sel: Set<string>): Node[] {
+  const frames = [...(board.frames ?? [])].sort((a, b) => b.size.width * b.size.height - a.size.width * a.size.height);
+  return frames.map((frame, i) => {
+    const m = boardFrameMembers(board, frame);
+    return {
+      id: frame.id,
+      type: "frame",
+      position: frame.position,
+      width: frame.size.width,
+      height: frame.size.height,
+      zIndex: -1_000_000 + i,
+      dragHandle: ".fw-frame-handle",
+      selected: sel.has(frame.id),
+      connectable: false,
+      data: { coreNode: frame, memberCount: m.items.length + m.strokes.length },
+    };
+  });
+}
+
+/** Moodboards locked on this computer (a view setting, like the dialogue canvas lock). */
+const LOCK_KEY = "fw_mb_locked";
+function readLocked(): Set<string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LOCK_KEY) ?? "[]");
+    return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+function useBoardLock(boardId: string): [boolean, () => void] {
+  const [locked, setLocked] = useState(() => readLocked().has(boardId));
+  useEffect(() => setLocked(readLocked().has(boardId)), [boardId]);
+  const toggle = useCallback(() => {
+    const all = readLocked();
+    const next = !all.has(boardId);
+    if (next) all.add(boardId);
+    else all.delete(boardId);
+    try {
+      localStorage.setItem(LOCK_KEY, JSON.stringify([...all]));
+    } catch {
+      // ignore
+    }
+    setLocked(next);
+    playUiSound("click");
+  }, [boardId]);
+  return [locked, toggle];
+}
+
 function Inner({ board }: { board: Moodboard }) {
-  const editable = useCanEditFile(board.id);
+  const canEditFile = useCanEditFile(board.id);
+  // Locking the board stops moving, resizing and drawing for this person only.
+  const [viewLocked, toggleViewLocked] = useBoardLock(board.id);
+  const editable = canEditFile && !viewLocked;
   const locked = useLockedFiles().has(board.id);
   const { tool, setTool, drawStyle, setDrawStyle, put, patch, remove, updateMoodboard } = useMoodboardStore();
+  const showMinimap = useSettingsStore((s) => s.showMinimap);
+  const toggleMinimap = useSettingsStore((s) => s.toggleMinimap);
   // Read-only collaborators keep a temporary pen (fades, never saved).
-  const tempPen = useTempPen() && !editable;
+  const tempPen = useTempPen() && !canEditFile && !viewLocked;
   const activeTool: MoodboardTool = editable
     ? tool
     : tool === "hand" || (tempPen && tool === "draw")
@@ -145,11 +208,13 @@ function Inner({ board }: { board: Moodboard }) {
     const sel = selectedRef.current;
     const items = [...board.items].sort((a, b) => a.z - b.z);
     setNodes([
+      ...frameNodes(board, sel),
       ...items.map((i) => itemNode(i, sel.has(i.id), editable, entering.current.has(i.id))),
       ...board.strokes.map((s) => strokeNode(s, sel.has(s.id), editable)),
     ]);
     entering.current.clear();
-  }, [board.items, board.strokes, editable]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board.items, board.strokes, board.frames, editable]);
 
   useEffect(() => {
     const sel = selectedRef.current;
@@ -186,40 +251,94 @@ function Inner({ board }: { board: Moodboard }) {
     setEdges((es) => changes.applyTo(es));
   }, []);
 
-  const onNodeDragStart = useCallback(() => {
-    dragging.current = true;
-    playUiSound("drag");
+  // --- Dragging: a group box carries what sits inside it ----------------------
+  const carried = useRef<{ anchorId: string; anchor: { x: number; y: number }; start: Map<string, { x: number; y: number }> } | null>(
+    null
+  );
+
+  const onNodeDragStart = useCallback(
+    (_e: unknown, node: Node, dragged: Node[]) => {
+      dragging.current = true;
+      carried.current = null;
+      playUiSound("drag");
+      const current = getMoodboard(board.id) ?? board;
+      const frames = (current.frames ?? []).filter((f) => dragged.some((d) => d.id === f.id));
+      if (!frames.length) return;
+      const draggedIds = new Set(dragged.map((d) => d.id));
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const start = new Map<string, { x: number; y: number }>();
+      for (const frame of frames) {
+        const m = boardFrameMembers(current, frame);
+        for (const id of [...m.items, ...m.strokes, ...m.frames]) {
+          const member = byId.get(id);
+          if (member && !draggedIds.has(id)) start.set(id, { ...member.position });
+        }
+      }
+      if (start.size) carried.current = { anchorId: node.id, anchor: { ...node.position }, start };
+    },
+    [board, nodes]
+  );
+
+  const onNodeDrag = useCallback((_e: unknown, node: Node) => {
+    const c = carried.current;
+    if (!c || node.id !== c.anchorId) return;
+    const dx = node.position.x - c.anchor.x;
+    const dy = node.position.y - c.anchor.y;
+    setNodes((nds) =>
+      nds.map((n) => {
+        const from = c.start.get(n.id);
+        return from ? { ...n, position: { x: from.x + dx, y: from.y + dy } } : n;
+      })
+    );
   }, []);
 
   const onNodeDragStop = useCallback(
-    (_e: MouseEvent | TouchEvent, _n: Node, dragged: Node[]) => {
+    (_e: unknown, node: Node, dragged: Node[]) => {
       dragging.current = false;
+      const moved = new Map<string, { x: number; y: number }>();
+      for (const n of dragged.length ? dragged : [node]) moved.set(n.id, n.position);
+      const c = carried.current;
+      carried.current = null;
+      if (c) {
+        const anchor = dragged.find((n) => n.id === c.anchorId) ?? node;
+        const dx = anchor.position.x - c.anchor.x;
+        const dy = anchor.position.y - c.anchor.y;
+        for (const [id, from] of c.start) moved.set(id, { x: from.x + dx, y: from.y + dy });
+      }
+      const current = getMoodboard(board.id) ?? board;
       const itemPatches: Record<string, Partial<MoodboardItem>> = {};
       const strokePatches: Record<string, Partial<MoodboardStroke>> = {};
-      for (const n of dragged) {
-        if (n.type === "mbStroke") {
-          const s = board.strokes.find((x) => x.id === n.id);
-          if (!s) continue;
+      const framePatches: Record<string, Partial<MoodboardFrame>> = {};
+      for (const [id, p] of moved) {
+        const rounded = { x: Math.round(p.x), y: Math.round(p.y) };
+        const s = current.strokes.find((x) => x.id === id);
+        if (s) {
           const box = strokeBox(s);
-          const dx = n.position.x - box.x;
-          const dy = n.position.y - box.y;
-          if (dx || dy) strokePatches[n.id] = { points: translatePoints(s.points, dx, dy) };
+          const dx = p.x - box.x;
+          const dy = p.y - box.y;
+          if (dx || dy) strokePatches[id] = { points: translatePoints(s.points, dx, dy) };
+        } else if ((current.frames ?? []).some((f) => f.id === id)) {
+          framePatches[id] = { position: rounded };
         } else {
-          itemPatches[n.id] = { position: { x: Math.round(n.position.x), y: Math.round(n.position.y) } };
+          itemPatches[id] = { position: rounded };
         }
       }
       patch(board.id, "items", itemPatches);
       patch(board.id, "strokes", strokePatches);
+      patch(board.id, "frames", framePatches);
       playUiSound("drop");
     },
-    [board.id, board.strokes, patch]
+    [board, patch]
   );
 
   const onNodesDelete = useCallback(
     (deleted: Node[]) => {
       const strokes = deleted.filter((n) => n.type === "mbStroke").map((n) => n.id);
-      const items = deleted.filter((n) => n.type !== "mbStroke").map((n) => n.id);
+      // Removing a group box leaves what was inside it.
+      const frames = deleted.filter((n) => n.type === "frame").map((n) => n.id);
+      const items = deleted.filter((n) => n.type !== "mbStroke" && n.type !== "frame").map((n) => n.id);
       remove(board.id, "strokes", strokes);
+      remove(board.id, "frames", frames);
       remove(board.id, "items", items);
       for (const n of deleted) selectedRef.current.delete(n.id);
       playUiSound("delete");
@@ -374,6 +493,128 @@ function Inner({ board }: { board: Moodboard }) {
   const drawMode = activeTool === "draw" || activeTool === "highlight" || activeTool === "eraser" ? activeTool : null;
   const commitTemp = useCallback((s: NewStroke) => addTempStroke(board.id, s), [board.id]);
 
+  // --- Group boxes (#113): Ctrl-drag on empty board, Ctrl+G around the selection
+  const addFrame = useCallback(
+    (box: { x: number; y: number; width: number; height: number }) => {
+      const frame: MoodboardFrame = {
+        id: uuidv4(),
+        title: "Group",
+        color: null,
+        position: { x: Math.round(box.x), y: Math.round(box.y) },
+        size: { width: Math.round(box.width), height: Math.round(box.height) },
+      };
+      selectedRef.current = new Set([frame.id]);
+      setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+      put(board.id, "frames", [frame]);
+      playUiSound("create");
+    },
+    [board.id, put]
+  );
+
+  const groupSelection = useCallback(() => {
+    const picked = nodes.filter((n) => n.selected);
+    const box = groupBoxAround(
+      picked.map((n) => ({
+        x: n.position.x,
+        y: n.position.y,
+        width: n.measured?.width ?? n.width ?? 0,
+        height: n.measured?.height ?? n.height ?? 0,
+      })),
+      undefined,
+      FRAME_MIN
+    );
+    if (!box) return false;
+    addFrame(box);
+    return true;
+  }, [nodes, addFrame]);
+
+  const [frameDraft, setFrameDraft] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
+  const canGroup = editable && (activeTool === "select" || activeTool === "hand");
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || !canGroup) return;
+    let drawing: { from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
+    let swallowClick = false;
+    const onDown = (e: PointerEvent | MouseEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (!target?.classList.contains("react-flow__pane")) return;
+      // Keep the board from panning or box-selecting.
+      e.stopPropagation();
+      e.preventDefault();
+      if (e.type === "mousedown" || drawing) return;
+      const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      drawing = { from: p, to: p };
+      setFrameDraft(drawing);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("keydown", onKey);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!drawing) return;
+      drawing = { ...drawing, to: screenToFlowPosition({ x: e.clientX, y: e.clientY }) };
+      setFrameDraft(drawing);
+    };
+    const stop = () => {
+      drawing = null;
+      setFrameDraft(null);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("keydown", onKey);
+    };
+    const onUp = () => {
+      const d = drawing;
+      stop();
+      if (!d) return;
+      swallowClick = true;
+      setTimeout(() => (swallowClick = false), 0);
+      const x = Math.min(d.from.x, d.to.x);
+      const y = Math.min(d.from.y, d.to.y);
+      const w = Math.abs(d.to.x - d.from.x);
+      const h = Math.abs(d.to.y - d.from.y);
+      // A plain Ctrl-click (or a tiny box) creates nothing.
+      if (w < 40 || h < 40) return;
+      addFrame({ x, y, width: Math.max(FRAME_MIN.width, w), height: Math.max(FRAME_MIN.height, h) });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") stop();
+    };
+    // The click that ends a drawing would otherwise deselect the new group.
+    const onClick = (e: MouseEvent) => {
+      if (swallowClick) {
+        e.stopPropagation();
+        swallowClick = false;
+      }
+    };
+    el.addEventListener("pointerdown", onDown, true);
+    el.addEventListener("mousedown", onDown, true);
+    el.addEventListener("click", onClick, true);
+    return () => {
+      stop();
+      el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("mousedown", onDown, true);
+      el.removeEventListener("click", onClick, true);
+    };
+  }, [canGroup, screenToFlowPosition, addFrame]);
+
+  // Ctrl+G groups the selection.
+  useEffect(() => {
+    if (!editable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "g" || e.shiftKey || e.altKey) return;
+      if (typingInField(e.target) || !wrapperRef.current?.isConnected) return;
+      if (groupSelection()) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editable, groupSelection]);
+
+  const frameHost: FrameHost = useMemo(
+    () => ({ update: (id, p) => patch(board.id, "frames", { [id]: p }), noun: "item" }),
+    [board.id, patch]
+  );
+  const selectedFrame = (board.frames ?? []).find((f) => nodes.find((n) => n.id === f.id)?.selected) ?? null;
+
   // --- Pane clicks: one-shot tools place their item, then hand back Select ---
   const onPaneClick = useCallback(
     (e: React.MouseEvent) => {
@@ -496,6 +737,8 @@ function Inner({ board }: { board: Moodboard }) {
 
   return (
     <BoardContext.Provider value={ctx}>
+    <ReadOnlyContext.Provider value={!editable}>
+    <FrameHostContext.Provider value={frameHost}>
       <div
         ref={wrapperRef}
         className={`fw-moodboard fw-mb-tool-${activeTool} w-full h-full relative`}
@@ -525,17 +768,18 @@ function Inner({ board }: { board: Moodboard }) {
           }
         }}
       >
-        {!editable && <ReadOnlyBadge locked={locked} />}
-        <BoardTitle board={board} editable={editable} onRename={(title) => updateMoodboard(board.id, { title })} />
+        {!canEditFile && <ReadOnlyBadge locked={locked} />}
+        <BoardTitle board={board} editable={canEditFile} onRename={(title) => updateMoodboard(board.id, { title })} />
 
         <ReactFlow
           nodes={nodes}
           edges={edges}
-          nodeTypes={moodboardNodeTypes}
+          nodeTypes={nodeTypes}
           edgeTypes={moodboardEdgeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onNodeDragStart={onNodeDragStart}
+          onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
           onNodesDelete={onNodesDelete}
           onEdgesDelete={onEdgesDelete}
@@ -559,8 +803,50 @@ function Inner({ board }: { board: Moodboard }) {
           connectionLineStyle={{ stroke: "rgb(var(--fw-accent-hover))", strokeWidth: 2.5, strokeDasharray: "6 5" }}
         >
           <Background variant={BackgroundVariant.Dots} gap={CANVAS_GRID_SIZE} size={1.2} color="rgb(var(--fw-canvas-dot))" bgColor="var(--fw-canvas-bg)" />
-          <Controls className="fw-canvas-controls !bg-fw-panel !border-fw-border !fill-fw-text !shadow-md" showInteractive={false} />
+          <Controls className="fw-canvas-controls !bg-fw-panel !border-fw-border !fill-fw-text !shadow-md" showInteractive={false}>
+            {/* Placed between zoom out and fit view, and the lock last, by CSS order (index.css). */}
+            <ControlButton
+              onClick={toggleMinimap}
+              className="fw-minimap-toggle"
+              title={showMinimap ? "Hide minimap" : "Show minimap"}
+              aria-label={showMinimap ? "Hide minimap" : "Show minimap"}
+              aria-pressed={showMinimap}
+            >
+              <MinimapIcon hidden={!showMinimap} />
+            </ControlButton>
+            {canEditFile && (
+              <ControlButton
+                onClick={toggleViewLocked}
+                className="react-flow__controls-interactive"
+                title={viewLocked ? "Unlock the moodboard" : "Lock the moodboard (only for you)"}
+                aria-label={viewLocked ? "Unlock the moodboard" : "Lock the moodboard"}
+                aria-pressed={viewLocked}
+              >
+                <LockIcon locked={viewLocked} />
+              </ControlButton>
+            )}
+          </Controls>
+          {showMinimap && (
+            <MiniMap
+              nodeColor={minimapColor}
+              className="!bg-fw-panel !border-fw-border"
+              maskColor="var(--fw-minimap-mask)"
+              pannable
+              zoomable
+            />
+          )}
           <ViewportPortal>
+            {frameDraft && (
+              <div
+                className="fw-frame-draft"
+                style={{
+                  left: Math.min(frameDraft.from.x, frameDraft.to.x),
+                  top: Math.min(frameDraft.from.y, frameDraft.to.y),
+                  width: Math.abs(frameDraft.to.x - frameDraft.from.x),
+                  height: Math.abs(frameDraft.to.y - frameDraft.from.y),
+                }}
+              />
+            )}
             <BoardPresence workspace={workspace} />
           </ViewportPortal>
           <TempInkLayer boardId={board.id} zIndex={6} />
@@ -590,9 +876,10 @@ function Inner({ board }: { board: Moodboard }) {
           </div>
         )}
 
-        {(editable || tempPen) && (
+        {(canEditFile || tempPen) && (
           <Toolbar
             tempPen={tempPen}
+            locked={viewLocked}
             tool={activeTool}
             onTool={(t) => {
               playUiSound("select");
@@ -611,6 +898,10 @@ function Inner({ board }: { board: Moodboard }) {
         )}
 
         <SelectedLinkPanel board={board} selectedId={edges.find((e) => e.selected)?.id ?? null} />
+
+        {editable && selectedFrame && !showStyle && (
+          <FrameStylePanel frame={selectedFrame} onChange={(p) => frameHost.update(selectedFrame.id, p)} />
+        )}
 
         {showStyle && (
           <div className="fw-pop-in fw-draw-ignore absolute top-3 right-3 z-10 w-44 rounded-lg border border-fw-border bg-fw-panel/95 backdrop-blur p-2 shadow-lg space-y-2" style={{ transformOrigin: "top right" }}>
@@ -650,6 +941,8 @@ function Inner({ board }: { board: Moodboard }) {
         )}
 
       </div>
+    </FrameHostContext.Provider>
+    </ReadOnlyContext.Provider>
     </BoardContext.Provider>
   );
 }
@@ -711,8 +1004,21 @@ const TEMP_TOOLS: (ToolDef | "sep")[] = [
   { tool: "draw", label: "Temporary pen: others see it for a short while, it is never saved", key: "D", icon: <Pencil size={16} /> },
 ];
 
-function Toolbar({ tool, onTool, tempPen }: { tool: MoodboardTool; onTool: (t: MoodboardTool) => void; tempPen: boolean }) {
-  const tools = tempPen ? TEMP_TOOLS : TOOLS;
+/** A locked board only pans and selects. */
+const LOCKED_TOOLS: (ToolDef | "sep")[] = TEMP_TOOLS.slice(0, 2);
+
+function Toolbar({
+  tool,
+  onTool,
+  tempPen,
+  locked,
+}: {
+  tool: MoodboardTool;
+  onTool: (t: MoodboardTool) => void;
+  tempPen: boolean;
+  locked: boolean;
+}) {
+  const tools = locked ? LOCKED_TOOLS : tempPen ? TEMP_TOOLS : TOOLS;
   return (
     <div className="fw-mb-toolbar fw-draw-ignore absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 rounded-xl border border-fw-border bg-fw-panel/95 backdrop-blur p-1 shadow-xl">
       {tools.map((t, i) =>
@@ -735,6 +1041,60 @@ function Toolbar({ tool, onTool, tempPen }: { tool: MoodboardTool; onTool: (t: M
       )}
     </div>
   );
+}
+
+/** Title and color of the selected group box, top right like the note style panel. */
+function FrameStylePanel({ frame, onChange }: { frame: MoodboardFrame; onChange: (p: Partial<MoodboardFrame>) => void }) {
+  const [title, setTitle] = useState(frame.title);
+  useEffect(() => setTitle(frame.title), [frame.id, frame.title]);
+  const commit = () => {
+    const t = title.trim() || "Group";
+    if (t !== frame.title) onChange({ title: t });
+    else setTitle(frame.title);
+  };
+  return (
+    <div
+      className="fw-pop-in fw-draw-ignore absolute top-3 right-3 z-10 w-44 rounded-lg border border-fw-border bg-fw-panel/95 backdrop-blur p-2 shadow-lg space-y-2 text-xs"
+      style={{ transformOrigin: "top right" }}
+    >
+      <input
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+        aria-label="Group title"
+        className="w-full rounded border border-fw-border bg-fw-bg px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
+      />
+      <div className="flex flex-wrap gap-1.5">
+        {FRAME_COLORS.map((c) => {
+          const active = (frame.color ?? "slate") === c;
+          return (
+            <button
+              key={c}
+              type="button"
+              onClick={() => onChange({ color: c === "slate" ? null : c })}
+              title={c}
+              aria-pressed={active}
+              className={`h-5 w-5 rounded-full border-2 transition-transform hover:scale-110 ${active ? "border-fw-text" : "border-transparent"}`}
+              style={{ background: frameRgb({ color: c }, 400) }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Minimap colors: notes in their color, pictures and videos grey, strokes in ink, groups faint. */
+function minimapColor(n: Node): string {
+  if (n.type === "frame") return "rgba(100, 116, 139, 0.25)";
+  if (n.type === "mbStroke") return moodboardColor((n.data as { stroke?: MoodboardStroke }).stroke?.color, "grey");
+  const item = (n.data as { item?: MoodboardItem }).item;
+  if (item?.type === "note") return moodboardColor(item.color, "yellow");
+  return "#64748b";
 }
 
 function VideoDialog({ onClose, onUrl, onFile }: { onClose: () => void; onUrl: (url: string) => void; onFile: (f: File) => void }) {

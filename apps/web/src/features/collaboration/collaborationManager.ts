@@ -36,6 +36,7 @@ import {
   type MoodboardItem,
   type MoodboardLink,
   type MoodboardStroke,
+  type MoodboardFrame,
   type Conversation,
 } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
@@ -865,8 +866,8 @@ class CollaborationManager {
   /** Writes or deletes (value null) items, links or strokes of a moodboard. */
   public syncMoodboardParts(
     boardId: string,
-    part: "items" | "links" | "strokes",
-    changes: ReadonlyArray<{ id: string; value: MoodboardItem | MoodboardLink | MoodboardStroke | null }>
+    part: "items" | "links" | "strokes" | "frames",
+    changes: ReadonlyArray<{ id: string; value: MoodboardItem | MoodboardLink | MoodboardStroke | MoodboardFrame | null }>
   ): void {
     if (!this.doc || this.isApplyingRemoteUpdate || !changes.length || !this.guard("edit", boardId)) return;
     syncMoodboardPartsToYDoc(this.doc, boardId, part, changes);

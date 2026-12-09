@@ -40,7 +40,7 @@ const { outputText } = ts.transpileModule(source, {
 });
 const draw = { exports: {} };
 new Function("module", "exports", outputText)(draw, draw.exports);
-const { appendPoint, compactPoints, strokeBounds, hitsStroke, strokeAt, translatePoints, boxEdgePoint, dashArray, youTubeId, mediaKind, fitSize, videoSize, itemDisplaySize } =
+const { appendPoint, compactPoints, strokeBounds, hitsStroke, strokeAt, translatePoints, boxEdgePoint, dashArray, youTubeId, mediaKind, fitSize, videoSize, itemDisplaySize, boardFrameMembers, groupBoxAround } =
   draw.exports;
 
 let Y;
@@ -254,6 +254,61 @@ test("new and deleted boards, and a conversation picking one", () => {
   assert.strictEqual(extractProjectFromYDoc(b).conversations[0].moodboardId, BOARD);
   removeMoodboardFromYDoc(a, BOARD);
   assert.strictEqual(extractProjectFromYDoc(b).moodboards.length, 0);
+});
+
+// --- Group boxes (#113) ------------------------------------------------------
+
+const FRAME = "77777777-7777-4777-8777-777777777777";
+const INNER = "99999999-9999-4999-8999-999999999999";
+
+test("a group box holds what is centered inside it, and smaller groups", () => {
+  const b = {
+    ...board(),
+    frames: [
+      { id: FRAME, title: "Fog", color: null, position: { x: -40, y: -60 }, size: { width: 300, height: 260 } },
+      { id: INNER, title: "Inner", color: null, position: { x: -20, y: -20 }, size: { width: 160, height: 90 } },
+    ],
+  };
+  const m = boardFrameMembers(b, b.frames[0]);
+  assert.deepStrictEqual(m.items, [NOTE]); // the picture at x 400 is outside
+  assert.deepStrictEqual(m.strokes, [STROKE]);
+  assert.deepStrictEqual(m.frames, [INNER]);
+  assert.deepStrictEqual(boardFrameMembers(b, b.frames[1]).frames, []);
+});
+
+test("Ctrl+G wraps the selection with room for the title bar", () => {
+  assert.strictEqual(groupBoxAround([]), null);
+  assert.deepStrictEqual(groupBoxAround([{ x: 0, y: 0, width: 200, height: 160 }, { x: 400, y: 0, width: 320, height: 180 }]), {
+    x: -30,
+    y: -50,
+    width: 780,
+    height: 260,
+  });
+  assert.deepStrictEqual(groupBoxAround([{ x: 0, y: 0, width: 10, height: 10 }]), { x: -30, y: -50, width: 160, height: 90 });
+});
+
+test("boards saved before groups load with none, and groups survive save and load", () => {
+  assert.deepStrictEqual(MoodboardSchema.parse({ id: BOARD, title: "Old" }).frames, []);
+  const p = projectWithBoard();
+  p.moodboards[0].frames = [{ id: FRAME, title: "Fog", color: "teal", position: { x: 0, y: 0 }, size: { width: 300, height: 200 } }];
+  const { project } = deserialize(serialize(p));
+  assert.strictEqual(project.moodboards[0].frames[0].color, "teal");
+});
+
+test("groups sync one by one, also on boards shared before groups existed", () => {
+  const [a, b] = pair();
+  syncMoodboardToYDoc(a, board());
+  // An older version shared this board: no frames map yet.
+  a.getMap("moodboards").get(BOARD).delete("frames");
+  assert.deepStrictEqual(extractProjectFromYDoc(b).moodboards[0].frames, []);
+  const f = { id: FRAME, title: "Fog", color: null, position: { x: 0, y: 0 }, size: { width: 300, height: 200 } };
+  syncMoodboardPartsToYDoc(b, BOARD, "frames", [{ id: FRAME, value: f }]);
+  assert.strictEqual(extractProjectFromYDoc(a).moodboards[0].frames[0].title, "Fog");
+  syncMoodboardPartsToYDoc(a, BOARD, "frames", [{ id: FRAME, value: { ...f, position: { x: 50, y: 0 } } }]);
+  assert.strictEqual(extractProjectFromYDoc(b).moodboards[0].frames[0].position.x, 50);
+  syncMoodboardPartsToYDoc(a, BOARD, "frames", [{ id: FRAME, value: null }]);
+  assert.strictEqual(extractProjectFromYDoc(b).moodboards[0].frames.length, 0);
+  assert.strictEqual(extractProjectFromYDoc(b).moodboards[0].items.length, 2);
 });
 
 (async () => {

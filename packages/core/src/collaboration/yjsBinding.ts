@@ -15,7 +15,7 @@ import type { Variable } from "../models/variable.js";
 import type { Item } from "../models/item.js";
 import { normalizeDocumentCategory, type NarrativeDocument } from "../models/document.js";
 import type { Location } from "../models/location.js";
-import type { Moodboard, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
+import type { Moodboard, MoodboardFrame, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
 import type { RelationshipGraph, RelationshipStyle } from "../models/relationship.js";
 
 /**
@@ -521,7 +521,7 @@ export function removeRelationshipGraphFromYDoc(doc: Y.Doc, graphId: string): vo
 // --- Moodboards (issue #22) ---------------------------------------------------
 
 const MOODBOARD_META_KEYS = ["id", "title", "description", "createdAt", "updatedAt", "metadata"] as const;
-type MoodboardPart = "items" | "links" | "strokes";
+type MoodboardPart = "items" | "links" | "strokes" | "frames";
 
 function moodboardMeta(board: Moodboard): Record<string, unknown> {
   return {
@@ -547,6 +547,9 @@ function moodboardToYMap(board: Moodboard): Y.Map<unknown> {
   const strokes = new Y.Map<MoodboardStroke>();
   for (const s of board.strokes) strokes.set(s.id, s);
   map.set("strokes", strokes);
+  const frames = new Y.Map<MoodboardFrame>();
+  for (const f of board.frames ?? []) frames.set(f.id, f);
+  map.set("frames", frames);
   return map;
 }
 
@@ -567,6 +570,7 @@ function moodboardFromYMap(map: Y.Map<unknown>): Moodboard {
     items: values<MoodboardItem>("items"),
     links: values<MoodboardLink>("links"),
     strokes: values<MoodboardStroke>("strokes"),
+    frames: values<MoodboardFrame>("frames"),
   };
 }
 
@@ -600,7 +604,11 @@ function moodboardPart(doc: Y.Doc, boardId: string, part: MoodboardPart): Y.Map<
   const board = doc.getMap("moodboards").get(boardId);
   if (!(board instanceof Y.Map)) return null;
   const m = board.get(part);
-  return m instanceof Y.Map ? m : null;
+  if (m instanceof Y.Map) return m;
+  // A board shared by an older version has no map for newer parts (frames).
+  const created = new Y.Map<unknown>();
+  board.set(part, created);
+  return created;
 }
 
 /** Writes or deletes (value null) items, links or strokes of a moodboard, in one transaction. */
@@ -608,7 +616,7 @@ export function syncMoodboardPartsToYDoc(
   doc: Y.Doc,
   boardId: string,
   part: MoodboardPart,
-  changes: ReadonlyArray<{ id: string; value: MoodboardItem | MoodboardLink | MoodboardStroke | null }>
+  changes: ReadonlyArray<{ id: string; value: MoodboardItem | MoodboardLink | MoodboardStroke | MoodboardFrame | null }>
 ): void {
   doc.transact(() => {
     const m = moodboardPart(doc, boardId, part);

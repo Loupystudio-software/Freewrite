@@ -239,7 +239,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     const project = useProjectStore.getState().project;
 
     if (kind === "note") {
-      const note: Note = { id: uuidv4(), position, text: "Note...", color: null };
+      const note: Note = { id: uuidv4(), position, title: "", text: "Note...", color: null };
       useProjectStore.getState().updateConversation(activeConversationId, { notes: [...conv.notes, note] });
       set({ selectedNodeId: note.id, selectedConnectionId: null });
       collaborationManager.syncNote(activeConversationId, note);

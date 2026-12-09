@@ -20,6 +20,12 @@ export function NoteNodeComponent({ data, selected }: NodeProps) {
   const readOnly = useContext(ReadOnlyContext);
   const project = useProjectStore((s) => s.project);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  /** Stop editing when focus leaves the note, not when it moves from the text to the title. */
+  const endEditing = (e: React.FocusEvent) => {
+    if (!boxRef.current?.contains(e.relatedTarget as globalThis.Node | null)) setEditing(false);
+  };
+  const title = node?.title?.trim() ?? "";
   /** Caret when the link picker opened, so the link goes where the writer was. */
   const caret = useRef<{ start: number; end: number } | null>(null);
 
@@ -38,6 +44,7 @@ export function NoteNodeComponent({ data, selected }: NodeProps) {
 
   return (
     <div
+      ref={boxRef}
       onDoubleClick={(e) => {
         e.stopPropagation();
         if (!readOnly) setEditing(true);
@@ -46,14 +53,24 @@ export function NoteNodeComponent({ data, selected }: NodeProps) {
         selected ? "border-yellow-400 ring-2 ring-yellow-400/40" : "border-yellow-600/50 shadow-sm"
       }`}
     >
-      <div className="flex items-center justify-between gap-1.5 font-semibold text-yellow-500/90 border-b border-yellow-500/20 pb-1 mb-1.5">
-        <div className="flex items-center gap-1.5">
-          <StickyNote size={12} />
-          <span>Note</span>
-        </div>
-        {!editing && (
-          <span className="text-[9px] font-normal text-yellow-500/50">
-            2x click to edit
+      <div className="flex items-center gap-1.5 font-semibold text-yellow-500/90 border-b border-yellow-500/20 pb-1 mb-1.5">
+        <StickyNote size={12} className="shrink-0" />
+        {editing ? (
+          <input
+            value={node?.title ?? ""}
+            onChange={(e) => updateNote(node.id, { title: e.target.value })}
+            onBlur={endEditing}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setEditing(false);
+              if (e.key === "Enter") textareaRef.current?.focus();
+              e.stopPropagation();
+            }}
+            placeholder="Note title (optional)"
+            className="nodrag min-w-0 flex-1 bg-transparent font-semibold text-yellow-400 placeholder:font-normal placeholder:text-yellow-500/40 focus:outline-none"
+          />
+        ) : (
+          <span className="min-w-0 truncate" title={title || undefined}>
+            {title || "Note"}
           </span>
         )}
       </div>
@@ -66,7 +83,7 @@ export function NoteNodeComponent({ data, selected }: NodeProps) {
             rows={4}
             value={node?.text || ""}
             onChange={(e) => updateNote(node.id, { text: e.target.value })}
-            onBlur={() => setEditing(false)}
+            onBlur={endEditing}
             onKeyDown={(e) => {
               if (e.key === "Escape") setEditing(false);
               e.stopPropagation();

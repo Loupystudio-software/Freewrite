@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
-import type { Moodboard, MoodboardItem, MoodboardLink, MoodboardStroke } from "@freewrite/core";
+import type { Moodboard, MoodboardFrame, MoodboardItem, MoodboardLink, MoodboardStroke } from "@freewrite/core";
 import { useProjectStore } from "./projectStore";
 import { useDocumentStore } from "./documentStore";
 import { collaborationManager } from "../features/collaboration/collaborationManager";
@@ -9,8 +9,15 @@ import type { DrawStyle } from "../features/drawing/drawing";
 /** Moodboard tools, tldraw style: one active at a time, each with a key. */
 export type MoodboardTool = "select" | "hand" | "draw" | "highlight" | "eraser" | "link" | "note" | "image" | "video";
 
-type Part = "items" | "links" | "strokes";
-type PartValue<P extends Part> = P extends "items" ? MoodboardItem : P extends "links" ? MoodboardLink : MoodboardStroke;
+type Part = "items" | "links" | "strokes" | "frames";
+type PartValue<P extends Part> = P extends "items"
+  ? MoodboardItem
+  : P extends "links"
+  ? MoodboardLink
+  : P extends "frames"
+  ? MoodboardFrame
+  : MoodboardStroke;
+type AnyPart = MoodboardItem | MoodboardLink | MoodboardStroke | MoodboardFrame;
 
 interface MoodboardStoreState {
   activeMoodboardId: string | null;
@@ -60,12 +67,12 @@ function loadDrawStyle(): DrawStyle {
   return DEFAULT_DRAW_STYLE;
 }
 
-function writeParts(boardId: string, part: Part, changes: { id: string; value: MoodboardItem | MoodboardLink | MoodboardStroke | null }[]) {
+function writeParts(boardId: string, part: Part, changes: { id: string; value: AnyPart | null }[]) {
   const stamp = new Date().toISOString();
   useProjectStore.getState().setMoodboards((boards) =>
     boards.map((b) => {
       if (b.id !== boardId) return b;
-      const list = (b[part] as { id: string }[]).slice();
+      const list = ((b[part] ?? []) as { id: string }[]).slice();
       for (const { id, value } of changes) {
         const at = list.findIndex((x) => x.id === id);
         if (value === null) {
@@ -114,6 +121,7 @@ export const useMoodboardStore = create<MoodboardStoreState>((set, get) => ({
       items: [],
       links: [],
       strokes: [],
+      frames: [],
       createdAt: now,
       updatedAt: now,
       metadata: {},
@@ -153,10 +161,10 @@ export const useMoodboardStore = create<MoodboardStoreState>((set, get) => ({
   patch: (boardId, part, patches) => {
     const board = getMoodboard(boardId);
     if (!board) return;
-    const list = board[part] as { id: string }[];
+    const list = (board[part] ?? []) as { id: string }[];
     const changes = Object.entries(patches).flatMap(([id, p]) => {
       const cur = list.find((x) => x.id === id);
-      return cur ? [{ id, value: { ...cur, ...p } as unknown as MoodboardItem | MoodboardLink | MoodboardStroke }] : [];
+      return cur ? [{ id, value: { ...cur, ...p } as unknown as AnyPart }] : [];
     });
     if (changes.length) writeParts(boardId, part, changes);
   },

@@ -68,6 +68,8 @@ export type Link = z.infer<typeof LinkSchema>;
 export const NoteSchema = z.object({
   id: z.string().uuid(),
   position: z.object({ x: z.number(), y: z.number() }),
+  /** Optional title shown in the note's header (#114). Empty = "Note". */
+  title: z.string().default(""),
   text: z.string().default(""),
   color: z.string().nullable().default(null),
 });
