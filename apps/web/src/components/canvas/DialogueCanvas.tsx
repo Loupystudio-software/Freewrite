@@ -37,6 +37,7 @@ import {
   ReadOnlyContext,
   useCanEditFile,
   useLockedFiles,
+  useCanvasLock,
 } from "../../features/collaboration/roles";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
@@ -56,7 +57,7 @@ import { RemoteCursors } from "../presence/RemoteCursors";
 import { OffscreenPings } from "../presence/OffscreenPings";
 import { isMotionReduced } from "../../features/motion/motion";
 import { FRAME_MIN } from "./nodes/FrameNode";
-import { MinimapIcon } from "./CanvasControlIcons";
+import { CanvasLockButton, MinimapIcon } from "./CanvasControlIcons";
 import { v4 as uuidv4 } from "uuid";
 import { BoardBackdrop } from "../drawing/BoardBackdrop";
 import { DrawLayer, type DrawMode, type NewStroke } from "../drawing/DrawLayer";
@@ -360,7 +361,10 @@ function DeleteGhost({ ghost }: { ghost: Ghost }) {
 }
 
 function CanvasInner({ conversation }: DialogueCanvasProps) {
-  const editable = useCanEditFile(conversation.id);
+  const fileEditable = useCanEditFile(conversation.id);
+  // The lock freezes the canvas for everyone; managers and the host toggle it.
+  const canvasLock = useCanvasLock(conversation.id);
+  const editable = fileEditable && !canvasLock.locked;
   const locked = useLockedFiles().has(conversation.id);
   const {
     selectedNodeId,
@@ -784,7 +788,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const board = useProjectStore((s) => s.project?.moodboards?.find((b) => b.id === conversation.moodboardId));
   const boardEditable = useCanEditFile(board?.id ?? conversation.id);
   // Read-only collaborators get a temporary pen, only on an existing background.
-  const tempPen = useTempPen() && !editable && !!board;
+  const tempPen = useTempPen() && !fileEditable && !canvasLock.locked && !!board;
   const canDraw = (editable && boardEditable) || tempPen;
   const [penMode, setPenMode] = useState<DrawMode | null>(null);
   // The drawing bar sits next to the node toolbar and can be switched off.
@@ -1076,7 +1080,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }), "dblclick")
       }
     >
-      {!editable && <ReadOnlyBadge locked={locked} />}
+      {!fileEditable && <ReadOnlyBadge locked={locked} />}
       <div className={`fw-canvas-topbar absolute ${editable ? "top-3" : "top-11"} left-1/2 -translate-x-1/2 z-10 flex items-start gap-2 whitespace-nowrap w-max`}>
       {editable && (
         <NodeToolbar onAddNode={handleAddNodeFromToolbar} drawingOn={penBar} onToggleDrawing={togglePenBar} />
@@ -1162,7 +1166,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           color="rgb(var(--fw-canvas-dot))"
           bgColor="var(--fw-canvas-bg)"
         />
-        <Controls className="fw-canvas-controls !bg-fw-panel !border-fw-border !fill-fw-text !shadow-md">
+        <Controls className="fw-canvas-controls !bg-fw-panel !border-fw-border !fill-fw-text !shadow-md" showInteractive={false}>
           {/* Placed between zoom out and fit view by CSS order (index.css). */}
           <ControlButton
             onClick={toggleMinimap}
@@ -1173,6 +1177,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           >
             <MinimapIcon hidden={!showMinimap} />
           </ControlButton>
+          <CanvasLockButton lock={canvasLock} what="conversation" />
         </Controls>
         {showMinimap && (
           <MiniMap
@@ -1203,7 +1208,9 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 }
 
 export function DialogueCanvas({ conversation }: DialogueCanvasProps) {
-  const editable = useCanEditFile(conversation.id);
+  const canEdit = useCanEditFile(conversation.id);
+  const { locked } = useCanvasLock(conversation.id);
+  const editable = canEdit && !locked;
   return (
     <ReactFlowProvider>
       <ReadOnlyContext.Provider value={!editable}>

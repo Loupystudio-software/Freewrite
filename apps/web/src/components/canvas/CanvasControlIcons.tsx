@@ -1,4 +1,6 @@
 import React from "react";
+import { ControlButton } from "@xyflow/react";
+import { playUiSound } from "../../features/audio/uiSounds";
 
 /** Map icon for the minimap toggle, struck through while the minimap is hidden. Filled like React Flow's own control icons. */
 export function MinimapIcon({ hidden }: { hidden: boolean }) {
@@ -23,5 +25,41 @@ export function LockIcon({ locked }: { locked: boolean }) {
         }
       />
     </svg>
+  );
+}
+
+/**
+ * Lock control of the dialogue canvas and moodboards: the shared file lock in
+ * a session (managers and the host toggle it, others see its state).
+ */
+export function CanvasLockButton({
+  lock,
+  what,
+}: {
+  lock: { locked: boolean; canToggle: boolean; toggle: () => void };
+  what: string;
+}) {
+  const title = lock.canToggle
+    ? lock.locked
+      ? `Unlock the ${what} for everyone`
+      : `Lock the ${what} for everyone: no moving, resizing or drawing`
+    : lock.locked
+    ? `Locked by a manager or the host`
+    : `Only managers and the host can lock the ${what}`;
+  return (
+    <ControlButton
+      onClick={() => {
+        if (!lock.canToggle) return;
+        lock.toggle();
+        playUiSound(lock.locked ? "foldOpen" : "foldClose");
+      }}
+      disabled={!lock.canToggle}
+      className={`react-flow__controls-interactive${lock.locked ? " fw-canvas-locked" : ""}`}
+      title={title}
+      aria-label={lock.locked ? `Unlock the ${what}` : `Lock the ${what}`}
+      aria-pressed={lock.locked}
+    >
+      <LockIcon locked={lock.locked} />
+    </ControlButton>
   );
 }

@@ -1413,6 +1413,11 @@ fieldset:disabled :is(input, textarea, select) {
   opacity: 0.6;
 }
 
+/* Canvas lock on (shared file lock): the control shows it in amber. */
+.fw-canvas-controls .fw-canvas-locked svg {
+  fill: rgb(var(--c-amber-400));
+}
+
 /* Music sections (#115): abcjs draws with currentColor; the playing notes light up. */
 .fw-abc-paper svg {
   max-width: 100%;
