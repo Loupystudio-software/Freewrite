@@ -54,6 +54,7 @@ import { CanvasLockButton, MinimapIcon } from "../canvas/CanvasControlIcons";
 import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
 import { TempInkLayer } from "../drawing/TempInkLayer";
 import { giphyMediaUrl } from "../../features/richtext/markdownInline";
+import { useShallow } from "zustand/react/shallow";
 
 const NODE_TYPE: Record<MoodboardItemType, string> = { note: "mbNote", image: "mbImage", video: "mbVideo" };
 const nodeTypes = { ...moodboardNodeTypes, frame: FrameNodeComponent };
@@ -150,7 +151,9 @@ function Inner({ board }: { board: Moodboard }) {
   const viewLocked = canvasLock.locked;
   const editable = canEditFile && !viewLocked;
   const locked = useLockedFiles().has(board.id);
-  const { tool, setTool, drawStyle, setDrawStyle, put, patch, remove, updateMoodboard } = useMoodboardStore();
+  const { tool, setTool, drawStyle, setDrawStyle, put, patch, remove, updateMoodboard } = useMoodboardStore(
+    useShallow((s) => ({ tool: s.tool, setTool: s.setTool, drawStyle: s.drawStyle, setDrawStyle: s.setDrawStyle, put: s.put, patch: s.patch, remove: s.remove, updateMoodboard: s.updateMoodboard }))
+  );
   const showMinimap = useSettingsStore((s) => s.showMinimap);
   const toggleMinimap = useSettingsStore((s) => s.toggleMinimap);
   // Read-only collaborators keep a temporary pen (fades, never saved).

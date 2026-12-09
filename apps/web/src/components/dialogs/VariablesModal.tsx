@@ -4,6 +4,7 @@ import type { Variable } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { Plus, Trash2, X, Sliders, Check } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { useShallow } from "zustand/react/shallow";
 
 interface Props {
   onClose: () => void;
@@ -11,7 +12,9 @@ interface Props {
 
 export function VariablesModal({ onClose }: Props) {
   useModalSound();
-  const { project, addVariable, updateVariable, removeVariable } = useProjectStore();
+  const { project, addVariable, updateVariable, removeVariable } = useProjectStore(
+    useShallow((s) => ({ project: s.project, addVariable: s.addVariable, updateVariable: s.updateVariable, removeVariable: s.removeVariable }))
+  );
 
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState<"boolean" | "number" | "string">("boolean");

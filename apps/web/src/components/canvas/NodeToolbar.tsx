@@ -2,6 +2,7 @@ import React from "react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import type { NewEntryKind } from "../../stores/conversationStore";
 import { MessageSquare, UserCheck, GitBranch, StickyNote, Grid3x3, Palette } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 
 interface NodeToolbarProps {
   onAddNode: (type: NewEntryKind) => void;
@@ -49,7 +50,9 @@ export const ENTRY_BUTTONS: {
 ];
 
 export function NodeToolbar({ onAddNode, drawingOn, onToggleDrawing }: NodeToolbarProps) {
-  const { snapToGrid, toggleSnapToGrid } = useSettingsStore();
+  const { snapToGrid, toggleSnapToGrid } = useSettingsStore(
+    useShallow((s) => ({ snapToGrid: s.snapToGrid, toggleSnapToGrid: s.toggleSnapToGrid }))
+  );
   const buttons = ENTRY_BUTTONS;
 
   return (

@@ -4,6 +4,7 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { entryLabel } from "./NodeInspector";
 import { LinkTargetPicker } from "./LinkTargetPicker";
+import { useShallow } from "zustand/react/shallow";
 
 const PRIORITY_NAMES: Record<LinkPriority, string> = {
   Low: "Low",
@@ -18,7 +19,9 @@ const input =
 
 /** A DS4U link: priority, and where it leads (this or another conversation). */
 export function ConnectionInspector({ connection, conversation }: { connection: Link; conversation: Conversation }) {
-  const { updateConnection, removeConnection, setSelectedConnectionId, focusNode } = useConversationStore();
+  const { updateConnection, removeConnection, setSelectedConnectionId, focusNode } = useConversationStore(
+    useShallow((s) => ({ updateConnection: s.updateConnection, removeConnection: s.removeConnection, setSelectedConnectionId: s.setSelectedConnectionId, focusNode: s.focusNode }))
+  );
   const project = useProjectStore((s) => s.project);
   const destConvId = connection.destConversationId ?? conversation.id;
   const destConv = project?.conversations.find((c) => c.id === destConvId);

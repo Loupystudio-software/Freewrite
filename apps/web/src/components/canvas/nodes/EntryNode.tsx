@@ -19,11 +19,13 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
   const { coreNode, incoming } = data as CanvasNodeData;
   const node = coreNode as Entry;
   const isPlayer = type === "player";
-  const project = useProjectStore((s) => s.project);
+  // Narrow picks (an id, an actor) so typing elsewhere doesn't redraw every node.
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
-  const conv = project?.conversations.find((c) => c.id === activeConversationId);
-  const speakerId = node?.actorId ?? conv?.actorId ?? null;
-  const speaker = project?.actors.find((a) => a.id === speakerId);
+  const convActorId = useProjectStore(
+    (s) => s.project?.conversations.find((c) => c.id === activeConversationId)?.actorId
+  );
+  const speakerId = node?.actorId ?? convActorId ?? null;
+  const speaker = useProjectStore((s) => s.project?.actors.find((a) => a.id === speakerId));
   const actorColor = speaker?.color || (isPlayer ? "#a78bfa" : "#3b82f6");
   const c = isPlayer
     ? { bg: "bg-[var(--fw-node-response)]", border: "border-purple-500/70", ring: "border-purple-400 ring-2 ring-purple-400/40", text: "text-purple-400", line: "border-purple-500/30", handle: "!bg-purple-400", input: "border-purple-500/50" }

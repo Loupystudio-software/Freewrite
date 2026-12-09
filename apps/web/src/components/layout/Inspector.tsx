@@ -14,12 +14,21 @@ import { LocationInspector } from "../inspector/LocationInspector";
 import { ConnectionInspector } from "../inspector/ConnectionInspector";
 import { PresenceAvatars } from "../presence/PresenceAvatars";
 import { useCanEditFile } from "../../features/collaboration/roles";
+import { useShallow } from "zustand/react/shallow";
 
 export function Inspector() {
-  const { project, updateProjectMeta } = useProjectStore();
-  const { activeConversationId, selectedNodeId, selectedConnectionId } = useConversationStore();
-  const { activeDocumentId, viewMode } = useDocumentStore();
-  const { activeLocationId, selectedElementId } = useLocationStore();
+  const { project, updateProjectMeta } = useProjectStore(
+    useShallow((s) => ({ project: s.project, updateProjectMeta: s.updateProjectMeta }))
+  );
+  const { activeConversationId, selectedNodeId, selectedConnectionId } = useConversationStore(
+    useShallow((s) => ({ activeConversationId: s.activeConversationId, selectedNodeId: s.selectedNodeId, selectedConnectionId: s.selectedConnectionId }))
+  );
+  const { activeDocumentId, viewMode } = useDocumentStore(
+    useShallow((s) => ({ activeDocumentId: s.activeDocumentId, viewMode: s.viewMode }))
+  );
+  const { activeLocationId, selectedElementId } = useLocationStore(
+    useShallow((s) => ({ activeLocationId: s.activeLocationId, selectedElementId: s.selectedElementId }))
+  );
   const activeMoodboardId = useMoodboardStore((s) => s.activeMoodboardId);
   const activeBoard = viewMode === "moodboard" ? project?.moodboards?.find((b) => b.id === activeMoodboardId) : undefined;
   const activeGraphId = useRelationshipStore((s) => s.activeGraphId);

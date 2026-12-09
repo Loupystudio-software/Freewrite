@@ -66,6 +66,7 @@ import { TempInkLayer } from "../drawing/TempInkLayer";
 import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
 import { getMoodboard, nextZ, useMoodboardStore } from "../../stores/moodboardStore";
 import { toast } from "../../stores/feedbackStore";
+import { useShallow } from "zustand/react/shallow";
 
 interface DialogueCanvasProps {
   conversation: Conversation;
@@ -164,9 +165,53 @@ function remoteStyle(who?: { name: string; color: string }): React.CSSProperties
     : undefined;
 }
 
+/** Equal for canvas purposes: same value, or arrays / plain objects with the same members. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => x === b[i]);
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) || Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) {
+    const x = (a as Record<string, unknown>)[k];
+    const y = (b as Record<string, unknown>)[k];
+    if (x === y) continue;
+    // One level deeper: positions, the incoming-conversations list.
+    if (Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => v === y[i])) continue;
+    if (x && y && typeof x === "object" && typeof y === "object" && !Array.isArray(x) && !Array.isArray(y)) {
+      const kx = Object.keys(x);
+      if (kx.length === Object.keys(y).length && kx.every((kk) => (x as Record<string, unknown>)[kk] === (y as Record<string, unknown>)[kk])) continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Rebuilding nodes and edges from the store makes new objects even for the
+ * ones that didn't change, and React Flow redraws every node it is given anew.
+ * This keeps the previous object (with its measured size) wherever the rebuilt
+ * one has the same fields, so an edit redraws only the nodes it touched.
+ */
+function reuseUnchanged<T extends { id: string }>(prev: T[], next: T[]): T[] {
+  const before = new Map(prev.map((item) => [item.id, item]));
+  let allSame = prev.length === next.length;
+  const out = next.map((item, i) => {
+    const old = before.get(item.id);
+    if (old && (Object.keys(item) as (keyof T)[]).every((k) => sameValue(old[k], item[k]))) {
+      if (prev[i] !== old) allSame = false;
+      return old;
+    }
+    allSame = false;
+    return item;
+  });
+  return allSame ? prev : out;
+}
+
 function coreNodesToRF(
   conv: Conversation,
-  project: Project | null,
+  project: Pick<Project, "actors" | "conversations"> | null,
   selectedNodeId: string | null,
   fx?: CanvasFx,
   remote?: RemoteSelections,
@@ -235,9 +280,10 @@ function coreNodesToRF(
 
   // Links into other conversations end in a stub below their source entry.
   const stubsPerSource = new Map<string, number>();
+  const entriesById = new Map(conv.entries.map((e) => [e.id, e]));
   for (const link of conv.links) {
     if (!link.destConversationId || link.destConversationId === conv.id) continue;
-    const source = conv.entries.find((e) => e.id === link.sourceEntryId);
+    const source = entriesById.get(link.sourceEntryId);
     if (!source) continue;
     const n = stubsPerSource.get(source.id) ?? 0;
     stubsPerSource.set(source.id, n + 1);
@@ -366,24 +412,19 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const canvasLock = useCanvasLock(conversation.id);
   const editable = fileEditable && !canvasLock.locked;
   const locked = useLockedFiles().has(conversation.id);
-  const {
-    selectedNodeId,
-    setSelectedNodeId,
-    selectedConnectionId,
-    setSelectedConnectionId,
-    addNode,
-    addLinkedEntry,
-    moveNodes,
-    addFrame,
-    removeNode,
-    addConnection,
-    removeConnection,
-    focusNodeId,
-    clearFocusNode,
-  } = useConversationStore();
+  const { selectedNodeId, setSelectedNodeId, selectedConnectionId, setSelectedConnectionId, addNode, addLinkedEntry, moveNodes, addFrame, removeNode, addConnection, removeConnection, focusNodeId, clearFocusNode } = useConversationStore(
+    useShallow((s) => ({ selectedNodeId: s.selectedNodeId, setSelectedNodeId: s.setSelectedNodeId, selectedConnectionId: s.selectedConnectionId, setSelectedConnectionId: s.setSelectedConnectionId, addNode: s.addNode, addLinkedEntry: s.addLinkedEntry, moveNodes: s.moveNodes, addFrame: s.addFrame, removeNode: s.removeNode, addConnection: s.addConnection, removeConnection: s.removeConnection, focusNodeId: s.focusNodeId, clearFocusNode: s.clearFocusNode }))
+  );
 
   const { screenToFlowPosition, fitView, setCenter, getInternalNode, getZoom, getNodes, getNode } = useReactFlow();
-  const project = useProjectStore((s) => s.project);
+  // Only the parts of the project the nodes show: edits to documents, maps or
+  // boards don't touch these, so they don't re-render the canvas.
+  const actors = useProjectStore((s) => s.project?.actors);
+  const conversations = useProjectStore((s) => s.project?.conversations);
+  const project = useMemo(
+    () => (actors && conversations ? { actors, conversations } : null),
+    [actors, conversations]
+  );
 
   // --- Collaborators: cursors, clicks and selections -----------------------
   const workspace = `conv:${conversation.id}`;
@@ -530,8 +571,9 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   useEffect(() => {
     if (!snapToGrid || !editable) return;
     const positions: Record<string, Point> = {};
+    const entries = new Map(conversation.entries.map((e) => [e.id, e]));
     for (const n of nodes) {
-      const entry = conversation.entries.find((e) => e.id === n.id);
+      const entry = entries.get(n.id);
       if (!entry || !isAutoLaidOut(entry) || !n.measured?.width || !n.measured?.height) continue;
       const next = snapBoxCenter(entry.position, { width: n.measured.width, height: n.measured.height }, CANVAS_GRID_SIZE);
       if (next.x !== entry.position.x || next.y !== entry.position.y) positions[n.id] = next;
@@ -659,7 +701,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   // Synchronize when conversation data updates externally
   useEffect(() => {
-    setNodes(coreNodesToRF(conversation, project, selectedNodeId, fx.current, remoteSelections, sizeOf, flow));
+    const next = coreNodesToRF(conversation, project, selectedNodeId, fx.current, remoteSelections, sizeOf, flow);
+    setNodes((prev) => reuseUnchanged(prev, next));
   }, [conversation, project, selectedNodeId, setNodes, fxVersion, remoteSelections, sizeOf, flow]);
 
   // Handles moved to other sides: React Flow has to measure them again before edges follow.
@@ -672,7 +715,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   }, [flow, updateNodeInternals, getNodes]);
 
   useEffect(() => {
-    setEdges(coreConnectionsToRF(conversation, fx.current, selectedConnectionId));
+    const next = coreConnectionsToRF(conversation, fx.current, selectedConnectionId);
+    setEdges((prev) => reuseUnchanged(prev, next));
   }, [conversation, setEdges, fxVersion, selectedConnectionId]);
 
   // Center the view on a node requested from outside the canvas (e.g. the warning list).

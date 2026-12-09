@@ -8,6 +8,7 @@ import { useMyRole } from "../../features/collaboration/roles";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { playUiSound } from "../../features/audio/uiSounds";
+import { useShallow } from "zustand/react/shallow";
 
 interface IssueTarget {
   /** Short label naming the affected element. */
@@ -54,8 +55,13 @@ function describeIssueTarget(issue: ValidationIssue, project: Project | null): I
 }
 
 export function BottomBar() {
-  const { project, validationResult, lastSaved, saveStatus } = useProjectStore();
+  const { validationResult, lastSaved, saveStatus } = useProjectStore(
+    useShallow((s) => ({ validationResult: s.validationResult, lastSaved: s.lastSaved, saveStatus: s.saveStatus }))
+  );
   const [listOpen, setListOpen] = useState(false);
+  const hasProject = useProjectStore((s) => !!s.project);
+  // The whole project is only needed to name the issues, while the list is open.
+  const project = useProjectStore((s) => (listOpen ? s.project : null));
   const listRef = useRef<HTMLDivElement>(null);
 
   const validationLabel = () => {
@@ -171,7 +177,7 @@ export function BottomBar() {
         )}
       </div>
 
-      {project && <FocusToggle />}
+      {hasProject && <FocusToggle />}
 
       <div className="flex-1" />
 

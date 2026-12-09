@@ -11,6 +11,7 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { extractEntityReferences } from "../documents/markdownRenderer";
 import { useRemoteFields } from "../../features/presence/presence";
 import { RemoteField } from "../presence/RemoteField";
+import { useShallow } from "zustand/react/shallow";
 
 interface DocumentInspectorProps {
   document: NarrativeDocument;
@@ -18,8 +19,12 @@ interface DocumentInspectorProps {
 }
 
 export function DocumentInspector({ document }: DocumentInspectorProps) {
-  const { updateDocument, setViewMode } = useDocumentStore();
-  const { openConversation, setSelectedNodeId } = useConversationStore();
+  const { updateDocument, setViewMode } = useDocumentStore(
+    useShallow((s) => ({ updateDocument: s.updateDocument, setViewMode: s.setViewMode }))
+  );
+  const { openConversation, setSelectedNodeId } = useConversationStore(
+    useShallow((s) => ({ openConversation: s.openConversation, setSelectedNodeId: s.setSelectedNodeId }))
+  );
   const remoteFields = useRemoteFields(`doc:${document.id}`);
 
   const stats = useMemo(() => {
