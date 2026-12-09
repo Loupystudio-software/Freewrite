@@ -384,6 +384,12 @@ export function NoteInspector({ note }: { note: Note }) {
           <Trash2 size={14} />
         </button>
       </div>
+      <input
+        value={note.title ?? ""}
+        onChange={(e) => updateNote(note.id, { title: e.target.value })}
+        placeholder="Title (optional)"
+        className={input}
+      />
       <textarea
         rows={8}
         value={note.text || ""}

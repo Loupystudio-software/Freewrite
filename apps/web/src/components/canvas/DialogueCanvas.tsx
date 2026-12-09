@@ -56,6 +56,7 @@ import { RemoteCursors } from "../presence/RemoteCursors";
 import { OffscreenPings } from "../presence/OffscreenPings";
 import { isMotionReduced } from "../../features/motion/motion";
 import { FRAME_MIN } from "./nodes/FrameNode";
+import { MinimapIcon } from "./CanvasControlIcons";
 import { v4 as uuidv4 } from "uuid";
 import { BoardBackdrop } from "../drawing/BoardBackdrop";
 import { DrawLayer, type DrawMode, type NewStroke } from "../drawing/DrawLayer";
@@ -1198,17 +1199,6 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         />
       )}
     </div>
-  );
-}
-
-/** Map icon for the minimap toggle, struck through while the minimap is hidden. Filled like React Flow's own control icons. */
-function MinimapIcon({ hidden }: { hidden: boolean }) {
-  return (
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M4 6h24v20H4V6zm3 3v14h18V9H7z" />
-      <path d="M15 16h8v5h-8z" />
-      {hidden && <path d="M5.4 3.6l23 23-1.8 1.8-23-23z" />}
-    </svg>
   );
 }
 

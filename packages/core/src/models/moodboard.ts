@@ -62,6 +62,21 @@ export const MoodboardStrokeSchema = z.object({
 });
 export type MoodboardStroke = z.infer<typeof MoodboardStrokeSchema>;
 
+/**
+ * A group box drawn on the board (Ctrl-drag or Ctrl+G, #113): moving it
+ * moves the items and strokes inside. Same shape as a dialogue node group
+ * (FrameSchema in entry.ts), so both canvases share the group node.
+ */
+export const MoodboardFrameSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().default("Group"),
+  /** Accent name from FRAME_COLORS (web app). */
+  color: z.string().nullable().default(null),
+  position: PointSchema,
+  size: z.object({ width: z.number().positive(), height: z.number().positive() }),
+});
+export type MoodboardFrame = z.infer<typeof MoodboardFrameSchema>;
+
 export const MoodboardSchema = z.object({
   id: z.string().uuid(),
   title: z.string().min(1),
@@ -69,6 +84,7 @@ export const MoodboardSchema = z.object({
   items: z.array(MoodboardItemSchema).default([]),
   links: z.array(MoodboardLinkSchema).default([]),
   strokes: z.array(MoodboardStrokeSchema).default([]),
+  frames: z.array(MoodboardFrameSchema).default([]),
   createdAt: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
   metadata: z.record(z.unknown()).default({}),

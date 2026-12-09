@@ -216,7 +216,7 @@ test("End nodes, comments and Start nodes", () => {
   assert.strictEqual(entry(conv, 21).kind, "group");
   assert.strictEqual(entry(conv, 23), undefined);
   assert.deepStrictEqual(linksFrom(conv, 22), []);
-  assert.deepStrictEqual(conv.notes, [{ id: id(24), position: { x: 2400, y: 0 }, text: "Rewrite this", color: null }]);
+  assert.deepStrictEqual(conv.notes, [{ id: id(24), position: { x: 2400, y: 0 }, title: "", text: "Rewrite this", color: null }]);
   assert.ok(warnings.some((w) => w.includes("extra Start node")));
 });
 
