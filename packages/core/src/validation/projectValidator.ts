@@ -48,6 +48,17 @@ export function validateProject(project: Project): ValidationResult {
   // Conversation checks
   const convIds = new Set<string>();
   const entriesByConv = new Map(project.conversations.map((c) => [c.id, new Set(c.entries.map((e) => e.id))] as const));
+  // Entries reached by links from other conversations, gathered in one pass
+  // (looking them up per conversation made validation quadratic).
+  const incomingByConv = new Map<string, string[]>();
+  for (const other of project.conversations) {
+    for (const l of other.links) {
+      if (!l.destConversationId || l.destConversationId === other.id) continue;
+      const list = incomingByConv.get(l.destConversationId);
+      if (list) list.push(l.destEntryId);
+      else incomingByConv.set(l.destConversationId, [l.destEntryId]);
+    }
+  }
   for (const conv of project.conversations) {
     if (convIds.has(conv.id)) {
       errors.push({ code: "DUPLICATE_CONVERSATION_ID", message: `Duplicate conversation ID: ${conv.id}`, entityId: conv.id, entityType: "conversation" });
@@ -103,13 +114,10 @@ export function validateProject(project: Project): ValidationResult {
     // Reachability from START (entries reached from other conversations count too).
     const start = starts[0];
     if (start) {
-      const visited = new Set<string>([start.id]);
-      for (const other of project.conversations) {
-        for (const l of other.links) if (l.destConversationId === conv.id && other.id !== conv.id) visited.add(l.destEntryId);
-      }
+      const visited = new Set<string>([start.id, ...(incomingByConv.get(conv.id) ?? [])]);
       const queue = [...visited];
-      while (queue.length) {
-        const current = queue.shift()!;
+      for (let i = 0; i < queue.length; i++) {
+        const current = queue[i];
         for (const next of adjacency.get(current) ?? []) {
           if (!visited.has(next) && entryIds.has(next)) {
             visited.add(next);

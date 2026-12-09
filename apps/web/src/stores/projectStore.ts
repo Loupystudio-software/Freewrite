@@ -74,7 +74,29 @@ interface ProjectState {
   saveAs: () => Promise<void>;
   downloadProject: () => void;
   setFileHandle: (handle: FileSystemFileHandle) => void;
+  /** Validates the project now (and drops a validation waiting for a pause in editing). */
   revalidate: () => void;
+  /** Validates the project once editing pauses; used for every edit, local or remote. */
+  scheduleRevalidate: () => void;
+}
+
+/**
+ * Validation walks the whole project, which costs tens of milliseconds on big
+ * DS4U databases, so edits don't run it on every keystroke: it waits until
+ * editing pauses. Only the status bar's issue list reads the result.
+ */
+const VALIDATE_DELAY_MS = 300;
+let validateTimer: ReturnType<typeof setTimeout> | null = null;
+function cancelValidation(): void {
+  if (validateTimer) clearTimeout(validateTimer);
+  validateTimer = null;
+}
+function scheduleValidation(): void {
+  cancelValidation();
+  validateTimer = setTimeout(() => {
+    validateTimer = null;
+    useProjectStore.getState().revalidate();
+  }, VALIDATE_DELAY_MS);
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
@@ -88,6 +110,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   createProject: (name, author = "") => {
     const project = createEmptyProject(name, author);
+    cancelValidation();
     const validationResult = validateProject(project);
     const content = serialize(project);
     cacheProject(project.project.id, content).catch(console.error);
@@ -105,6 +128,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   loadProject: (raw) => {
     try {
       const { project, migrationWarnings } = deserialize(raw);
+      cancelValidation();
       const validationResult = validateProject(project);
       set({
         project,
@@ -128,8 +152,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       project: { ...project.project, ...patch },
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   addConversation: (conversation) => {
@@ -139,8 +163,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       conversations: [...project.conversations, conversation],
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   updateConversation: (id, patch) => {
@@ -152,8 +176,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         c.id === id ? { ...c, ...patch } : c
       ),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   removeConversation: (id) => {
@@ -163,8 +187,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       conversations: project.conversations.filter((c) => c.id !== id),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   addVariable: (variable) => {
@@ -174,8 +198,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       variables: [...project.variables, variable],
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   updateLuaSettings: (patch) => {
@@ -203,8 +227,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         v.id === id ? { ...v, ...patch } : v
       ),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   removeVariable: (id) => {
@@ -214,8 +238,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       variables: project.variables.filter((v) => v.id !== id),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   addActor: (actor) => {
@@ -225,8 +249,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       actors: [...project.actors, actor],
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   updateActor: (id, patch) => {
@@ -236,8 +260,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       actors: project.actors.map((a) => (a.id === id ? { ...a, ...patch } : a)),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   removeActor: (id) => {
@@ -247,8 +271,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       actors: project.actors.filter((a) => a.id !== id),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   addItem: (item) => {
@@ -258,8 +282,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       items: [...(project.items || []), item],
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   updateItem: (id, patch) => {
@@ -271,8 +295,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         it.id === id ? { ...it, ...patch } : it
       ),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   removeItem: (id) => {
@@ -282,8 +306,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       items: (project.items || []).filter((it) => it.id !== id),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   addDocument: (doc) => {
@@ -293,8 +317,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       documents: [...(project.documents || []), doc],
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   updateDocument: (id, patch) => {
@@ -306,8 +330,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         d.id === id ? { ...d, ...patch, updatedAt: new Date().toISOString() } : d
       ),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   removeDocument: (id) => {
@@ -317,8 +341,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       documents: (project.documents || []).filter((d) => d.id !== id),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   addLocation: (location) => {
@@ -328,8 +352,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       locations: [...(project.locations || []), location],
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   updateLocation: (id, patch) => {
@@ -341,8 +365,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         loc.id === id ? { ...loc, ...patch } : loc
       ),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   removeLocation: (id) => {
@@ -352,8 +376,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       locations: (project.locations || []).filter((loc) => loc.id !== id),
     };
-    const validationResult = validateProject(updated);
-    set({ project: updated, isDirty: true, saveStatus: "unsaved", validationResult });
+    set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+    scheduleValidation();
   },
 
   setMoodboards: (update) => {
@@ -448,8 +472,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   setFileHandle: (handle) => set({ fileHandle: handle }),
 
   revalidate: () => {
+    cancelValidation();
     const { project } = get();
     if (!project) return;
     set({ validationResult: validateProject(project) });
   },
+
+  scheduleRevalidate: () => scheduleValidation(),
 }));
