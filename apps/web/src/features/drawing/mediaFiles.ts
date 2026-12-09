@@ -27,15 +27,21 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** A picture file as a data URL (scaled down if large) and its natural size. */
-export async function imageFileToData(file: Blob): Promise<{ url: string; width: number; height: number }> {
+/** Longest side of a map picture: maps are zoomed into, so they keep more detail. */
+export const MAX_MAP_IMAGE_SIDE = 4096;
+
+/** A picture file as a data URL (scaled down if its longest side passes `maxSide`) and its size. */
+export async function imageFileToData(
+  file: Blob,
+  maxSide = MAX_IMAGE_SIDE
+): Promise<{ url: string; width: number; height: number }> {
   const raw = await readAsDataUrl(file);
   const img = await loadImage(raw);
   const w = img.naturalWidth;
   const h = img.naturalHeight;
   // GIFs would lose their animation and SVGs their sharpness.
-  if (/image\/(gif|svg)/.test(file.type) || Math.max(w, h) <= MAX_IMAGE_SIDE) return { url: raw, width: w, height: h };
-  const size = fitSize(w, h, MAX_IMAGE_SIDE);
+  if (/image\/(gif|svg)/.test(file.type) || Math.max(w, h) <= maxSide) return { url: raw, width: w, height: h };
+  const size = fitSize(w, h, maxSide);
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;
