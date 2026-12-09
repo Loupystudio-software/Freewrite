@@ -68,18 +68,21 @@ export function BottomBar() {
 
   const vl = validationLabel();
 
+  const issueCount = validationResult ? validationResult.errors.length + validationResult.warnings.length : 0;
+  // Each target looks its entity up in the whole project, so the list is only
+  // worked out while it is open, not on every edit.
   const issues = useMemo(() => {
-    if (!validationResult) return [];
+    if (!validationResult || !listOpen) return [];
     return [
       ...validationResult.errors.map((issue) => ({ issue, severity: "error" as const })),
       ...validationResult.warnings.map((issue) => ({ issue, severity: "warning" as const })),
     ].map((entry) => ({ ...entry, target: describeIssueTarget(entry.issue, project) }));
-  }, [validationResult, project]);
+  }, [validationResult, project, listOpen]);
 
   // Nothing left to show: close the list.
   useEffect(() => {
-    if (issues.length === 0) setListOpen(false);
-  }, [issues.length]);
+    if (issueCount === 0) setListOpen(false);
+  }, [issueCount]);
 
   useEffect(() => {
     if (!listOpen) return;
@@ -101,7 +104,7 @@ export function BottomBar() {
     <div className="fw-chrome h-7 bg-fw-panel border-t border-fw-border flex items-center px-3 gap-4 shrink-0">
       <div className="relative flex items-center gap-2" ref={listRef}>
         {vl ? (
-          issues.length > 0 ? (
+          issueCount > 0 ? (
             <button
               onClick={() => setListOpen((v) => !v)}
               aria-expanded={listOpen}

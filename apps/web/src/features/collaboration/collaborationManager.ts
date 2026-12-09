@@ -901,7 +901,7 @@ class CollaborationManager {
           isDirty: false,
           saveStatus: "saved",
         });
-        useProjectStore.getState().revalidate();
+        useProjectStore.getState().scheduleRevalidate();
         if (autoSelectIfNeeded && this.autoSelectHandler) {
           this.autoSelectHandler(remoteProject);
         }
