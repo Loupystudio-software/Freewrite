@@ -24,6 +24,7 @@ import {
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { useShallow } from "zustand/react/shallow";
 
 interface Props {
   onClose: () => void;
@@ -42,7 +43,9 @@ const PRESET_COLORS = [
 
 export function ActorsModal({ onClose }: Props) {
   useModalSound();
-  const { project, addActor, updateActor, removeActor } = useProjectStore();
+  const { project, addActor, updateActor, removeActor } = useProjectStore(
+    useShallow((s) => ({ project: s.project, addActor: s.addActor, updateActor: s.updateActor, removeActor: s.removeActor }))
+  );
   const actors = project?.actors || [];
 
   const [selectedActorId, setSelectedActorId] = useState<string | null>(

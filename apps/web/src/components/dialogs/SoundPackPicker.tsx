@@ -8,6 +8,7 @@ import {
   MAX_SAMPLE_BYTES,
   useSoundPackStore,
 } from "../../features/audio/soundPacks";
+import { useShallow } from "zustand/react/shallow";
 
 /**
  * Sound packs (audio files) under the synth theme picker: one card per pack,
@@ -15,7 +16,9 @@ import {
  */
 export function SoundPackPicker() {
   const s = useSettingsStore();
-  const { packs, load, remove } = useSoundPackStore();
+  const { packs, load, remove } = useSoundPackStore(
+    useShallow((s) => ({ packs: s.packs, load: s.load, remove: s.remove }))
+  );
   const folderInput = useRef<HTMLInputElement>(null);
   const filesInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);

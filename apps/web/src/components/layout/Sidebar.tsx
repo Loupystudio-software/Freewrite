@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
-import { type Conversation, type Moodboard, type NarrativeDocument, type RelationshipGraph } from "@freewrite/core";
+import { type Conversation, type Location, type Moodboard, type NarrativeDocument, type RelationshipGraph } from "@freewrite/core";
 import {
   ChevronRight,
   Folder,
@@ -44,6 +44,14 @@ import {
   splitPath,
   type PathNode,
 } from "../../features/naming/pathTree";
+import { useShallow } from "zustand/react/shallow";
+import { sameItemsBy, useProjectSelector } from "../../stores/projectSelectors";
+
+const sameConversations = sameItemsBy<Conversation>("id", "title");
+const sameDocuments = sameItemsBy<NarrativeDocument>("id", "title");
+const sameBoards = sameItemsBy<Moodboard>("id", "title");
+const sameGraphs = sameItemsBy<RelationshipGraph>("id", "title");
+const sameLocations = sameItemsBy<Location>("id", "name", "parentId", "color");
 
 /** Pixels each folder level is indented by. */
 const INDENT = 12;
@@ -306,18 +314,32 @@ export function Sidebar({
   onNewDocument,
   onNewLocation,
 }: Props) {
-  const project = useProjectStore((s) => s.project);
+  // The sidebar lists names only, so it follows ids and titles, not every edit.
+  const hasProject = useProjectStore((s) => !!s.project);
+  const conversations = useProjectSelector((p) => p?.conversations, sameConversations);
+  const documents = useProjectSelector((p) => p?.documents, sameDocuments);
+  const moodboards = useProjectSelector((p) => p?.moodboards, sameBoards);
+  const graphs = useProjectSelector((p) => p?.relationshipGraphs, sameGraphs);
+  const locations = useProjectSelector((p) => p?.locations, sameLocations);
   // In a collaboration session only the host and managers can open or create projects (issue #78).
   const canUseFiles = useCanUseProjectFiles();
   const hostOnly = canUseFiles ? "" : " fw-host-only";
   const hostOnlyHint = canUseFiles ? "" : HOST_ONLY_HINT;
-  const { activeConversationId, openConversation, deleteConversation } =
-    useConversationStore();
-  const { activeDocumentId, viewMode, openDocument, deleteDocument } =
-    useDocumentStore();
-  const { activeLocationId, openLocation, deleteLocation } = useLocationStore();
-  const { activeMoodboardId, openMoodboard, deleteMoodboard } = useMoodboardStore();
-  const { activeGraphId, openGraph, deleteGraph } = useRelationshipStore();
+  const { activeConversationId, openConversation, deleteConversation } = useConversationStore(
+    useShallow((s) => ({ activeConversationId: s.activeConversationId, openConversation: s.openConversation, deleteConversation: s.deleteConversation }))
+  );
+  const { activeDocumentId, viewMode, openDocument, deleteDocument } = useDocumentStore(
+    useShallow((s) => ({ activeDocumentId: s.activeDocumentId, viewMode: s.viewMode, openDocument: s.openDocument, deleteDocument: s.deleteDocument }))
+  );
+  const { activeLocationId, openLocation, deleteLocation } = useLocationStore(
+    useShallow((s) => ({ activeLocationId: s.activeLocationId, openLocation: s.openLocation, deleteLocation: s.deleteLocation }))
+  );
+  const { activeMoodboardId, openMoodboard, deleteMoodboard } = useMoodboardStore(
+    useShallow((s) => ({ activeMoodboardId: s.activeMoodboardId, openMoodboard: s.openMoodboard, deleteMoodboard: s.deleteMoodboard }))
+  );
+  const { activeGraphId, openGraph, deleteGraph } = useRelationshipStore(
+    useShallow((s) => ({ activeGraphId: s.activeGraphId, openGraph: s.openGraph, deleteGraph: s.deleteGraph }))
+  );
   const rumbles = useSidebarRumbles();
   const occupants = useFileOccupants();
   const hoverFile = useHoverTypingSound();
@@ -351,11 +373,6 @@ export function Sidebar({
       return next;
     });
   };
-  const conversations = project?.conversations;
-  const documents = project?.documents;
-  const moodboards = project?.moodboards;
-  const graphs = project?.relationshipGraphs;
-  const locations = project?.locations;
   const conversationTree = useMemo(
     () => buildPathTree(conversations ?? [], (c) => c.title, CONVERSATION_SEPARATOR),
     [conversations]
@@ -461,7 +478,7 @@ export function Sidebar({
           kind="moodboard"
           onDelete={(e) => {
             e.stopPropagation();
-            const users = (project?.conversations ?? []).filter((c) => c.moodboardId === board.id).length;
+            const users = (useProjectStore.getState().project?.conversations ?? []).filter((c) => c.moodboardId === board.id).length;
             void confirmAction({
               title: "Delete moodboard?",
               message: `"${board.title}" will be removed from the project${
@@ -543,7 +560,7 @@ export function Sidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {!project ? (
+        {!hasProject ? (
           <div className="text-xs text-fw-muted text-center mt-6 leading-relaxed px-2">
             Create or open a project to get started.
           </div>
@@ -565,7 +582,7 @@ export function Sidebar({
               )
             }
           >
-            {project.conversations.length === 0 ? (
+            {(conversations ?? []).length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No conversations yet.
                 {onNewConversation && (
@@ -621,7 +638,7 @@ export function Sidebar({
         )}
 
         {/* Documents Section */}
-        {project && (
+        {hasProject && (
           <SidebarSection
             title="Documents"
             open={openSections.documents}
@@ -638,7 +655,7 @@ export function Sidebar({
               )
             }
           >
-            {(project.documents || []).length === 0 && (project.moodboards || []).length === 0 && (project.relationshipGraphs || []).length === 0 ? (
+            {(documents || []).length === 0 && (moodboards || []).length === 0 && (graphs || []).length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No documents yet.
                 {onNewDocument && (
@@ -709,7 +726,7 @@ export function Sidebar({
         )}
 
         {/* Locations & World Entities Section */}
-        {project && (
+        {hasProject && (
           <SidebarSection
             title="Locations"
             open={openSections.locations}
@@ -726,7 +743,7 @@ export function Sidebar({
               )
             }
           >
-            {(project.locations || []).length === 0 ? (
+            {(locations || []).length === 0 ? (
               <div className="text-[11px] text-fw-muted/70 text-center py-2 px-1">
                 No locations yet.
                 {onNewLocation && (
@@ -802,7 +819,7 @@ export function Sidebar({
       </div>
 
       {/* Project-wide relationship graph */}
-      {project && (
+      {hasProject && (
         <div className="border-t border-fw-border p-2">
           <button
             type="button"

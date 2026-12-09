@@ -34,6 +34,7 @@ import { playUiSound } from "../../features/audio/uiSounds";
 /** Set once the user chose to close the desktop window, so beforeunload lets it go. */
 let closeConfirmed = false;
 import { useAppFeedback } from "../../features/feedback/useAppFeedback";
+import { useShallow } from "zustand/react/shallow";
 
 export function AppShell() {
   const [showNewProject, setShowNewProject] = useState(false);
@@ -54,12 +55,14 @@ export function AppShell() {
   const [showImportExportModal, setShowImportExportModal] = useState(false);
   const [importExportTab, setImportExportTab] = useState<"import" | "export">("export");
 
-  const { project, saveToHandle, isDirty } = useProjectStore();
+  // Only whether a project is open: the shell must not re-render on every edit.
+  const hasProject = useProjectStore((s) => !!s.project);
+  const { saveToHandle, isDirty } = useProjectStore(
+    useShallow((s) => ({ saveToHandle: s.saveToHandle, isDirty: s.isDirty }))
+  );
   const focusMode = useSettingsStore((s) => s.focusMode);
   const canUseFiles = useCanUseProjectFiles();
   useAppFeedback();
-  const activeConversationId = useConversationStore((s) => s.activeConversationId);
-  const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
 
   // Auto-open room content when joining a collaboration session
   useEffect(() => {
@@ -202,7 +205,7 @@ export function AppShell() {
 
       {/* Main area */}
       <div className="flex-1 flex overflow-hidden">
-        {project ? (
+        {hasProject ? (
           <>
             <FocusPanel width="14rem" hidden={focusMode} label="Project panel">
               <Sidebar
@@ -263,13 +266,7 @@ export function AppShell() {
           }}
         />
       )}
-      {showSimulatorModal && activeConv && project && (
-        <DialogueSimulatorModal
-          conversation={activeConv}
-          project={project}
-          onClose={() => setShowSimulatorModal(false)}
-        />
-      )}
+      {showSimulatorModal && <ActiveConversationSimulator onClose={() => setShowSimulatorModal(false)} />}
       {showImportExportModal && (
         <ImportExportModal
           defaultTab={importExportTab}
@@ -319,4 +316,13 @@ function FocusPanel({
       {children}
     </div>
   );
+}
+
+/** The simulator for the open conversation; follows the project only while it is shown. */
+function ActiveConversationSimulator({ onClose }: { onClose: () => void }) {
+  const project = useProjectStore((s) => s.project);
+  const activeConversationId = useConversationStore((s) => s.activeConversationId);
+  const conversation = project?.conversations.find((c) => c.id === activeConversationId);
+  if (!project || !conversation) return null;
+  return <DialogueSimulatorModal conversation={conversation} project={project} onClose={onClose} />;
 }

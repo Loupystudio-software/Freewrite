@@ -11,6 +11,7 @@ import { useMoodboardStore } from "../../stores/moodboardStore";
 import { RelationshipGraphEditor } from "../relationships/RelationshipGraphEditor";
 import { PROJECT_GRAPH_ID, useRelationshipStore } from "../../stores/relationshipStore";
 import { MessageSquarePlus, FileText, MapPin } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 
 interface CanvasAreaProps {
   onNewConversation?: () => void;
@@ -23,18 +24,24 @@ export function CanvasArea({
   onNewDocument,
   onNewLocation,
 }: CanvasAreaProps) {
-  const project = useProjectStore((s) => s.project);
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
-  const { activeDocumentId, viewMode } = useDocumentStore();
+  const { activeDocumentId, viewMode } = useDocumentStore(
+    useShallow((s) => ({ activeDocumentId: s.activeDocumentId, viewMode: s.viewMode }))
+  );
   const activeLocationId = useLocationStore((s) => s.activeLocationId);
   const activeMoodboardId = useMoodboardStore((s) => s.activeMoodboardId);
-  const activeBoard = project?.moodboards?.find((b) => b.id === activeMoodboardId);
   const activeGraphId = useRelationshipStore((s) => s.activeGraphId);
-  const activeConv = project?.conversations.find((c) => c.id === activeConversationId);
-  const activeDoc = project?.documents?.find((d) => d.id === activeDocumentId);
-  const activeLoc = project?.locations?.find((l) => l.id === activeLocationId);
+  // Each file is selected on its own, so an edit elsewhere in the project
+  // doesn't re-render the open editor. The dialogue canvas never needs the
+  // whole project here; the other editors still take it.
+  const hasProject = useProjectStore((s) => !!s.project);
+  const project = useProjectStore((s) => (viewMode === "canvas" ? null : s.project));
+  const activeBoard = useProjectStore((s) => s.project?.moodboards?.find((b) => b.id === activeMoodboardId));
+  const activeConv = useProjectStore((s) => s.project?.conversations.find((c) => c.id === activeConversationId));
+  const activeDoc = useProjectStore((s) => s.project?.documents?.find((d) => d.id === activeDocumentId));
+  const activeLoc = useProjectStore((s) => s.project?.locations?.find((l) => l.id === activeLocationId));
 
-  if (!project) {
+  if (!hasProject) {
     return (
       <div
         className="fw-backdrop-tinted flex-1 relative overflow-hidden"
@@ -61,15 +68,16 @@ export function CanvasArea({
     );
   }
 
-  if (viewMode === "document" && activeDoc) {
+  if (project && viewMode === "document" && activeDoc) {
     return <DocumentEditor key={activeDoc.id} document={activeDoc} project={project} />;
   }
 
-  if (viewMode === "moodboard" && activeBoard) {
+  if (project && viewMode === "moodboard" && activeBoard) {
     return <MoodboardEditor key={activeBoard.id} board={activeBoard} project={project} />;
   }
 
   if (
+    project &&
     viewMode === "relationships" &&
     activeGraphId &&
     (activeGraphId === PROJECT_GRAPH_ID || project.relationshipGraphs?.some((g) => g.id === activeGraphId))
@@ -77,7 +85,7 @@ export function CanvasArea({
     return <RelationshipGraphEditor key={activeGraphId} graphId={activeGraphId} project={project} />;
   }
 
-  if (viewMode === "location" && activeLoc) {
+  if (project && viewMode === "location" && activeLoc) {
     return <LocationEditor key={activeLoc.id} location={activeLoc} project={project} />;
   }
 

@@ -14,6 +14,7 @@ import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEdi
 import { useLocationStore } from "../../stores/locationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { playUiSound } from "../../features/audio/uiSounds";
+import { useShallow } from "zustand/react/shallow";
 
 const COLOR_NAMES = Object.keys(MOODBOARD_COLORS).filter((c) => c !== "white");
 
@@ -21,7 +22,9 @@ const COLOR_NAMES = Object.keys(MOODBOARD_COLORS).filter((c) => c !== "white");
 export function RelationshipInspector({ graphId, project }: { graphId: string; project: Project }) {
   const isProjectGraph = graphId === PROJECT_GRAPH_ID;
   const graph = project.relationshipGraphs?.find((g) => g.id === graphId);
-  const { selectedId, select, updateGraph, updateView, createGraph, projectView, upsertStyle } = useRelationshipStore();
+  const { selectedId, select, updateGraph, updateView, createGraph, projectView, upsertStyle } = useRelationshipStore(
+    useShallow((s) => ({ selectedId: s.selectedId, select: s.select, updateGraph: s.updateGraph, updateView: s.updateView, createGraph: s.createGraph, projectView: s.projectView, upsertStyle: s.upsertStyle }))
+  );
   const data = useRelationshipData(project);
   const selected = findEntity(project, selectedId);
   const styles = useMemo(() => relationshipStylesInUse(data, project.relationshipStyles), [data, project.relationshipStyles]);

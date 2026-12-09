@@ -25,6 +25,7 @@ import {
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { useShallow } from "zustand/react/shallow";
 
 interface Props {
   onClose: () => void;
@@ -34,7 +35,9 @@ const QUEST_STATES: ItemQuestState[] = ItemQuestStateEnum.options;
 
 export function QuestsModal({ onClose }: Props) {
   useModalSound();
-  const { project, addItem, updateItem, removeItem } = useProjectStore();
+  const { project, addItem, updateItem, removeItem } = useProjectStore(
+    useShallow((s) => ({ project: s.project, addItem: s.addItem, updateItem: s.updateItem, removeItem: s.removeItem }))
+  );
   const items = project?.items || [];
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(

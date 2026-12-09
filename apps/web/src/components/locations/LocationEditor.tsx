@@ -48,6 +48,7 @@ import { RemoteField, remoteVars } from "../presence/RemoteField";
 import { OffscreenPings } from "../presence/OffscreenPings";
 import { mapBackground } from "../../features/theme/themes";
 import { snapBoxCenter, zoomAround } from "../../features/canvas/grid";
+import { useShallow } from "zustand/react/shallow";
 
 interface LocationEditorProps {
   location: Location;
@@ -57,23 +58,16 @@ interface LocationEditorProps {
 const GRID_SIZE = 20;
 
 export function LocationEditor({ location, project }: LocationEditorProps) {
-  const {
-    selectedElementId,
-    activeTool,
-    setActiveTool,
-    setSelectedElementId,
-    openLocation,
-    updateLocation,
-    addElement,
-    updateElement,
-    removeElement,
-    reorderElement,
-    toggleElementVisibility,
-    toggleElementLock,
-  } = useLocationStore();
+  const { selectedElementId, activeTool, setActiveTool, setSelectedElementId, openLocation, updateLocation, addElement, updateElement, removeElement, reorderElement, toggleElementVisibility, toggleElementLock } = useLocationStore(
+    useShallow((s) => ({ selectedElementId: s.selectedElementId, activeTool: s.activeTool, setActiveTool: s.setActiveTool, setSelectedElementId: s.setSelectedElementId, openLocation: s.openLocation, updateLocation: s.updateLocation, addElement: s.addElement, updateElement: s.updateElement, removeElement: s.removeElement, reorderElement: s.reorderElement, toggleElementVisibility: s.toggleElementVisibility, toggleElementLock: s.toggleElementLock }))
+  );
 
-  const { openConversation } = useConversationStore();
-  const { openDocument, setViewMode } = useDocumentStore();
+  const { openConversation } = useConversationStore(
+    useShallow((s) => ({ openConversation: s.openConversation }))
+  );
+  const { openDocument, setViewMode } = useDocumentStore(
+    useShallow((s) => ({ openDocument: s.openDocument, setViewMode: s.setViewMode }))
+  );
 
   const [zoom, setZoom] = useState(1);
   const workspace = `loc:${location.id}`;

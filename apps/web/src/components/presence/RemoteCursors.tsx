@@ -12,6 +12,7 @@ import {
   resolveTrail,
   type TrailKind,
 } from "../../features/cursors/cursorTrails";
+import { useShallow } from "zustand/react/shallow";
 
 /** Shared color for every remote cursor in "single" display mode. */
 const SINGLE_COLOR = "#94a3b8";
@@ -42,8 +43,9 @@ interface Props {
  * deliberately low update rate.
  */
 export function RemoteCursors({ collaborators, workspace, ripples, zoom }: Props) {
-  const { showCursors, cursorLabels, cursorRoleTags, cursorColorMode, actionEffects, showTrails, showSkins } =
-    useSettingsStore();
+  const { showCursors, cursorLabels, cursorRoleTags, cursorColorMode, actionEffects, showTrails, showSkins } = useSettingsStore(
+    useShallow((s) => ({ showCursors: s.showCursors, cursorLabels: s.cursorLabels, cursorRoleTags: s.cursorRoleTags, cursorColorMode: s.cursorColorMode, actionEffects: s.actionEffects, showTrails: s.showTrails, showSkins: s.showSkins }))
+  );
   const fx = useCursorFx();
   const room = useRoomInfo();
   const colorOf = (c: Collaborator) => cursorColor(cursorColorMode, room, c, c.color);
@@ -133,7 +135,9 @@ function RemoteCursor({
   label: boolean;
   effects: boolean;
 }) {
-  const { showSkins, cursorAnimations, streakEffect } = useSettingsStore();
+  const { showSkins, cursorAnimations, streakEffect } = useSettingsStore(
+    useShallow((s) => ({ showSkins: s.showSkins, cursorAnimations: s.cursorAnimations, streakEffect: s.streakEffect }))
+  );
   const skin = showSkins ? getSkin(c.skin) : DEFAULT_SKIN;
   const uid = useMemo(nextSkinUid, []);
   const svg = useMemo(() => skin.svg(color, uid), [skin, color, uid]);

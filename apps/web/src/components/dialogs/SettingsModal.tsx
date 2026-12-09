@@ -50,6 +50,7 @@ import {
   type UpdateChannel,
   type UpdateInstallState,
 } from "../../features/version/updates";
+import { useShallow } from "zustand/react/shallow";
 
 export type SettingsTab = "local" | "collaboration" | "server";
 
@@ -639,7 +640,9 @@ function DiscordSettings() {
 function UpdateSettings() {
   const channel = useSettingsStore((s) => s.updateChannel);
   const setChannel = useSettingsStore((s) => s.setUpdateChannel);
-  const { status, update, error, check, support, install, loadSupport, download, restart } = useUpdateStore();
+  const { status, update, error, check, support, install, loadSupport, download, restart } = useUpdateStore(
+    useShallow((s) => ({ status: s.status, update: s.update, error: s.error, check: s.check, support: s.support, install: s.install, loadSupport: s.loadSupport, download: s.download, restart: s.restart }))
+  );
   const checkChannel: UpdateChannel = channel === "off" ? "beta" : channel;
   const hosted = !canUpdate();
   useEffect(() => {
@@ -955,7 +958,9 @@ function SkinSettings({ color }: { color: string }) {
 
 /** A strip to try your trail on: move the mouse over it. */
 function TrailPreview({ color }: { color: string }) {
-  const { cursorTrail, cursorSkin } = useSettingsStore();
+  const { cursorTrail, cursorSkin } = useSettingsStore(
+    useShallow((s) => ({ cursorTrail: s.cursorTrail, cursorSkin: s.cursorSkin }))
+  );
   const kind = resolveTrail(cursorTrail, cursorSkin);
   const ref = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<TrailRenderer | null>(null);
@@ -1316,8 +1321,9 @@ function PathField({
  * checked as soon as both files are set so problems show before hosting.
  */
 function SecureHostingRows() {
-  const { hostSecure, setHostSecure, hostCertPath, setHostCertPath, hostKeyPath, setHostKeyPath } =
-    useSettingsStore();
+  const { hostSecure, setHostSecure, hostCertPath, setHostCertPath, hostKeyPath, setHostKeyPath } = useSettingsStore(
+    useShallow((s) => ({ hostSecure: s.hostSecure, setHostSecure: s.setHostSecure, hostCertPath: s.hostCertPath, setHostCertPath: s.setHostCertPath, hostKeyPath: s.hostKeyPath, setHostKeyPath: s.setHostKeyPath }))
+  );
   const [check, setCheck] = useState<CertificateCheck | null>(null);
 
   useEffect(() => {
@@ -1387,16 +1393,9 @@ function SecureHostingRows() {
 }
 
 function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void }) {
-  const {
-    defaultServerUrl,
-    setDefaultServerUrl,
-    hostPort,
-    setHostPort,
-    hostUpnp,
-    setHostUpnp,
-    hostDiscordPublic,
-    setHostDiscordPublic,
-  } = useSettingsStore();
+  const { defaultServerUrl, setDefaultServerUrl, hostPort, setHostPort, hostUpnp, setHostUpnp, hostDiscordPublic, setHostDiscordPublic } = useSettingsStore(
+    useShallow((s) => ({ defaultServerUrl: s.defaultServerUrl, setDefaultServerUrl: s.setDefaultServerUrl, hostPort: s.hostPort, setHostPort: s.setHostPort, hostUpnp: s.hostUpnp, setHostUpnp: s.setHostUpnp, hostDiscordPublic: s.hostDiscordPublic, setHostDiscordPublic: s.setHostDiscordPublic }))
+  );
   const [url, setUrl] = useState(defaultServerUrl);
   const [port, setPort] = useState(String(hostPort));
   const isDesktop = Boolean(window.freewriteDesktop?.isDesktop);

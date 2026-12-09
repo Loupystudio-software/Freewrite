@@ -14,6 +14,7 @@ import {
   type ConnectionState,
   type Collaborator,
 } from "../../features/collaboration/collaborationManager";
+import { useShallow } from "zustand/react/shallow";
 
 interface Props {
   onNewProject: () => void;
@@ -36,15 +37,31 @@ export function TopBar({
   onOpenCollaboration,
   onOpenImportExport,
 }: Props) {
-  const { project, saveStatus, isDirty, saveToHandle, saveAs } = useProjectStore();
+  const { saveStatus, isDirty, saveToHandle, saveAs } = useProjectStore(
+    useShallow((s) => ({ saveStatus: s.saveStatus, isDirty: s.isDirty, saveToHandle: s.saveToHandle, saveAs: s.saveAs }))
+  );
+  // Only what the bar shows (name and counts), so editing doesn't re-render it.
+  const project = useProjectStore(
+    useShallow((s) => {
+      const p = s.project;
+      if (!p) return null;
+      return {
+        name: p.project.name,
+        actors: p.actors.length,
+        items: p.items?.length || 0,
+        variables: p.variables.length,
+        scripting:
+          (p.lua?.customFunctions.length ?? 0) +
+          (p.lua?.enabledPacks.length ?? 0) +
+          (p.sequencer?.enabledPacks.length ?? 0) +
+          (p.sequencer?.customCommands.length ?? 0) +
+          (p.sequencer?.shortcuts.length ?? 0),
+      };
+    })
+  );
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const updateProjectMeta = useProjectStore((s) => s.updateProjectMeta);
-  const scriptingCount =
-    (project?.lua?.customFunctions.length ?? 0) +
-    (project?.lua?.enabledPacks.length ?? 0) +
-    (project?.sequencer?.enabledPacks.length ?? 0) +
-    (project?.sequencer?.customCommands.length ?? 0) +
-    (project?.sequencer?.shortcuts.length ?? 0);
+  const scriptingCount = project?.scripting ?? 0;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const titleCentered = useSettingsStore((s) => s.titleCentered);
@@ -77,7 +94,11 @@ export function TopBar({
 
   useEffect(() => {
     const unsubStatus = collaborationManager.onStatusChange(setCollabStatus);
-    const unsubCollab = collaborationManager.onCollaboratorsChange(setCollaborators);
+    // Awareness changes on every cursor move: only redraw when the avatars change.
+    const avatarKey = (list: Collaborator[]) => list.map((c) => `${c.clientId}|${c.name}|${c.color}`).join("\n");
+    const unsubCollab = collaborationManager.onCollaboratorsChange((next) =>
+      setCollaborators((prev) => (avatarKey(prev) === avatarKey(next) ? prev : next))
+    );
     return () => {
       unsubStatus();
       unsubCollab();
@@ -93,7 +114,7 @@ export function TopBar({
   // Everything that changes which buttons the bar holds, so auto mode measures again.
   const contentKey = [
     project ? 1 : 0,
-    project?.project.name,
+    project?.name,
     activeConversationId ? 1 : 0,
     scriptingCount > 0 ? 1 : 0,
     collaborators.length,
@@ -121,7 +142,7 @@ export function TopBar({
 
   const handleNameClick = () => {
     if (!project) return;
-    setNameInput(project.project.name);
+    setNameInput(project.name);
     setEditingName(true);
   };
 
@@ -194,7 +215,7 @@ export function TopBar({
           onClick={handleNameClick}
           title={project ? "Click to rename" : ""}
         >
-          {project?.project.name ?? "No project"}
+          {project?.name ?? "No project"}
         </span>
       )}
 
@@ -218,7 +239,7 @@ export function TopBar({
             <User size={13} className="text-blue-400" />
             <span className="fw-tb-label">Actors</span>
             <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
-              {project.actors.length}
+              {project.actors}
             </span>
           </button>
 
@@ -231,7 +252,7 @@ export function TopBar({
             <Compass size={13} className="text-amber-400" />
             <span className="fw-tb-label">Quests</span>
             <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
-              {project.items?.length || 0}
+              {project.items}
             </span>
           </button>
 
@@ -244,7 +265,7 @@ export function TopBar({
             <Sliders size={13} className="text-fw-accent" />
             <span className="fw-tb-label">Variables</span>
             <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
-              {project.variables.length}
+              {project.variables}
             </span>
           </button>
 

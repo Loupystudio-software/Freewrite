@@ -4,6 +4,7 @@ import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { ExternalLink } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 
 interface ConversationInspectorProps {
   conversation: Conversation;
@@ -160,7 +161,9 @@ const NEW_BOARD = "__new__";
 function BackgroundPicker({ conversation }: { conversation: Conversation }) {
   const updateConversation = useConversationStore((s) => s.updateConversationDetails);
   const project = useProjectStore((s) => s.project);
-  const { createMoodboard, openMoodboard } = useMoodboardStore();
+  const { createMoodboard, openMoodboard } = useMoodboardStore(
+    useShallow((s) => ({ createMoodboard: s.createMoodboard, openMoodboard: s.openMoodboard }))
+  );
   const boards = project?.moodboards ?? [];
   const current = boards.find((b) => b.id === conversation.moodboardId);
   return (

@@ -13,6 +13,7 @@ import { useDocumentStore } from "../../stores/documentStore";
 import { DEFAULT_MAP_BACKGROUNDS } from "../../features/theme/themes";
 import { NamePicker } from "../lua/NamePicker";
 import { CONVERSATION_SEPARATOR } from "../../features/naming/pathTree";
+import { useShallow } from "zustand/react/shallow";
 
 interface LocationInspectorProps {
   location: Location;
@@ -25,10 +26,15 @@ export function LocationInspector({
   selectedElement,
   project,
 }: LocationInspectorProps) {
-  const { updateLocation, updateElement, removeElement, openLocation } =
-    useLocationStore();
-  const { openConversation } = useConversationStore();
-  const { openDocument, setViewMode } = useDocumentStore();
+  const { updateLocation, updateElement, removeElement, openLocation } = useLocationStore(
+    useShallow((s) => ({ updateLocation: s.updateLocation, updateElement: s.updateElement, removeElement: s.removeElement, openLocation: s.openLocation }))
+  );
+  const { openConversation } = useConversationStore(
+    useShallow((s) => ({ openConversation: s.openConversation }))
+  );
+  const { openDocument, setViewMode } = useDocumentStore(
+    useShallow((s) => ({ openDocument: s.openDocument, setViewMode: s.setViewMode }))
+  );
 
   if (selectedElement) {
     const el = selectedElement;

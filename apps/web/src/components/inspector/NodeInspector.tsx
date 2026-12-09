@@ -16,6 +16,7 @@ import { FRAME_COLORS, frameRgb } from "../canvas/nodes/FrameNode";
 import { Trash2, Code, Film, Plus, FileText, Sparkles, ArrowRight, Info, Link2 } from "lucide-react";
 import { LinkTargetPicker, defaultTarget, type LinkTarget } from "./LinkTargetPicker";
 import { toast } from "../../stores/feedbackStore";
+import { useShallow } from "zustand/react/shallow";
 
 const input =
   "w-full bg-fw-bg border border-fw-border rounded px-2 py-1 text-fw-text focus:outline-none focus:border-fw-accent";
@@ -33,7 +34,9 @@ export function entryLabel(e: Entry | undefined, max = 40): string {
  * keeps on entry 0 (conditions, script, sequence); groups have no lines.
  */
 export function NodeInspector({ node, conversation }: { node: Entry; conversation: Conversation }) {
-  const { updateNode, removeNode, setSelectedConnectionId } = useConversationStore();
+  const { updateNode, removeNode, setSelectedConnectionId } = useConversationStore(
+    useShallow((s) => ({ updateNode: s.updateNode, removeNode: s.removeNode, setSelectedConnectionId: s.setSelectedConnectionId }))
+  );
   const project = useProjectStore((s) => s.project);
   const isStart = node.kind === "start";
   const isGroup = node.kind === "group";
@@ -371,7 +374,9 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
 
 /** A canvas note: team-only text, never exported. */
 export function NoteInspector({ note }: { note: Note }) {
-  const { updateNote, removeNode } = useConversationStore();
+  const { updateNote, removeNode } = useConversationStore(
+    useShallow((s) => ({ updateNote: s.updateNote, removeNode: s.removeNode }))
+  );
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
       <div className="flex items-center justify-between pb-2 border-b border-fw-border">
@@ -404,7 +409,9 @@ export function NoteInspector({ note }: { note: Note }) {
 
 /** A node group: a titled box on the canvas. Visual only, never exported. */
 export function FrameInspector({ frame }: { frame: Frame }) {
-  const { updateFrame, removeNode } = useConversationStore();
+  const { updateFrame, removeNode } = useConversationStore(
+    useShallow((s) => ({ updateFrame: s.updateFrame, removeNode: s.removeNode }))
+  );
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
       <div className="flex items-center justify-between pb-2 border-b border-fw-border">
@@ -461,7 +468,9 @@ export function FrameInspector({ frame }: { frame: Frame }) {
  * DS4U's way of linking to a whole conversation.
  */
 function NewLinkForm({ node, conversation, onDone }: { node: Entry; conversation: Conversation; onDone: () => void }) {
-  const { addConnection, setSelectedConnectionId } = useConversationStore();
+  const { addConnection, setSelectedConnectionId } = useConversationStore(
+    useShallow((s) => ({ addConnection: s.addConnection, setSelectedConnectionId: s.setSelectedConnectionId }))
+  );
   const project = useProjectStore((s) => s.project);
   const [target, setTarget] = React.useState<LinkTarget | null>(() => {
     const others = (project?.conversations ?? []).filter((c) => c.id !== conversation.id);

@@ -51,6 +51,7 @@ import { useCanEditFile, useLockedFiles } from "../../features/collaboration/rol
 import { useRemoteFields, type FieldEditor } from "../../features/presence/presence";
 import { RemoteField, remoteVars } from "../presence/RemoteField";
 import { toggleTodoLine } from "../../features/richtext/markdownInline";
+import { useShallow } from "zustand/react/shallow";
 
 interface DocumentEditorProps {
   document: NarrativeDocument;
@@ -134,21 +135,16 @@ const isReferenceSection = (type: DocumentSectionType) =>
 const hasOwnBody = (type: DocumentSectionType) => isReferenceSection(type) || type === "website";
 
 export function DocumentEditor({ document, project }: DocumentEditorProps) {
-  const {
-    activeSectionId,
-    setActiveSectionId,
-    updateDocument,
-    addSection,
-    updateSection,
-    removeSection,
-    moveSection,
-    toggleSectionCollapse,
-    collapseAllSections,
-    setViewMode,
-  } = useDocumentStore();
+  const { activeSectionId, setActiveSectionId, updateDocument, addSection, updateSection, removeSection, moveSection, toggleSectionCollapse, collapseAllSections, setViewMode } = useDocumentStore(
+    useShallow((s) => ({ activeSectionId: s.activeSectionId, setActiveSectionId: s.setActiveSectionId, updateDocument: s.updateDocument, addSection: s.addSection, updateSection: s.updateSection, removeSection: s.removeSection, moveSection: s.moveSection, toggleSectionCollapse: s.toggleSectionCollapse, collapseAllSections: s.collapseAllSections, setViewMode: s.setViewMode }))
+  );
 
-  const { openConversation } = useConversationStore();
-  const { addConversation } = useProjectStore();
+  const { openConversation } = useConversationStore(
+    useShallow((s) => ({ openConversation: s.openConversation }))
+  );
+  const { addConversation } = useProjectStore(
+    useShallow((s) => ({ addConversation: s.addConversation }))
+  );
 
   const [chosenMode, setMode] = useState<EditorMode>("split");
   // Without edit rights (read-only role, or a locked file) the document opens

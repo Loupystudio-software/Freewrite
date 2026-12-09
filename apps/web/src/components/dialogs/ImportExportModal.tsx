@@ -31,6 +31,7 @@ import {
   projectFilesDeniedMessage,
   useCanUseProjectFiles,
 } from "../../features/collaboration/fileAccess";
+import { useShallow } from "zustand/react/shallow";
 
 /**
  * Exports carry every DS4U entry field: groups, Passthrough, link priorities
@@ -49,7 +50,9 @@ interface Props {
 
 export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
   useModalSound();
-  const { project } = useProjectStore();
+  const { project } = useProjectStore(
+    useShallow((s) => ({ project: s.project }))
+  );
   const [tab, setTab] = useState<"import" | "export">(defaultTab);
 
   // Import preview state
