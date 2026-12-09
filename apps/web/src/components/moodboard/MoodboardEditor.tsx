@@ -35,7 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { useMoodboardStore, nextZ, getMoodboard, type MoodboardTool } from "../../stores/moodboardStore";
-import { ReadOnlyContext, useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
+import { ReadOnlyContext, useCanEditFile, useCanvasLock, useLockedFiles } from "../../features/collaboration/roles";
 import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
 import { BoardContext, moodboardNodeTypes, type BoardContextValue } from "./MoodboardNodes";
 import { LinkStylePopover, moodboardEdgeTypes } from "./MoodboardLinkEdge";
@@ -50,7 +50,7 @@ import { reportAction, reportCursor, useCollaboratorsIn, useRemoteRipples } from
 import { RemoteCursors } from "../presence/RemoteCursors";
 import { CANVAS_GRID_SIZE, useSettingsStore } from "../../stores/settingsStore";
 import { FRAME_COLORS, FRAME_MIN, FrameHostContext, FrameNodeComponent, frameRgb, type FrameHost } from "../canvas/nodes/FrameNode";
-import { LockIcon, MinimapIcon } from "../canvas/CanvasControlIcons";
+import { CanvasLockButton, MinimapIcon } from "../canvas/CanvasControlIcons";
 import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
 import { TempInkLayer } from "../drawing/TempInkLayer";
 import { giphyMediaUrl } from "../../features/richtext/markdownInline";
@@ -143,39 +143,11 @@ function frameNodes(board: Moodboard, sel: Set<string>): Node[] {
   });
 }
 
-/** Moodboards locked on this computer (a view setting, like the dialogue canvas lock). */
-const LOCK_KEY = "fw_mb_locked";
-function readLocked(): Set<string> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(LOCK_KEY) ?? "[]");
-    return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-function useBoardLock(boardId: string): [boolean, () => void] {
-  const [locked, setLocked] = useState(() => readLocked().has(boardId));
-  useEffect(() => setLocked(readLocked().has(boardId)), [boardId]);
-  const toggle = useCallback(() => {
-    const all = readLocked();
-    const next = !all.has(boardId);
-    if (next) all.add(boardId);
-    else all.delete(boardId);
-    try {
-      localStorage.setItem(LOCK_KEY, JSON.stringify([...all]));
-    } catch {
-      // ignore
-    }
-    setLocked(next);
-    playUiSound("click");
-  }, [boardId]);
-  return [locked, toggle];
-}
-
 function Inner({ board }: { board: Moodboard }) {
   const canEditFile = useCanEditFile(board.id);
-  // Locking the board stops moving, resizing and drawing for this person only.
-  const [viewLocked, toggleViewLocked] = useBoardLock(board.id);
+  // The lock freezes the board for everyone; managers and the host toggle it.
+  const canvasLock = useCanvasLock(board.id);
+  const viewLocked = canvasLock.locked;
   const editable = canEditFile && !viewLocked;
   const locked = useLockedFiles().has(board.id);
   const { tool, setTool, drawStyle, setDrawStyle, put, patch, remove, updateMoodboard } = useMoodboardStore();
@@ -814,17 +786,7 @@ function Inner({ board }: { board: Moodboard }) {
             >
               <MinimapIcon hidden={!showMinimap} />
             </ControlButton>
-            {canEditFile && (
-              <ControlButton
-                onClick={toggleViewLocked}
-                className="react-flow__controls-interactive"
-                title={viewLocked ? "Unlock the moodboard" : "Lock the moodboard (only for you)"}
-                aria-label={viewLocked ? "Unlock the moodboard" : "Lock the moodboard"}
-                aria-pressed={viewLocked}
-              >
-                <LockIcon locked={viewLocked} />
-              </ControlButton>
-            )}
+            <CanvasLockButton lock={canvasLock} what="moodboard" />
           </Controls>
           {showMinimap && (
             <MiniMap

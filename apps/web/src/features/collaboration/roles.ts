@@ -100,3 +100,49 @@ export function useCanEditFile(fileId: string | null | undefined): boolean {
   const locks = useLockedFiles();
   return roleCanEditFile(role, !!fileId && locks.has(fileId));
 }
+
+/** Whether this window is in a shared session (anything but disconnected). */
+export function useInSession(): boolean {
+  const [on, setOn] = useState(() => collaborationManager.status !== "disconnected");
+  useEffect(() => collaborationManager.onStatusChange((s) => setOn(s !== "disconnected")), []);
+  return on;
+}
+
+// Canvas locks before any session: one person, so a plain in-memory set.
+const offlineLocks = new Set<string>();
+const offlineListeners = new Set<() => void>();
+
+/**
+ * The lock button of the dialogue canvas and moodboards (#113). In a session
+ * it is the shared file lock: it freezes the canvas for everyone, and only
+ * managers and the host can toggle it. Writers can't edit a locked file at
+ * all; managers and the host keep editing in the inspector, but the canvas
+ * stops moving, resizing and drawing until they unlock it. Offline it is a
+ * plain switch for this window.
+ */
+export function useCanvasLock(fileId: string): { locked: boolean; canToggle: boolean; toggle: () => void } {
+  const inSession = useInSession();
+  const sharedLocks = useLockedFiles();
+  const role = useMyRole();
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    offlineListeners.add(l);
+    return () => {
+      offlineListeners.delete(l);
+    };
+  }, []);
+  const locked = inSession ? sharedLocks.has(fileId) : offlineLocks.has(fileId);
+  const canToggle = inSession ? roleCan(role, "lock") : true;
+  const toggle = () => {
+    if (!canToggle) return;
+    if (inSession) {
+      collaborationManager.setFileLocked(fileId, !locked);
+      return;
+    }
+    if (locked) offlineLocks.delete(fileId);
+    else offlineLocks.add(fileId);
+    offlineListeners.forEach((l) => l());
+  };
+  return { locked, canToggle, toggle };
+}

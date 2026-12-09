@@ -1393,3 +1393,8 @@ fieldset:disabled :is(input, textarea, select) {
 .fw-idle-still > span {
   opacity: 0.6;
 }
+
+/* Canvas lock on (shared file lock): the control shows it in amber. */
+.fw-canvas-controls .fw-canvas-locked svg {
+  fill: rgb(var(--c-amber-400));
+}
