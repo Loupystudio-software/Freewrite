@@ -102,6 +102,21 @@ export function useTempInk(boardId: string | null | undefined): ShownTempStroke[
 }
 
 /** Read-only collaborators get the temporary pen instead of the regular one. */
+/** Whether the room lets people draw on dialogues (host setting); re-renders on change. */
+export function useDrawInDialogues(): boolean {
+  const [on, setOn] = useState(() => collaborationManager.getDrawInDialogues());
+  useEffect(() => {
+    const update = () => setOn(collaborationManager.getDrawInDialogues());
+    const offRoom = collaborationManager.onRoomChange(update);
+    const offStatus = collaborationManager.onStatusChange(update);
+    return () => {
+      offRoom();
+      offStatus();
+    };
+  }, []);
+  return on;
+}
+
 export function useTempPen(): boolean {
   // Offline counts as host, so "reader" only happens in a room.
   return useMyRole() === "reader";

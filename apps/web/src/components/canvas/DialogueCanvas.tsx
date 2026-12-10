@@ -63,7 +63,7 @@ import { BoardBackdrop } from "../drawing/BoardBackdrop";
 import { DrawLayer, type DrawMode, type NewStroke } from "../drawing/DrawLayer";
 import { PenToolbar } from "../drawing/PenToolbar";
 import { TempInkLayer } from "../drawing/TempInkLayer";
-import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
+import { addTempStroke, useDrawInDialogues, useTempPen } from "../../features/drawing/tempInk";
 import { getMoodboard, nextZ, useMoodboardStore } from "../../stores/moodboardStore";
 import { toast } from "../../stores/feedbackStore";
 import { useShallow } from "zustand/react/shallow";
@@ -832,8 +832,11 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const board = useProjectStore((s) => s.project?.moodboards?.find((b) => b.id === conversation.moodboardId));
   const boardEditable = useCanEditFile(board?.id ?? conversation.id);
   // Read-only collaborators get a temporary pen, only on an existing background.
-  const tempPen = useTempPen() && !fileEditable && !canvasLock.locked && !!board;
-  const canDraw = (editable && boardEditable) || tempPen;
+  // The host can turn drawing on dialogues off for the whole room.
+  const drawAllowed = useDrawInDialogues();
+  const readerPen = useTempPen();
+  const tempPen = drawAllowed && readerPen && !fileEditable && !canvasLock.locked && !!board;
+  const canDraw = drawAllowed && ((editable && boardEditable) || tempPen);
   const [penMode, setPenMode] = useState<DrawMode | null>(null);
   // The drawing bar sits next to the node toolbar and can be switched off.
   const [penBar, setPenBar] = useState(() => localStorage.getItem("fw_pen_bar") !== "off");
@@ -1127,7 +1130,11 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       {!fileEditable && <ReadOnlyBadge locked={locked} />}
       <div className={`fw-canvas-topbar absolute ${editable ? "top-3" : "top-11"} left-1/2 -translate-x-1/2 z-10 flex items-start gap-2 whitespace-nowrap w-max`}>
       {editable && (
-        <NodeToolbar onAddNode={handleAddNodeFromToolbar} drawingOn={penBar} onToggleDrawing={togglePenBar} />
+        <NodeToolbar
+          onAddNode={handleAddNodeFromToolbar}
+          drawingOn={penBar}
+          onToggleDrawing={drawAllowed || board ? togglePenBar : undefined}
+        />
       )}
       {penBar && (canDraw || board) && (
         <PenToolbar
