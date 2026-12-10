@@ -233,7 +233,7 @@ export function onlyEmbeds(tokens: InlineToken[]): boolean {
   return any;
 }
 
-const TODO_RE = /^(\s*[-*]\s+)\[( |x|X)\]/;
+const TODO_RE = /^(\s*[-*+]\s+)\[( |x|X)\]/;
 
 /** Ticks or unticks the to-do on line `lineIndex` of a Markdown text; other text is untouched. */
 export function toggleTodoLine(content: string, lineIndex: number): string {

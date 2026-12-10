@@ -24,6 +24,9 @@ interface MarkdownRendererProps {
   onEntityClick?: (target: EntityLinkTarget) => void;
 }
 
+/** Bullet glyph per nesting level, like most editors. */
+const BULLETS = ["•", "◦", "▪"];
+
 const ENTITY_TOKEN_RE = /\[\[(actor|conv|node|item|var|loc|rel):([^|\]]+)\|([^\]]+)\]\]/g;
 
 function renderInline(
@@ -435,6 +438,16 @@ export function MarkdownRenderer({
   // Standard block parser for Markdown (paragraphs, headings, lists, todos, tables, code blocks, blockquotes)
   const blocks: React.ReactNode[] = [];
   let i = 0;
+  // Indent widths of the open list levels, so nested items (two spaces, four
+  // spaces or a tab deeper than their parent) get one level each.
+  let listIndents: number[] = [];
+  const listLevel = (raw: string): number => {
+    const width = (raw.match(/^[ \t]*/)?.[0] ?? "").replace(/\t/g, "    ").length;
+    while (listIndents.length && listIndents[listIndents.length - 1] > width) listIndents.pop();
+    if (!listIndents.length || listIndents[listIndents.length - 1] < width) listIndents.push(width);
+    return listIndents.length - 1;
+  };
+  const LIST_LINE_RE = /^([-*+]\s|\d+[.)]\s)/;
 
   while (i < lines.length) {
     const line = lines[i];
@@ -444,6 +457,7 @@ export function MarkdownRenderer({
       i++;
       continue;
     }
+    if (!LIST_LINE_RE.test(trimmed)) listIndents = [];
 
     // Fenced code block
     if (trimmed.startsWith("```")) {
@@ -564,9 +578,10 @@ export function MarkdownRenderer({
     }
 
     // Todo list item (- [ ] or - [x])
-    const todoMatch = trimmed.match(/^[-*]\s+\[( |x|X)\](?:\s+(.*))?$/);
+    const todoMatch = trimmed.match(/^[-*+]\s+\[( |x|X)\](?:\s+(.*))?$/);
     if (todoMatch) {
       const lineIdx = i;
+      const level = listLevel(line);
       const checked = todoMatch[1].toLowerCase() === "x";
       const label = todoMatch[2] ?? "";
       blocks.push(
@@ -576,6 +591,7 @@ export function MarkdownRenderer({
           className={`fw-md-todo nodrag flex items-start gap-2 py-0.5 text-sm group select-none ${
             onToggleTodo ? "cursor-pointer" : ""
           }`}
+          style={level ? { marginLeft: `${level * 1.25}rem` } : undefined}
         >
           <input
             type="checkbox"
@@ -601,10 +617,15 @@ export function MarkdownRenderer({
     }
 
     // Bullet list item
-    if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+    if (/^[-*+]\s/.test(trimmed)) {
+      const level = listLevel(line);
       blocks.push(
-        <div key={`ul-${i}`} className="flex items-start gap-2 text-sm text-fw-text pl-2 py-0.5">
-          <span className="text-fw-accent mt-0.5">•</span>
+        <div
+          key={`ul-${i}`}
+          className="fw-md-li flex items-start gap-2 text-sm text-fw-text pl-2 py-0.5"
+          style={level ? { marginLeft: `${level * 1.25}rem` } : undefined}
+        >
+          <span className="text-fw-accent mt-0.5 w-2 shrink-0 text-center">{BULLETS[level % BULLETS.length]}</span>
           <span className="leading-relaxed">
             {renderInline(trimmed.slice(2), project, onEntityClick)}
           </span>
@@ -615,10 +636,15 @@ export function MarkdownRenderer({
     }
 
     // Numbered list item
-    const numMatch = trimmed.match(/^(\d+\.)\s+(.*)$/);
+    const numMatch = trimmed.match(/^(\d+[.)])\s+(.*)$/);
     if (numMatch) {
+      const level = listLevel(line);
       blocks.push(
-        <div key={`ol-${i}`} className="flex items-start gap-2 text-sm text-fw-text pl-2 py-0.5">
+        <div
+          key={`ol-${i}`}
+          className="fw-md-li flex items-start gap-2 text-sm text-fw-text pl-2 py-0.5"
+          style={level ? { marginLeft: `${level * 1.25}rem` } : undefined}
+        >
           <span className="text-fw-muted font-mono text-xs mt-0.5">{numMatch[1]}</span>
           <span className="leading-relaxed">
             {renderInline(numMatch[2], project, onEntityClick)}

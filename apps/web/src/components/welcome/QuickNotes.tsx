@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { NotebookPen, ExternalLink, X } from "lucide-react";
 import { playUiSound } from "../../features/audio/uiSounds";
+import { handleMarkdownKeyDown } from "../../features/richtext/markdownEditing";
 import { toast } from "../../stores/feedbackStore";
 import { guardProjectFiles } from "../../features/collaboration/fileAccess";
 import { openRecentFile } from "../../features/welcome/openFile";
@@ -131,6 +132,7 @@ export function QuickNotes({ entry, style }: { entry: RecentFile; style?: React.
           value={text}
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => void flush()}
+          onKeyDown={handleMarkdownKeyDown}
           spellCheck
           placeholder={`Jot something down. It's saved in "${entry.name}", in its Quick notes document.`}
           className="h-36 resize-none bg-transparent px-3 py-2 text-sm text-fw-text placeholder:text-fw-muted outline-none select-text"

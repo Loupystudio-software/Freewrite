@@ -50,6 +50,7 @@ import { useCanEditFile, useLockedFiles } from "../../features/collaboration/rol
 import { useRemoteFields, type FieldEditor } from "../../features/presence/presence";
 import { RemoteField, remoteVars } from "../presence/RemoteField";
 import { toggleTodoLine } from "../../features/richtext/markdownInline";
+import { handleMarkdownKeyDown } from "../../features/richtext/markdownEditing";
 import { useShallow } from "zustand/react/shallow";
 
 interface DocumentEditorProps {
@@ -843,6 +844,10 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                                     content: e.target.value,
                                   })
                                 }
+                                onKeyDown={(e) => {
+                                  // Lists, to-dos and tables continue on Enter (not screenplay or ABC).
+                                  if (section.type !== "screenplay" && section.type !== "music") handleMarkdownKeyDown(e);
+                                }}
                                 rows={Math.max(
                                   4,
                                   Math.min(18, section.content.split("\n").length + 1)
