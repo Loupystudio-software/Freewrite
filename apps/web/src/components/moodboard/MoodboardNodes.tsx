@@ -5,6 +5,7 @@ import { Film, Image as ImageIcon } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { MarkdownRenderer } from "../documents/markdownRenderer";
+import { handleMarkdownKeyDown } from "../../features/richtext/markdownEditing";
 import { openEntityLink } from "../documents/entityLinks";
 import { StrokeSvg, strokeBox } from "../drawing/StrokeSvg";
 import { mediaKind, VIDEO_MIN_SIDE } from "../../features/drawing/drawing";
@@ -128,6 +129,7 @@ export const NoteItemNode = memo(function NoteItemNode({ data, selected }: NodeP
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) setEditing(false);
+            else handleMarkdownKeyDown(e);
           }}
           placeholder="Write something… (Markdown)"
           className="nodrag nowheel flex-1 w-full resize-none bg-transparent p-3 text-[13px] leading-relaxed text-fw-text focus:outline-none"

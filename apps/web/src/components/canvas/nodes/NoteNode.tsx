@@ -10,6 +10,7 @@ import { MarkdownRenderer } from "../../documents/markdownRenderer";
 import { EntityReferenceModal } from "../../documents/EntityReferenceModal";
 import { openEntityLink } from "../../documents/entityLinks";
 import { toggleTodoLine } from "../../../features/richtext/markdownInline";
+import { handleMarkdownKeyDown } from "../../../features/richtext/markdownEditing";
 
 /** A note for the team, in Markdown with entity links like documents (#73). Never exported. */
 export function NoteNodeComponent({ data, selected }: NodeProps) {
@@ -86,6 +87,7 @@ export function NoteNodeComponent({ data, selected }: NodeProps) {
             onBlur={endEditing}
             onKeyDown={(e) => {
               if (e.key === "Escape") setEditing(false);
+              else handleMarkdownKeyDown(e);
               e.stopPropagation();
             }}
             className="nodrag nowheel w-full bg-[var(--fw-node-comment-input)] border border-yellow-500/50 rounded p-1.5 text-[11px] text-yellow-100 focus:outline-none resize-y leading-relaxed"
