@@ -279,6 +279,8 @@ button:not(:disabled):active,
   --fw-minimap-mask: rgba(0, 0, 0, 0.6);
   /* React Flow's own dark default, which the original look relied on. */
   --fw-canvas-bg: #141414;
+  /* Grid lines of the empty canvas views. */
+  --fw-empty-grid: #262626;
   --fw-node-start: #1a2a1a;
   --fw-node-dialogue: #1e2233;
   --fw-node-dialogue-input: #161a28;
@@ -297,6 +299,7 @@ button:not(:disabled):active,
   /* Location maps left on their default background follow the theme. The
      default theme leaves this unset, so maps keep their saved color there. */
   --fw-map-bg: rgb(var(--fw-canvas));
+  --fw-empty-grid: rgb(var(--fw-border) / 0.6);
 }
 :root[data-theme-mode="dark"]:not([data-theme="default"]) {
   --fw-deep: color-mix(in srgb, rgb(var(--fw-surface)) 82%, black);
@@ -1302,7 +1305,11 @@ fieldset:disabled :is(input, textarea, select) {
 /*   wallpaper = a picture the user picked                                    */
 /* ------------------------------------------------------------------------- */
 
-:root[data-backdrop] {
+/* [data-theme] keeps this at least as specific as the themed
+   :root[data-theme]:not([data-theme="default"]) rule above, so the tint wins
+   on every theme and not only on Default. */
+:root[data-backdrop],
+:root[data-backdrop][data-theme] {
   --fw-backdrop-canvas: var(--fw-canvas);
   --fw-canvas-bg: rgb(var(--fw-backdrop-canvas) / var(--fw-backdrop-tint, 0.55));
   --fw-map-bg: rgb(var(--fw-backdrop-canvas) / var(--fw-backdrop-tint, 0.55));
