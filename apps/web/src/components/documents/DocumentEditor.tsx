@@ -462,45 +462,39 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                   <MessageSquare size={11} /> Dialogue
                 </button>
                 {/* Every document can hold every section type. */}
-                <>
-                    <button
-                      onClick={() => addSection(document.id, { title: "Moodboard", type: "moodboard" })}
-                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-pink-300 hover:text-pink-200"
-                    >
-                      <Palette size={11} /> Moodboard
-                    </button>
-                    <button
-                      onClick={() =>
-                        addSection(document.id, { title: "Relationships", type: "relationships", linkedEntityIds: ["project"] })
-                      }
-                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-violet-300 hover:text-violet-200"
-                    >
-                      <Network size={11} /> Relations
-                    </button>
-                    <button
-                      onClick={() => addSection(document.id, { title: "Music", type: "music" })}
-                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-teal-300 hover:text-teal-200"
-                    >
-                      <Music size={11} /> Music
-                    </button>
-                </>
-                {document.category === "screenplay" && (
-                  // Screenplays get two more (keeps the 2-column grid even).
-                  <>
-                    <button
-                      onClick={() => addSection(document.id, { type: "text" })}
-                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-fw-muted hover:text-fw-text"
-                    >
-                      <FileText size={11} /> Text
-                    </button>
-                    <button
-                      onClick={() => addSection(document.id, { title: "Note", type: "callout" })}
-                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-amber-300 hover:text-amber-200"
-                    >
-                      <AlertCircle size={11} /> Callout
-                    </button>
-                  </>
-                )}
+                <button
+                  onClick={() => addSection(document.id, { title: "Moodboard", type: "moodboard" })}
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-pink-300 hover:text-pink-200"
+                >
+                  <Palette size={11} /> Moodboard
+                </button>
+                <button
+                  onClick={() =>
+                    addSection(document.id, { title: "Relationships", type: "relationships", linkedEntityIds: ["project"] })
+                  }
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-violet-300 hover:text-violet-200"
+                >
+                  <Network size={11} /> Relations
+                </button>
+                <button
+                  onClick={() => addSection(document.id, { title: "Music", type: "music" })}
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-teal-300 hover:text-teal-200"
+                >
+                  <Music size={11} /> Music
+                </button>
+                {/* 10 buttons in every category: keeps the 2-column grid even. */}
+                <button
+                  onClick={() => addSection(document.id, { type: "text" })}
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-fw-muted hover:text-fw-text"
+                >
+                  <FileText size={11} /> Text
+                </button>
+                <button
+                  onClick={() => addSection(document.id, { title: "Note", type: "callout" })}
+                  className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-amber-300 hover:text-amber-200"
+                >
+                  <AlertCircle size={11} /> Callout
+                </button>
               </div>
             </div>
           </div>
