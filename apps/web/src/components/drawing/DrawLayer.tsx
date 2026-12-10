@@ -4,7 +4,9 @@ import type { MoodboardStroke } from "@freewrite/core";
 import { appendPoint, compactPoints, strokeAt, type DrawStyle, type StrokePoint } from "../../features/drawing/drawing";
 import { inkColor, strokePathData } from "../../features/drawing/strokePath";
 import { useDrawingFx } from "../../features/drawing/drawingFx";
-import { playUiSound } from "../../features/audio/uiSounds";
+import { DRAW_TICK_MS, playUiSound } from "../../features/audio/uiSounds";
+import { reportDrawing } from "../../features/presence/presence";
+import { useSettingsStore } from "../../stores/settingsStore";
 
 export type DrawMode = "draw" | "highlight" | "eraser";
 
@@ -76,6 +78,19 @@ export function DrawLayer({ target, mode, style, strokes, onCommit, onErase, hov
       playUiSound("delete");
     };
 
+    // Pencil sound while the stroke moves (Drag, scroll and menus setting), throttled.
+    let lastScratch = 0;
+    let scratchFrom: StrokePoint | null = null;
+    const scratch = (p: StrokePoint) => {
+      const now = performance.now();
+      if (now - lastScratch < DRAW_TICK_MS) return;
+      // Only when the pen really moved, not while it rests pressed.
+      if (scratchFrom && Math.hypot(p[0] - scratchFrom[0], p[1] - scratchFrom[1]) * ref.current.zoom < 3) return;
+      lastScratch = now;
+      scratchFrom = p;
+      if (useSettingsStore.getState().motionSounds) playUiSound("draw");
+    };
+
     const onDown = (e: PointerEvent) => {
       const m = ref.current.mode;
       if (!m || e.button !== 0) return;
@@ -105,7 +120,12 @@ export function DrawLayer({ target, mode, style, strokes, onCommit, onErase, hov
         if (erasing) eraseAt(p);
         else if (points) points = appendPoint(points, p, 1.5 / ref.current.zoom);
       }
-      if (points) setLive(points);
+      if (points) {
+        setLive(points);
+        const last = points[points.length - 1];
+        scratch(last);
+        reportDrawing({ x: last[0], y: last[1] });
+      }
     };
 
     const onUp = () => {

@@ -10,7 +10,7 @@ import { useLocationStore } from "../../stores/locationStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { useRelationshipStore } from "../../stores/relationshipStore";
-import { playUiSound } from "../audio/uiSounds";
+import { DRAW_TICK_MS, playUiSound } from "../audio/uiSounds";
 
 // Presence: where each collaborator is (workspace), where their pointer is,
 // and what they just did. All of it travels over Yjs awareness, never the doc.
@@ -325,8 +325,18 @@ export function useRemoteRipples(workspace: string | null, zoom = 1): RemoteRipp
   const [ripples, setRipples] = useState<RemoteRipple[]>([]);
   useEffect(() => {
     return onRemoteAction((c, a) => {
-      if (!workspace || a.workspace !== workspace || !POINT_ACTIONS.has(a.kind)) return;
+      if (!workspace || a.workspace !== workspace) return;
       const settings = useSettingsStore.getState();
+      if (a.kind === "draw") {
+        // A collaborator's pen is moving: a few pencil scratches until the next report.
+        if (!settings.actionSounds) return;
+        const gain = distanceGain(workspace, a, zoom);
+        for (let i = 0; i < DRAW_PATTER_TICKS; i++) {
+          setTimeout(() => playUiSound("draw", { remote: true, gain }), i * DRAW_TICK_MS + Math.random() * 20);
+        }
+        return;
+      }
+      if (!POINT_ACTIONS.has(a.kind)) return;
       if (settings.actionSounds) {
         playUiSound("click", { remote: true, gain: distanceGain(workspace, a, zoom) });
       }
@@ -338,6 +348,25 @@ export function useRemoteRipples(workspace: string | null, zoom = 1): RemoteRipp
     // zoom is read at event time through the closure; re-subscribing on zoom is fine.
   }, [workspace, zoom]);
   return ripples;
+}
+
+/** A pen stroke in progress is reported this often (see reportDrawing). */
+const DRAW_REPORT_MS = 200;
+/** Scratches played per remote report, DRAW_TICK_MS apart, to fill the gap until the next one. */
+const DRAW_PATTER_TICKS = 3;
+let lastDrawReport = 0;
+
+/**
+ * Shares that the local pen is moving at `point` (workspace coordinates), so
+ * collaborators in the same file hear a pencil there. Throttled.
+ */
+export function reportDrawing(point: { x: number; y: number }): void {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  const now = performance.now();
+  if (now - lastDrawReport < DRAW_REPORT_MS) return;
+  lastDrawReport = now;
+  reportAction(workspace, point, "draw");
 }
 
 /** Short-lived effects on a collaborator's cursor, by client id. */

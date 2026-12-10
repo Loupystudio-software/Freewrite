@@ -58,7 +58,7 @@ export const SOUND_THEMES: Record<string, SoundTheme> = {
     gain: 0.7,
     noiseQ: 0.8,
     lowpass: 1400,
-    muted: ["click", "open", "close", "simLine", "foldOpen", "foldClose", "type", "typeEnter", "scroll", "drag", "drop"],
+    muted: ["click", "open", "close", "simLine", "foldOpen", "foldClose", "type", "typeEnter", "scroll", "drag", "drop", "draw"],
   },
   cute: {
     id: "cute",

@@ -37,6 +37,7 @@ const SOUND_NAME_SET: Record<UiSoundName, true> = {
   drop: true,
   scroll: true,
   select: true,
+  draw: true,
 };
 export const UI_SOUND_NAMES = Object.keys(SOUND_NAME_SET) as UiSoundName[];
 const BY_LOWER = new Map(UI_SOUND_NAMES.map((n) => [n.toLowerCase(), n]));
