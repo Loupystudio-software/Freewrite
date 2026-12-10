@@ -14,6 +14,7 @@ import {
   MapPin,
   Download,
   Pencil,
+  NotebookPen,
 } from "lucide-react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
@@ -28,6 +29,8 @@ import { AmbientBackground } from "./AmbientBackground";
 import { ArtSlot } from "./ArtSlot";
 import { WelcomeIntro, takeIntro, INTRO_DELAY_S } from "./WelcomeIntro";
 import { MascotBurstLayer, type MascotBurstHandle } from "./MascotBurstLayer";
+import { QuickNotes } from "./QuickNotes";
+import { useQuickNotes } from "../../features/welcome/quickNotes";
 
 interface Props {
   onNewProject: () => void;
@@ -176,6 +179,8 @@ function RecentPanel({ files }: { files: RecentFile[] }) {
 
 function PinnedCard({ file, index }: { file: RecentFile; index: number }) {
   const c = file.counts;
+  const quick = useQuickNotes((s) => s.key === file.key);
+  const setQuickKey = useQuickNotes((s) => s.setKey);
   return (
     <div
       role="button"
@@ -191,6 +196,24 @@ function PinnedCard({ file, index }: { file: RecentFile; index: number }) {
       <div className="flex items-center gap-1.5">
         <KindIcon kind={file.kind} size={14} />
         <span className="text-sm font-medium text-fw-text truncate flex-1">{file.name}</span>
+        {file.kind === "json" && (
+          <button
+            className={`p-0.5 transition-opacity ${
+              quick
+                ? "text-fw-accent hover:text-fw-text"
+                : "text-fw-muted hover:text-fw-accent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+            }`}
+            title={quick ? "Used for quick notes. Click to stop." : "Use for quick notes on the welcome screen"}
+            aria-pressed={quick}
+            onClick={(e) => {
+              e.stopPropagation();
+              playUiSound(quick ? "foldClose" : "select");
+              setQuickKey(quick ? null : file.key);
+            }}
+          >
+            <NotebookPen size={12} />
+          </button>
+        )}
         <button
           className="p-0.5 text-fw-muted hover:text-fw-accent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
           title="Unpin"
@@ -265,6 +288,9 @@ function CollaboratorsPanel() {
 
 function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
   const theme = useSettingsStore((s) => s.uiTheme);
+  // Quick notes: a pinned project picked for it (unpinning it hides the notepad).
+  const quickKey = useQuickNotes((s) => s.key);
+  const quickEntry = useRecentFiles((s) => s.files.find((f) => f.key === quickKey && f.pinned && f.kind === "json"));
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
   // The content column centers in the space the mascot leaves free.
@@ -355,6 +381,7 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
           </button>
         </div>
         <div className="fw-welcome-rise text-[11px] text-fw-muted" style={{ animationDelay: introDelayed(350) }}>or drop a .json project or a .asset database anywhere here</div>
+        {quickEntry && <QuickNotes key={quickEntry.key} entry={quickEntry} style={{ animationDelay: introDelayed(450) }} />}
       </div>
 
       <UserName />

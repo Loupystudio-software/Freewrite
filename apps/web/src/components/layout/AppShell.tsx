@@ -30,6 +30,7 @@ import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { chooseAction } from "../../stores/feedbackStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { playUiSound } from "../../features/audio/uiSounds";
+import { isCloseProjectKey, requestCloseProject } from "../../features/project/closeProject";
 
 /** Set once the user chose to close the desktop window, so beforeunload lets it go. */
 let closeConfirmed = false;
@@ -120,6 +121,24 @@ export function AppShell() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  // Close project (issue #151): F5 or Ctrl+R go back to the welcome screen
+  // instead of reloading the page, while a project is open. On the welcome
+  // screen the browser keeps its reload; Ctrl+Shift+R always reloads. The
+  // desktop window catches these keys itself and sends app:close-project.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!isCloseProjectKey(e) || !useProjectStore.getState().project) return;
+      e.preventDefault();
+      if (!e.repeat) void requestCloseProject();
+    };
+    window.addEventListener("keydown", handler);
+    const unsubscribe = window.freewriteDesktop?.onCloseProjectRequested?.(() => void requestCloseProject());
+    return () => {
+      window.removeEventListener("keydown", handler);
+      unsubscribe?.();
+    };
   }, []);
 
   // Warn before leaving with unsaved changes
