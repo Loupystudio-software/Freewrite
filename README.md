@@ -1,5 +1,25 @@
 # Freewrite
 
+<p align="left">
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square"></a>
+  <a href="https://github.com/Loupystudio-software/Freewrite/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Loupystudio-software/Freewrite?style=flat-square&label=release"></a>
+  <a href="https://loupystudio-software.itch.io/freewrite"><img alt="itch.io" src="https://img.shields.io/badge/itch.io-Freewrite-FA5C5C?style=flat-square&logo=itchdotio&logoColor=white"></a>
+  <a href="https://loupystudio-software.github.io/Freewrite/"><img alt="Try it online" src="https://img.shields.io/badge/try%20it-online-2ea44f?style=flat-square"></a>
+</p>
+<p align="left">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white">
+  <img alt="React" src="https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB">
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white">
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white">
+  <img alt="React Flow" src="https://img.shields.io/badge/React_Flow-FF0072?style=flat-square&logo=reactflow&logoColor=white">
+  <img alt="Electron" src="https://img.shields.io/badge/Electron-47848F?style=flat-square&logo=electron&logoColor=white">
+  <img alt="Yjs" src="https://img.shields.io/badge/Yjs-CRDT-F5B700?style=flat-square">
+  <img alt="Hocuspocus" src="https://img.shields.io/badge/Hocuspocus-sync-6B4FBB?style=flat-square">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-20+-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white">
+  <img alt="Lua" src="https://img.shields.io/badge/Lua-fengari-2C2D72?style=flat-square&logo=lua&logoColor=white">
+  <img alt="pnpm" src="https://img.shields.io/badge/pnpm-F69220?style=flat-square&logo=pnpm&logoColor=white">
+</p>
+
 Free and open-source narrative design application for game developers & writers.
 Freewrite aim at providing a platform for our teams to collaborate on dialogue and game design, which will impact the workflow this tool builds on:
 Inspired (& integrated) with: Pixel Crusher's Dialogue System for Unity, Articy:Draft, Drafft2, Crowdin, and more.
