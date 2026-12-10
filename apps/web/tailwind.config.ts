@@ -46,6 +46,8 @@ const config: Config = {
           canvas: token("canvas"),
           border: token("border"),
           text: token("text"),
+          /* Headings and bold text: white on dark themes, the text color on light ones. */
+          strong: token("strong"),
           muted: token("muted"),
           accent: token("accent"),
           "accent-hover": token("accent-hover"),

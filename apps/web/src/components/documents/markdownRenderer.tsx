@@ -136,7 +136,7 @@ function renderFormattedText(text: string, keyPrefix: string): React.ReactNode[]
         );
       case "bold":
         return (
-          <strong key={key} className="font-semibold text-white">
+          <strong key={key} className="font-semibold text-fw-strong">
             {t.text}
           </strong>
         );
@@ -525,7 +525,7 @@ export function MarkdownRenderer({
     }
     if (trimmed.startsWith("## ")) {
       blocks.push(
-        <h3 key={`h2-${i}`} className="text-base font-semibold text-white mt-3 mb-1">
+        <h3 key={`h2-${i}`} className="text-base font-semibold text-fw-strong mt-3 mb-1">
           {renderInline(trimmed.slice(3), project, onEntityClick)}
         </h3>
       );
@@ -534,7 +534,7 @@ export function MarkdownRenderer({
     }
     if (trimmed.startsWith("# ")) {
       blocks.push(
-        <h2 key={`h1-${i}`} className="text-lg font-bold text-white mt-3 mb-1.5">
+        <h2 key={`h1-${i}`} className="text-lg font-bold text-fw-strong mt-3 mb-1.5">
           {renderInline(trimmed.slice(2), project, onEntityClick)}
         </h2>
       );
@@ -589,7 +589,7 @@ export function MarkdownRenderer({
             className={
               checked
                 ? "line-through text-fw-muted/70"
-                : "text-fw-text group-hover:text-white"
+                : "text-fw-text group-hover:text-fw-strong"
             }
           >
             {renderInline(label, project, onEntityClick)}

@@ -265,7 +265,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
               onChange={(e) =>
                 updateDocument(document.id, { title: e.target.value })
               }
-              className="bg-transparent text-sm font-semibold text-white focus:outline-none focus:bg-fw-bg px-2 py-1 rounded border border-transparent focus:border-fw-border w-full"
+              className="bg-transparent text-sm font-semibold text-fw-strong focus:outline-none focus:bg-fw-bg px-2 py-1 rounded border border-transparent focus:border-fw-border w-full"
               placeholder="Document Title"
             />
           </RemoteField>
@@ -564,7 +564,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                         )}
 
                         {mode === "present" ? (
-                          <span className={`${titleSize} text-white truncate`}>
+                          <span className={`${titleSize} text-fw-strong truncate`}>
                             {section.title || "Untitled Section"}
                           </span>
                         ) : (
@@ -581,7 +581,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                                   title: e.target.value,
                                 })
                               }
-                              className={`bg-transparent ${titleSize} text-white focus:outline-none focus:bg-fw-bg px-1.5 py-0.5 rounded w-full`}
+                              className={`bg-transparent ${titleSize} text-fw-strong focus:outline-none focus:bg-fw-bg px-1.5 py-0.5 rounded w-full`}
                               placeholder="Section title..."
                             />
                           </RemoteField>
@@ -815,7 +815,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                             <button
                               type="button"
                               onClick={() => setRefTargetSectionId(section.id)}
-                              className="ml-auto flex items-center gap-1 px-2 py-0.5 bg-fw-panel border border-fw-border rounded text-fw-accent hover:text-white hover:border-fw-accent transition-colors"
+                              className="ml-auto flex items-center gap-1 px-2 py-0.5 bg-fw-panel border border-fw-border rounded text-fw-accent hover:text-fw-strong hover:border-fw-accent transition-colors"
                               title="Link Actor, Conversation, Node, Quest, or Variable"
                             >
                               <AtSign size={11} />

@@ -265,6 +265,7 @@ button:not(:disabled):active,
   --fw-canvas-dot: 51 51 51;
   --fw-border: 45 45 45;
   --fw-text: 224 224 224;
+  --fw-strong: 255 255 255;
   --fw-muted: 136 136 136;
   --fw-accent: 79 142 247;
   --fw-accent-hover: 111 163 249;
@@ -307,6 +308,7 @@ button:not(:disabled):active,
 
 /* Light themes tint node cards from the panel color instead of near-black. */
 :root[data-theme-mode="light"] {
+  --fw-strong: var(--fw-text);
   --fw-deep: rgb(var(--fw-surface));
   --fw-map-grid: rgb(var(--fw-text) / 0.07);
   --fw-minimap-mask: rgb(var(--fw-canvas) / 0.65);
