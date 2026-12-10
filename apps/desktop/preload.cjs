@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   onCertificateError: subscribe("collab:certificate-error"),
   setUnsavedChanges: (dirty) => ipcRenderer.send("app:unsaved-changes", Boolean(dirty)),
   onCloseRequested: subscribe("app:close-requested"),
+  onCloseProjectRequested: subscribe("app:close-project"),
   confirmClose: () => ipcRenderer.send("app:confirm-close"),
   getUpdateSupport: () => ipcRenderer.invoke("update:support"),
   downloadUpdate: (tag) => ipcRenderer.invoke("update:download", tag),

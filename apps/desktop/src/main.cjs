@@ -476,6 +476,18 @@ function createWindow() {
 
   guardUnsavedChanges(win);
   trackPlacement(win);
+  // F5 and Ctrl/Cmd+R close the project and go back to the welcome screen
+  // (issue #151) instead of reloading the page, which would drop it without
+  // asking. The default menu's Ctrl/Cmd+Shift+R still reloads.
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.shift || input.alt) return;
+    const mod = input.control || input.meta;
+    const f5 = input.key === "F5" && !mod;
+    const r = mod && input.key.toLowerCase() === "r";
+    if (!f5 && !r) return;
+    event.preventDefault();
+    if (!input.isAutoRepeat) win.webContents.send("app:close-project");
+  });
   const sendState = () => {
     if (win.isDestroyed()) return;
     win.webContents.send("window:state", { maximized: win.isMaximized(), fullScreen: win.isFullScreen() });

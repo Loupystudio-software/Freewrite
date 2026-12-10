@@ -58,6 +58,8 @@ export interface FreewriteDesktop {
   setUnsavedChanges?: (dirty: boolean) => void;
   /** Fired when the user closes the window while it has unsaved changes. */
   onCloseRequested?: (callback: () => void) => () => void;
+  /** F5 or Ctrl/Cmd+R pressed in the window: close the project (issue #151). */
+  onCloseProjectRequested?: (callback: () => void) => () => void;
   /** Lets the window close (or the app quit) after onCloseRequested. */
   confirmClose?: () => void;
   /** Whether this install can update itself (setup.exe, AppImage), or why not. */
