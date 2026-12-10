@@ -457,7 +457,7 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
                     <span className="text-emerald-300 truncate">{u}</span>
                     <button
                       onClick={() => handleCopy(u)}
-                      className="text-fw-muted hover:text-white ml-2 shrink-0"
+                      className="text-fw-muted hover:text-fw-strong ml-2 shrink-0"
                       title="Copy URL"
                     >
                       {copiedUrl === u ? <Check size={12} /> : <Copy size={12} />}
@@ -470,7 +470,7 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
                       <span className="text-emerald-300 truncate">{publicUrl}</span>
                       <button
                         onClick={() => handleCopy(publicUrl)}
-                        className="text-fw-muted hover:text-white ml-2 shrink-0"
+                        className="text-fw-muted hover:text-fw-strong ml-2 shrink-0"
                         title="Copy URL"
                       >
                         {copiedUrl === publicUrl ? <Check size={12} /> : <Copy size={12} />}

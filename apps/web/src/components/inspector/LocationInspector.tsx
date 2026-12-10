@@ -56,7 +56,7 @@ export function LocationInspector({
             <span className="text-[10px] uppercase font-bold text-fw-muted tracking-wider">
               Location Element
             </span>
-            <div className="text-sm font-semibold text-white capitalize">
+            <div className="text-sm font-semibold text-fw-strong capitalize">
               {el.type.replace("_", " ")}
             </div>
           </div>
