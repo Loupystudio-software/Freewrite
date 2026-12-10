@@ -47,8 +47,8 @@ export function CanvasArea({
         className="fw-backdrop-tinted flex-1 relative overflow-hidden"
         style={{
           backgroundImage: `
-            linear-gradient(to right, #262626 1px, transparent 1px),
-            linear-gradient(to bottom, #262626 1px, transparent 1px)
+            linear-gradient(to right, var(--fw-empty-grid) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--fw-empty-grid) 1px, transparent 1px)
           `,
           backgroundSize: "24px 24px",
           backgroundColor: "rgb(var(--fw-surface))",
@@ -95,8 +95,8 @@ export function CanvasArea({
         className="fw-backdrop-tinted flex-1 relative overflow-hidden"
         style={{
           backgroundImage: `
-            linear-gradient(to right, #262626 1px, transparent 1px),
-            linear-gradient(to bottom, #262626 1px, transparent 1px)
+            linear-gradient(to right, var(--fw-empty-grid) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--fw-empty-grid) 1px, transparent 1px)
           `,
           backgroundSize: "24px 24px",
           backgroundColor: "rgb(var(--fw-surface))",
