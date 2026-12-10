@@ -15,7 +15,9 @@ import {
   Unlock,
   Palette,
   Network,
+  X,
 } from "lucide-react";
+import { CLOSE_PROJECT_KEYS, requestCloseProject } from "../../features/project/closeProject";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
@@ -556,6 +558,17 @@ export function Sidebar({
           >
             <FolderOpen size={14} />
           </button>
+          {hasProject && (
+            <button
+              type="button"
+              onClick={() => void requestCloseProject()}
+              className="fw-close-project p-1 text-fw-muted hover:text-fw-text transition-colors"
+              title={`Close project and go back to the welcome screen (${CLOSE_PROJECT_KEYS})`}
+              aria-label="Close project"
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
       </div>
 

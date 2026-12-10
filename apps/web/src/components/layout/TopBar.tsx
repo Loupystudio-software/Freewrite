@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces, Palette, X } from "lucide-react";
-import { CLOSE_PROJECT_KEYS, requestCloseProject } from "../../features/project/closeProject";
+import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces, Palette } from "lucide-react";
 import { ROLE_LABELS, useMyRole } from "../../features/collaboration/roles";
 import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
 import { useProjectStore } from "../../stores/projectStore";
@@ -227,17 +226,6 @@ export function TopBar({
         <span className={`text-xs ml-1 ${saveColor()}`}>{saveLabel()}</span>
       )}
 
-      {project && (
-        <button
-          type="button"
-          onClick={() => void requestCloseProject()}
-          className="fw-close-project p-0.5 ml-0.5 rounded-sm text-fw-muted hover:text-fw-text hover:bg-fw-bg transition-colors"
-          title={`Close project and go back to the welcome screen (${CLOSE_PROJECT_KEYS})`}
-          aria-label="Close project"
-        >
-          <X size={14} />
-        </button>
-      )}
     </>
   );
 
