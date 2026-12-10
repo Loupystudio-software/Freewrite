@@ -25,7 +25,6 @@ import {
   Globe,
   Music,
   BookOpen,
-  Film,
 } from "lucide-react";
 import { ReferenceSection } from "./ReferenceSection";
 import { WebsiteSection } from "./WebsiteSection";
@@ -462,18 +461,8 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                 >
                   <MessageSquare size={11} /> Dialogue
                 </button>
-                {document.category === "screenplay" && (
-                  // Keeps the 2-column grid even: a scene heading to start the next scene.
-                  <button
-                    onClick={() => addSection(document.id, { title: "INT. LOCATION - DAY" })}
-                    className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-fw-muted hover:text-fw-text"
-                    title="New scene: a text section titled with a scene heading"
-                  >
-                    <Film size={11} /> Scene
-                  </button>
-                )}
-                {document.category === "gdd" && (
-                  <>
+                {/* Every document can hold every section type. */}
+                <>
                     <button
                       onClick={() => addSection(document.id, { title: "Moodboard", type: "moodboard" })}
                       className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-pink-300 hover:text-pink-200"
@@ -493,6 +482,22 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                       className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-teal-300 hover:text-teal-200"
                     >
                       <Music size={11} /> Music
+                    </button>
+                </>
+                {document.category === "screenplay" && (
+                  // Screenplays get two more (keeps the 2-column grid even).
+                  <>
+                    <button
+                      onClick={() => addSection(document.id, { type: "text" })}
+                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-fw-muted hover:text-fw-text"
+                    >
+                      <FileText size={11} /> Text
+                    </button>
+                    <button
+                      onClick={() => addSection(document.id, { title: "Note", type: "callout" })}
+                      className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-amber-300 hover:text-amber-200"
+                    >
+                      <AlertCircle size={11} /> Callout
                     </button>
                   </>
                 )}
@@ -644,13 +649,9 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                               <option value="callout">Callout</option>
                               <option value="website">Website</option>
                               <option value="conversation">Dialogue</option>
-                              {(document.category === "gdd" || isReferenceSection(section.type) || section.type === "music") && (
-                                <>
-                                  <option value="moodboard">Moodboard</option>
-                                  <option value="relationships">Relationships</option>
-                                  <option value="music">Music</option>
-                                </>
-                              )}
+                              <option value="moodboard">Moodboard</option>
+                              <option value="relationships">Relationships</option>
+                              <option value="music">Music</option>
                             </select>
                           </RemoteField>
 
@@ -901,6 +902,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                 >
                   <Plus size={13} /> Add Text Section
                 </button>
+                {document.category !== "gdd" && (
                 <button
                   onClick={() =>
                     addSection(document.id, {
@@ -912,6 +914,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                 >
                   <Clapperboard size={13} /> Add Screenplay Scene
                 </button>
+                )}
               </div>
             )}
           </div>
