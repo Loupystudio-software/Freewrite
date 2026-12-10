@@ -14,6 +14,7 @@ import {
   type CertificateCheck,
 } from "../../features/collaboration/desktopBridge";
 import { useMyRole } from "../../features/collaboration/roles";
+import { useDrawInDialogues } from "../../features/drawing/tempInk";
 import {
   useSettingsStore,
   type InlineDialogueField,
@@ -1231,6 +1232,36 @@ function CursorRateRow() {
   );
 }
 
+/** Whether anyone in the room can draw on dialogues (host, per room, #15). */
+function DrawInDialoguesRow() {
+  const [status, setStatus] = useState<ConnectionState>(collaborationManager.status);
+  useEffect(() => collaborationManager.onStatusChange(setStatus), []);
+  const on = useDrawInDialogues();
+  const role = useMyRole();
+  const connected = status === "connected";
+  const canChange = connected && role === "host";
+  return (
+    <Row
+      label="Draw in dialogues"
+      hint={
+        !connected
+          ? "Join a room to change it. Drawing on dialogues is always on offline."
+          : canChange
+          ? "Lets everyone in this room draw on dialogue canvases. Moodboards stay drawable either way."
+          : "Only the room's host can change this."
+      }
+      htmlFor="set-draw-in-dialogues"
+    >
+      <Toggle
+        id="set-draw-in-dialogues"
+        checked={on}
+        disabled={!canChange}
+        onChange={(v) => collaborationManager.setDrawInDialogues(v)}
+      />
+    </Row>
+  );
+}
+
 /** How long the temporary pen of read-only collaborators lasts (host, per room). */
 function TempInkRow() {
   const [status, setStatus] = useState<ConnectionState>(collaborationManager.status);
@@ -1427,6 +1458,7 @@ function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void })
 
       <Section title="Session">
         <CursorRateRow />
+        <DrawInDialoguesRow />
         <TempInkRow />
         <RoomGraphFlowRow />
       </Section>

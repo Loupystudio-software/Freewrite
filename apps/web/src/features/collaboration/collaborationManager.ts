@@ -419,6 +419,20 @@ class CollaborationManager {
   }
 
   /**
+   * Whether drawing on dialogues is allowed in this room (host setting, #15).
+   * On by default and always on offline. Moodboards themselves are not affected.
+   */
+  public getDrawInDialogues(): boolean {
+    return this.doc?.getMap("session").get("drawInDialogues") !== false;
+  }
+
+  public setDrawInDialogues(on: boolean): void {
+    if (!this.doc || !this.can("session")) return;
+    if (on) this.doc.getMap("session").delete("drawInDialogues");
+    else this.doc.getMap("session").set("drawInDialogues", false);
+  }
+
+  /**
    * The graph flow the host set for everyone in the room (issue #75), or null
    * when each person uses their own. Stored in the shared doc like the cursor rate.
    */
