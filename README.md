@@ -52,9 +52,9 @@ To try the tool, simply click [here](https://loupystudio-software.github.io/Free
 
 - Desktop apps are on the [Releases](https://github.com/Loupystudio-software/Freewrite/releases) page: `freewrite.setup.exe` or `freewrite.portable.exe` for Windows, `freewrite.dmg` for macOS and `freewrite.AppImage` for Linux. A nightly build comes out every morning at 9:00 (Paris time).
 
-## Code signing policy
+## Code signing
 
-Freewrite builds are not code signed yet (our SignPath application was not accepted), so Windows SmartScreen and macOS Gatekeeper ask you to confirm the first start: see the notes on each release. Our [code signing policy](CODE_SIGNING_POLICY.md) describes how signing will work once it is set up.
+Freewrite builds are not code signed, so Windows SmartScreen and macOS Gatekeeper ask you to confirm the first start: see the notes on each release.
 
 ## Versions
 
