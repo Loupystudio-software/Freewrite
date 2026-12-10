@@ -15,7 +15,7 @@ import { QuestsModal } from "../dialogs/QuestsModal";
 import { DialogueSimulatorModal } from "../simulation/DialogueSimulatorModal";
 import { CollaborationModal } from "../dialogs/CollaborationModal";
 import { useDiscordStore } from "../../features/discord/discordPresence";
-import { ImportExportModal } from "../dialogs/ImportExportModal";
+import { ImportExportModal, type ImportExportTab } from "../dialogs/ImportExportModal";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
@@ -53,7 +53,7 @@ export function AppShell() {
     if (discordJoin) setShowCollaborationModal(true);
   }, [discordJoin]);
   const [showImportExportModal, setShowImportExportModal] = useState(false);
-  const [importExportTab, setImportExportTab] = useState<"import" | "export">("export");
+  const [importExportTab, setImportExportTab] = useState<ImportExportTab>("export");
 
   // Only whether a project is open: the shell must not re-render on every edit.
   const hasProject = useProjectStore((s) => !!s.project);

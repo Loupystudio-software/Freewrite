@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces } from "lucide-react";
+import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces, Palette } from "lucide-react";
 import { ROLE_LABELS, useMyRole } from "../../features/collaboration/roles";
 import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
+import { useDocumentStore } from "../../stores/documentStore";
 import { SettingsModal } from "../dialogs/SettingsModal";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useWindowChrome } from "../../features/window/windowChrome";
@@ -24,7 +25,7 @@ interface Props {
   onOpenScripting: () => void;
   onOpenSimulator: () => void;
   onOpenCollaboration: () => void;
-  onOpenImportExport: (tab?: "import" | "export") => void;
+  onOpenImportExport: (tab?: "import" | "export" | "moodboards") => void;
 }
 
 export function TopBar({
@@ -71,6 +72,8 @@ export function TopBar({
   // In a collaboration session only the host and managers can save (issue #78).
   const canUseFiles = useCanUseProjectFiles();
   const hostOnly = canUseFiles ? "" : " fw-host-only";
+  // On a moodboard, the import/export button opens the Moodboards tab (#22).
+  const onMoodboard = useDocumentStore((s) => s.viewMode === "moodboard");
   const hostOnlyHint = canUseFiles ? "" : HOST_ONLY_HINT;
 
   // Bumped on each completed save so the tick animation replays.
@@ -298,12 +301,16 @@ export function TopBar({
 
           {/* Dialogue System Unity Import/Export */}
           <button
-            onClick={() => onOpenImportExport("export")}
+            onClick={() => onOpenImportExport(onMoodboard ? "moodboards" : "export")}
             className={`flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors${hostOnly}`}
-            title={`Export / Import Dialogue System for Unity (database .asset, CSV, Chat Mapper XML)${hostOnlyHint}`}
+            title={
+              onMoodboard
+                ? `Export / Import moodboards (PNG, JPG, PDF, PureRef, tldraw)${hostOnlyHint}`
+                : `Export / Import Dialogue System for Unity (database .asset, CSV, Chat Mapper XML) and moodboards${hostOnlyHint}`
+            }
           >
-            <ArrowDownUp size={13} className="text-amber-400" />
-            <span className="fw-tb-label">Unity DS4U</span>
+            {onMoodboard ? <Palette size={13} className="text-pink-400" /> : <ArrowDownUp size={13} className="text-amber-400" />}
+            <span className="fw-tb-label">{onMoodboard ? "Export board" : "Unity DS4U"}</span>
           </button>
 
           {/* Save & Save As */}

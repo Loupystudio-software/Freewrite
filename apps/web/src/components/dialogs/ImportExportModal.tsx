@@ -23,6 +23,7 @@ import {
   FolderArchive,
   Database,
   Lock,
+  Palette,
 } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { toast } from "../../stores/feedbackStore";
@@ -32,6 +33,7 @@ import {
   useCanUseProjectFiles,
 } from "../../features/collaboration/fileAccess";
 import { useShallow } from "zustand/react/shallow";
+import { MoodboardFilesTab } from "./MoodboardFilesTab";
 
 /**
  * Exports carry every DS4U entry field: groups, Passthrough, link priorities
@@ -45,15 +47,17 @@ function exportViaEntries(project: Project, run: (p: Project) => EntryExportResu
 
 interface Props {
   onClose: () => void;
-  defaultTab?: "import" | "export";
+  defaultTab?: ImportExportTab;
 }
+
+export type ImportExportTab = "import" | "export" | "moodboards";
 
 export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
   useModalSound();
   const { project } = useProjectStore(
     useShallow((s) => ({ project: s.project }))
   );
-  const [tab, setTab] = useState<"import" | "export">(defaultTab);
+  const [tab, setTab] = useState<ImportExportTab>(defaultTab);
 
   // Import preview state
   const [importedPreview, setImportedPreview] = useState<{
@@ -148,9 +152,9 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border">
           <div className="flex items-center gap-2">
-            <FolderArchive size={16} className="text-fw-accent" />
+            {tab === "moodboards" ? <Palette size={16} className="text-pink-400" /> : <FolderArchive size={16} className="text-fw-accent" />}
             <h2 className="text-sm font-semibold tracking-wide uppercase">
-              Dialogue System for Unity Integration
+              {tab === "moodboards" ? "Moodboard Import / Export" : "Dialogue System for Unity Integration"}
             </h2>
           </div>
           <button
@@ -183,6 +187,17 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
           >
             Import from DS4U
           </button>
+          <button
+            onClick={() => setTab("moodboards")}
+            className={`ml-auto py-2 px-4 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+              tab === "moodboards"
+                ? "border-pink-400 text-pink-300"
+                : "border-transparent text-fw-muted hover:text-fw-text"
+            }`}
+          >
+            <Palette size={12} />
+            Moodboards
+          </button>
         </div>
 
         {/* Tab Content */}
@@ -190,10 +205,12 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
           {!canUseFiles && (
             <div className="fw-pop-in p-2.5 bg-amber-950/30 border border-amber-700/50 text-amber-200 rounded text-[11px] leading-relaxed flex items-start gap-2">
               <Lock size={13} className="shrink-0 mt-0.5 text-amber-400" />
-              <span>{projectFilesDeniedMessage(tab)}</span>
+              <span>{projectFilesDeniedMessage(tab === "import" ? "import" : "export")}</span>
             </div>
           )}
-          {tab === "export" ? (
+          {tab === "moodboards" ? (
+            <MoodboardFilesTab />
+          ) : tab === "export" ? (
             <div className="space-y-4">
               <p className="text-fw-muted text-[11px] leading-relaxed">
                 Export your Freewrite project as a native Dialogue System database, or in Pixel Crushers' interchange formats.
