@@ -25,7 +25,6 @@ import {
   Globe,
   Music,
   BookOpen,
-  Film,
 } from "lucide-react";
 import { ReferenceSection } from "./ReferenceSection";
 import { WebsiteSection } from "./WebsiteSection";
@@ -486,15 +485,13 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                     </button>
                 </>
                 {document.category === "screenplay" && (
-                  // Screenplays get two more (keeps the 2-column grid even): a
-                  // scene heading to start the next scene, and a callout for notes.
+                  // Screenplays get two more (keeps the 2-column grid even).
                   <>
                     <button
-                      onClick={() => addSection(document.id, { title: "INT. LOCATION - DAY" })}
+                      onClick={() => addSection(document.id, { type: "text" })}
                       className="flex items-center gap-1 px-1.5 py-1 text-[11px] bg-fw-bg border border-fw-border rounded text-fw-muted hover:text-fw-text"
-                      title="New scene: a text section titled with a scene heading"
                     >
-                      <Film size={11} /> Scene
+                      <FileText size={11} /> Text
                     </button>
                     <button
                       onClick={() => addSection(document.id, { title: "Note", type: "callout" })}
