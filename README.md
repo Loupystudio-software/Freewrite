@@ -4,11 +4,9 @@ Free and open-source narrative design application for game developers & writers.
 Freewrite aim at providing a platform for our teams to collaborate on dialogue and game design, which will impact the workflow this tool builds on:
 Inspired (& integrated) with: Pixel Crusher's Dialogue System for Unity, Articy:Draft, Drafft2, Crowdin, and more.
 
-<img width="720" height="432" alt="1-dialogue-editor" src="https://github.com/user-attachments/assets/7f98c193-c2a2-4e12-abc1-6bf6219bdebe" />
-<img width="720" height="432" alt="2-real-time-collaboration" src="https://github.com/user-attachments/assets/d9801504-0112-4717-8a8c-d38aeb8a8036" />
-<img width="680" height="408" alt="3-unity-ds4u" src="https://github.com/user-attachments/assets/d9550a3d-65cc-4ee8-99a3-28b6a31d5cc3" />
-<img width="680" height="408" alt="4-project-planning" src="https://github.com/user-attachments/assets/d9a3dc97-e09b-48c2-ae91-eb132a30a2af" />
-<img width="600" height="360" alt="5-free-open-polished" src="https://github.com/user-attachments/assets/d5eca9fa-518a-4747-9b45-0fe4b129c01c" />
+| Dialogue Editor | Real-Time Collaboration | Unity integration | Project Planning | Free, Open & Polished |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="https://github.com/user-attachments/assets/7f98c193-c2a2-4e12-abc1-6bf6219bdebe" alt="1-dialogue-editor" width="140" /> | <img src="https://github.com/user-attachments/assets/d9801504-0112-4717-8a8c-d38aeb8a8036" alt="2-real-time-collaboration" width="140" /> | <img src="https://github.com/user-attachments/assets/d9550a3d-65cc-4ee8-99a3-28b6a31d5cc3" alt="3-unity-ds4u" width="140" /> | <img src="https://github.com/user-attachments/assets/d9a3dc97-e09b-48c2-ae91-eb132a30a2af" alt="4-project-planning" width="140" /> | <img src="https://github.com/user-attachments/assets/d5eca9fa-518a-4747-9b45-0fe4b129c01c" alt="5-free-open-polished" width="140" /> |
 
 ## Features 
 
