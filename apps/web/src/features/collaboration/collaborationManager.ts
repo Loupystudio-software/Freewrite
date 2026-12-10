@@ -63,9 +63,10 @@ export interface PresenceAction {
   /**
    * click / dblclick / context (right click) / spam (many fast clicks) happen at
    * x, y. type and scroll are about the person, not a point: x, y are their
-   * last pointer position there, if any.
+   * last pointer position there, if any. draw is a pen stroke moving, at the
+   * pen's position.
    */
-  kind: "click" | "dblclick" | "context" | "spam" | "type" | "scroll";
+  kind: "click" | "dblclick" | "context" | "spam" | "type" | "scroll" | "draw";
   workspace: string;
   x: number;
   y: number;

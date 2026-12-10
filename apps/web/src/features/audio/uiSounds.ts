@@ -37,7 +37,8 @@ export type UiSoundName =
   | "drag"
   | "drop"
   | "scroll"
-  | "select";
+  | "select"
+  | "draw";
 
 let ctx: AudioContext | null = null;
 
@@ -243,7 +244,13 @@ const RECIPES: Record<UiSoundName, Recipe> = {
     v.tone({ freq: 700, dur: 0.035, gain: 0.03 });
     v.tone({ freq: 1050, dur: 0.05, gain: 0.025, at: 0.03 });
   },
+  // Pencil on paper: a short, soft scratch of filtered noise, repeated while the
+  // stroke moves (throttled by the drawing layer, see DRAW_TICK_MS).
+  draw: (v) => v.noise({ from: 3200, to: 2400, dur: 0.06, gain: 0.014 }),
 };
+
+/** At most one pencil scratch this often while a stroke moves. */
+export const DRAW_TICK_MS = 70;
 
 const lastPlayed = new Map<UiSoundName, number>();
 const streak = new Map<UiSoundName, number>();
@@ -292,8 +299,8 @@ export function playUiSound(name: UiSoundName, options: PlayOptions = {}): void 
     const now = performance.now();
     const last = lastPlayed.get(name) ?? 0;
     if (now - last < 35) return;
-    // Typing and scrolling are fast by nature; only other sounds climb in pitch on repeats.
-    const isTyping = name === "type" || name === "typeEnter" || name === "scroll";
+    // Typing, scrolling and drawing are fast by nature; only other sounds climb in pitch on repeats.
+    const isTyping = name === "type" || name === "typeEnter" || name === "scroll" || name === "draw";
     const combo =
       !isTyping && now - last < 220 ? Math.min((streak.get(name) ?? 0) + 1, 6) : 0;
     streak.set(name, combo);

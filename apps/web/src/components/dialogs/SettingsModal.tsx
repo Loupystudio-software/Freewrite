@@ -254,7 +254,7 @@ function LocalTab() {
         </Row>
         <Row
           label="Drag, scroll and menus"
-          hint="Soft sounds when you pick up or drop something, scroll, or choose from a dropdown."
+          hint="Soft sounds when you pick up or drop something, scroll, draw with the pen, or choose from a dropdown."
           htmlFor="set-motion-sounds"
         >
           <Toggle
@@ -1081,7 +1081,7 @@ function CursorSettings() {
       >
         <Toggle id="set-rumble" checked={s.sidebarRumble} onChange={s.setSidebarRumble} />
       </Row>
-      <Row label="Click sounds" hint="A soft tick for collaborators' clicks, at their volume." htmlFor="set-remote-clicks">
+      <Row label="Click and pencil sounds" hint="A soft tick for collaborators' clicks and a pencil for their pen strokes, at their volume." htmlFor="set-remote-clicks">
         <Toggle
           id="set-remote-clicks"
           checked={s.actionSounds}
