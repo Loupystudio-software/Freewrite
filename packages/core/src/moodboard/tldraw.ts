@@ -232,6 +232,14 @@ function itemRecords(item: MoodboardItem, parentId: string, origin: { x: number;
     };
   }
   const url = item.url.trim();
+  if (item.type === "website") {
+    // tldraw's link card. Its own size is fixed, so ours rides in meta for the way back.
+    return {
+      ...shapeBase(id, "bookmark", x, y, parentId, index),
+      meta: { freewriteSize: { width: w, height: h }, freewriteCaption: item.text },
+      props: { w: Math.max(300, Math.min(w, 600)), h: 320, assetId: null, url },
+    };
+  }
   if (item.type === "video" && youTubeId(url)) {
     return {
       ...shapeBase(id, "embed", x, y, parentId, index),
@@ -640,12 +648,20 @@ export function importMoodboardsFromTldraw(json: string, fileName = "tldraw"): M
           const url = String(props.url ?? "");
           const size = { width: Number(props.w) || 480, height: Number(props.h) || 270 };
           if (youTubeId(url)) addItem(shape, m, { type: "video", size, text: "", url, color: null });
-          else addItem(shape, m, { type: "note", size: { width: 240, height: 80 }, text: `<${url}>`, url: "", color: "light-blue" });
+          else if (/^https?:\/\//i.test(url)) addItem(shape, m, { type: "website", size: { width: Math.max(320, size.width), height: Math.max(220, size.height) }, text: "", url, color: null });
           break;
         }
         case "bookmark": {
+          // Link cards become live pages (#163), at the size they had if they came from Freewrite.
           const url = String(props.url ?? "");
-          if (url) addItem(shape, m, { type: "note", size: { width: 240, height: 80 }, text: `<${url}>`, url: "", color: "light-blue" });
+          const meta = shape.meta ?? {};
+          const saved = meta.freewriteSize;
+          const size =
+            saved && Number(saved.width) > 0 && Number(saved.height) > 0
+              ? { width: Number(saved.width), height: Number(saved.height) }
+              : { width: 640, height: 420 };
+          const text = typeof meta.freewriteCaption === "string" ? meta.freewriteCaption : "";
+          if (/^https?:\/\//i.test(url)) addItem(shape, m, { type: "website", size, text, url, color: null });
           break;
         }
         case "arrow":

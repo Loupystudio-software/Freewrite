@@ -127,6 +127,8 @@ export interface RoomInfo {
   hostUserId: string;
   defaultRole: Role;
   hasPassword: boolean;
+  /** Whether the room shows in the server's room list (issue #142). */
+  listed: boolean;
   /** Roles the host set explicitly, by userId. */
   roles: Record<string, Role>;
   /** The server's Freewrite version; "unknown" for servers older than versioning. */
@@ -357,6 +359,11 @@ class CollaborationManager {
 
   public setRoomPassword(password: string | null): void {
     this.provider?.sendStateless(JSON.stringify({ t: "setPassword", password }));
+  }
+
+  /** Shows or hides the room in the server's room list. */
+  public setRoomListed(listed: boolean): void {
+    this.provider?.sendStateless(JSON.stringify({ t: "setListed", listed }));
   }
   private collaboratorListeners = new Set<(collaborators: Collaborator[]) => void>();
 
@@ -696,6 +703,7 @@ class CollaborationManager {
         hostUserId: msg.hostUserId ?? "",
         defaultRole: msg.defaultRole ?? "writer",
         hasPassword: !!msg.hasPassword,
+        listed: msg.listed !== false,
         roles: msg.roles ?? {},
         serverVersion: msg.serverVersion ?? "unknown",
       };

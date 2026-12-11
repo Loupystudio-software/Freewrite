@@ -31,6 +31,7 @@ import {
   type Role,
 } from "../../features/collaboration/roles";
 import { RoomAccess } from "./RoomAccess";
+import { RoomList } from "./RoomList";
 import { PortForwardStatus, type PortMappingStatus } from "./PortForwardStatus";
 import {
   SECURE_HOSTING_GUIDE_URL,
@@ -217,19 +218,33 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
     }
   };
 
+  const join = async (name: string, password: string | null) => {
+    await collaborationManager.connect(name, serverUrl.trim(), password, {
+      hosting: isOwnServer(serverUrl.trim(), hostStatus),
+    });
+  };
+
   const handleToggleConnect = async () => {
     setIsBusy(true);
     try {
       if (status === "connected" || status === "connecting") {
         collaborationManager.disconnect();
       } else {
-        await collaborationManager.connect(
-          roomName.trim() || "my-project",
-          serverUrl.trim(),
-          roomPassword || null,
-          { hosting: isOwnServer(serverUrl.trim(), hostStatus) }
-        );
+        await join(roomName.trim() || "my-project", roomPassword || null);
       }
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  /** Joining from the server's room list (issue #142). */
+  const handleJoinListed = async (name: string, password: string | null) => {
+    if (status !== "disconnected") collaborationManager.disconnect();
+    setRoomName(name);
+    if (password !== null) setRoomPassword(password);
+    setIsBusy(true);
+    try {
+      await join(name, password);
     } finally {
       setIsBusy(false);
     }
@@ -534,16 +549,6 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
               </span>
               <div className="space-y-2">
                 <div>
-                  <label className="text-fw-muted block mb-1">Collaboration Room</label>
-                  <input
-                    type="text"
-                    value={roomName}
-                    onChange={(e) => setRoomName(e.target.value)}
-                    placeholder="e.g. game-script-alpha"
-                    className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
-                  />
-                </div>
-                <div>
                   <label className="text-fw-muted block mb-1">
                     Hocuspocus WebSocket Server
                   </label>
@@ -553,6 +558,28 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
                     onChange={(e) => setServerUrl(e.target.value)}
                     placeholder={`ws://localhost:${port}`}
                     className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1 text-fw-text focus:outline-none focus:border-fw-accent font-mono text-[11px]"
+                  />
+                </div>
+                <RoomList
+                  serverUrl={serverUrl}
+                  selected={roomName.trim()}
+                  busy={isBusy}
+                  onPick={(r) => {
+                    setRoomName(r.name);
+                    setRoomPassword("");
+                  }}
+                  onJoin={(r, pw) => void handleJoinListed(r.name, pw)}
+                />
+                <div>
+                  <label className="text-fw-muted block mb-1">
+                    Collaboration Room <span className="text-fw-muted/70">(pick one above or type a name)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={roomName}
+                    onChange={(e) => setRoomName(e.target.value)}
+                    placeholder="e.g. game-script-alpha"
+                    className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1 text-fw-text focus:outline-none focus:border-fw-accent"
                   />
                 </div>
                 <div>

@@ -6,6 +6,7 @@ import { MOODBOARD_COLORS, markdownToPlainText, moodboardBounds, moodboardColor,
 import { boxEdgePoint, dashArray, youTubeId } from "../drawing/drawing";
 import { strokePathData } from "../drawing/strokePath";
 import { youTubeThumbnail } from "../drawing/mediaFiles";
+import { websiteLabel } from "../embeds/websiteEmbed";
 
 export type ExportBackground = "light" | "dark" | "transparent";
 
@@ -15,7 +16,7 @@ export interface RenderOptions {
   background?: ExportBackground;
   /** Space around the content, in canvas units. */
   padding?: number;
-  /** Leave out notes, pictures, videos and group boxes (PureRef's drawing layer). */
+  /** Leave out notes, pictures, videos, websites and group boxes (PureRef's drawing layer). */
   drawingsOnly?: boolean;
   /** Longest side of the result, in pixels; the scale shrinks to fit. */
   maxSide?: number;
@@ -281,6 +282,66 @@ function drawMedia(ctx: CanvasRenderingContext2D, item: MoodboardItem, media: Dr
   caption(ctx, item, pal);
 }
 
+/** Shortens text with an ellipsis until it fits `max` pixels. */
+function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t).width > max) t = t.slice(0, -2) + "…";
+  return t;
+}
+
+/**
+ * A website node (#163) as a card with its address: an exported picture
+ * can't hold a live page, and a screenshot of another site isn't ours to take.
+ */
+function drawWebsite(ctx: CanvasRenderingContext2D, item: MoodboardItem, pal: Palette) {
+  const { x, y } = item.position;
+  const { width: w, height: h } = item.size;
+  const accent = "#38bdf8";
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.25)";
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 2;
+  roundRect(ctx, x, y, w, h, 6);
+  ctx.fillStyle = pal.panel;
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, x, y, w, h, 6);
+  ctx.clip();
+  // Address bar.
+  const bar = Math.min(28, h / 4);
+  ctx.fillStyle = mix(pal.muted, pal.panel, 0.1);
+  ctx.fillRect(x, y, w, bar);
+  ctx.fillStyle = mix(pal.muted, pal.panel, 0.35);
+  ctx.fillRect(x, y + bar - 1, w, 1);
+  ctx.font = `400 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+  ctx.fillStyle = pal.muted;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const url = item.url.trim();
+  ctx.fillText(fit(ctx, url || "No address", w - 20), x + 10, y + bar / 2);
+  // Globe and site name in the middle.
+  const cx = x + w / 2;
+  const cy = y + bar + (h - bar) / 2 - 12;
+  const r = Math.max(6, Math.min(22, w / 10, (h - bar) / 6));
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = Math.max(1.2, r / 10);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.moveTo(cx - r, cy);
+  ctx.lineTo(cx + r, cy);
+  ctx.moveTo(cx, cy - r);
+  ctx.ellipse(cx, cy, r * 0.45, r, 0, -Math.PI / 2, Math.PI * 1.5);
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = pal.text;
+  ctx.font = `600 14px ${FONT}`;
+  ctx.fillText(fit(ctx, url ? websiteLabel(url) : "Website", w - 24), cx, cy + r + 10);
+  ctx.restore();
+  caption(ctx, item, pal);
+}
+
 function arrowHead(ctx: CanvasRenderingContext2D, tip: { x: number; y: number }, from: { x: number; y: number }, size: number) {
   const a = Math.atan2(tip.y - from.y, tip.x - from.x);
   ctx.beginPath();
@@ -397,7 +458,7 @@ export async function renderMoodboard(board: Moodboard, opts: RenderOptions = {}
   const media = new Map<string, Drawable | null>();
   if (!opts.drawingsOnly) {
     await Promise.all(
-      board.items.filter((it) => it.type !== "note").map(async (it) => media.set(it.id, await loadMedia(it).catch(() => null)))
+      board.items.filter((it) => it.type === "image" || it.type === "video").map(async (it) => media.set(it.id, await loadMedia(it).catch(() => null)))
     );
     drawFrames(ctx, board, pal);
   }
@@ -406,7 +467,13 @@ export async function renderMoodboard(board: Moodboard, opts: RenderOptions = {}
   const layers: Layer[] = [];
   if (!opts.drawingsOnly) {
     for (const it of board.items) {
-      layers.push({ z: it.z, draw: () => (it.type === "note" ? drawNote(ctx, it, pal) : drawMedia(ctx, it, media.get(it.id) ?? null, pal)) });
+      const draw =
+        it.type === "note"
+          ? () => drawNote(ctx, it, pal)
+          : it.type === "website"
+          ? () => drawWebsite(ctx, it, pal)
+          : () => drawMedia(ctx, it, media.get(it.id) ?? null, pal);
+      layers.push({ z: it.z, draw });
     }
   }
   for (const s of board.strokes) {

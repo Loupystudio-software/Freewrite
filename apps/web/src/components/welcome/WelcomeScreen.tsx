@@ -427,8 +427,27 @@ function WelcomeLogo({ theme, small }: { theme: string; small?: boolean }) {
         className={`fw-logo-mark object-contain ${small ? "h-14 w-14" : "h-24 w-24"}`}
         fallback={<img src="./freewrite.png" alt="" className={small ? "w-9 h-9" : "w-12 h-12"} draggable={false} />}
       />
-      <span className={`fw-logo-word font-bold tracking-tight text-fw-text ${small ? "text-2xl" : "text-4xl"}`}>Freewrite</span>
+      <div className="flex flex-col">
+        <span className={`fw-logo-word font-bold tracking-tight text-fw-text ${small ? "text-2xl" : "text-4xl"}`}>Freewrite</span>
+        <StudioCredit small={small} />
+      </div>
     </div>
+  );
+}
+
+/** "by Loupystudio software", with the studio logo from public/welcome/studio-logo.png when it exists. */
+function StudioCredit({ small }: { small?: boolean }) {
+  return (
+    <span className={`fw-studio-credit flex items-center gap-1.5 text-fw-muted ${small ? "text-[10px]" : "text-xs"}`}>
+      by
+      <ArtSlot
+        sources={["./welcome/studio-logo.png"]}
+        alt=""
+        className={`object-contain ${small ? "h-3.5" : "h-4"} w-auto`}
+        fallback={null}
+      />
+      <span className="font-medium">Loupystudio software</span>
+    </span>
   );
 }
 

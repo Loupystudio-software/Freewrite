@@ -4,7 +4,7 @@ _Last updated: 8 December 2026_
 
 Freewrite is a free and open-source branching narrative editor and project planning tool made by Loupystudio. This policy explains what information Freewrite handles, where it goes, and what control you have over it. It covers the desktop app (Windows, macOS, Linux), the web version at https://loupystudio-software.github.io/Freewrite/, the source builds, and the collaboration server that ships with Freewrite.
 
-**In short:** Freewrite has no accounts, no analytics, no advertising and no tracking. Loupystudio does not run any server that receives your projects or personal data. Your work stays on your computer, unless you choose to collaborate, and then it goes only to the collaboration server you pick.
+**In short:** Freewrite has no accounts, no analytics, no advertising and no tracking. Loupystudio software does not run any server that receives your projects or personal data. Your work stays on your computer, unless you choose to collaborate, and then it goes only to the collaboration server you pick.
 
 ## 1. What stays on your computer
 
@@ -16,14 +16,14 @@ Freewrite stores these on your own device only:
 - **A random user id and host key**, generated on first use. They let a collaboration server recognise you as the host of a room you created. They are not linked to your name, email or any account.
 - **Desktop app only:** window position and title bar preference, and, if you use the "desktop picture" backdrop, a read of your current desktop wallpaper, which is never sent anywhere.
 
-Loupystudio cannot see any of this. You can delete it at any time by clearing the app's data (or your browser's site data for the web version) and deleting your project files.
+Loupystudio software cannot see any of this. You can delete it at any time by clearing the app's data (or your browser's site data for the web version) and deleting your project files.
 
 ## 2. Real-time collaboration
 
 Collaboration is optional and starts only when you join or host a room.
 
 - **What is shared:** the project open in the room, your display name, your color, your cursor style and trail, your pointer position, which file you have open, what you have selected or are editing, temporary drawings, your role in the room, and your Freewrite version.
-- **Who receives it:** the collaboration server you connect to, and the other people in the same room. If you host from the desktop app, that server runs on your own computer. If you join someone else's room, it runs on theirs or wherever they host it. Loupystudio runs no collaboration server and receives none of this.
+- **Who receives it:** the collaboration server you connect to, and the other people in the same room. If you host from the desktop app, that server runs on your own computer. If you join someone else's room, it runs on theirs or wherever they host it. Loupystudio software runs no collaboration server and receives none of this.
 - **Room passwords and roles** are kept in the server's memory while it runs and are not written to disk by Freewrite.
 - **Hosting from the desktop app:**
   - To show the address others can reach you at, the app asks `api.ipify.org` for your public IP address, and only while you host. ipify sees your IP address when it answers. See ipify's own policy at https://www.ipify.org.
@@ -80,7 +80,7 @@ Freewrite is a general-purpose writing tool and does not knowingly collect perso
 
 ## 8. Your rights
 
-Loupystudio does not hold personal data about you, so there is nothing for us to access, correct or delete. Your data lives on your device and on the collaboration servers you choose. To remove it, delete it there, or ask the person who runs the server. Data handled by Discord, GitHub, itch.io, ipify or embedded media sites is governed by their own policies, and you can exercise your rights with them directly.
+Loupystudio software does not hold personal data about you, so there is nothing for us to access, correct or delete. Your data lives on your device and on the collaboration servers you choose. To remove it, delete it there, or ask the person who runs the server. Data handled by Discord, GitHub, itch.io, ipify or embedded media sites is governed by their own policies, and you can exercise your rights with them directly.
 
 ## 9. Changes
 
@@ -88,4 +88,4 @@ If this policy changes, the new version will be published at this address with a
 
 ## 10. Contact
 
-For questions about this policy, contact Loupystudio through Freewrite's official website: https://loupystudio-software.itch.io/freewrite
+For questions about this policy, contact Loupystudio software through Freewrite's official website: https://loupystudio-software.itch.io/freewrite

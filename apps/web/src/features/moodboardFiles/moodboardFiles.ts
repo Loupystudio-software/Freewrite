@@ -90,6 +90,12 @@ async function boardToPureRef(board: Moodboard, warnings: Set<string>): Promise<
       });
       continue;
     }
+    if (it.type === "website") {
+      // A page can't live in PureRef: its address, as a text card (#163).
+      texts.push({ text: `${it.text || "Website"}\n${it.url}`, x: it.position.x, y: it.position.y, scale: 1, z, color: [29, 29, 29, 255], background: [186, 230, 253, 235] });
+      warnings.add("PureRef can't show web pages: websites became their address.");
+      continue;
+    }
     const isYouTube = it.type === "video" && youTubeId(it.url);
     const pictureUrl = it.type === "image" ? it.url : isYouTube ? youTubeThumbnail(it.url) ?? "" : "";
     const img = pictureUrl ? await loadDrawableImage(pictureUrl) : null;
