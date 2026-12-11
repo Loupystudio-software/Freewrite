@@ -7,6 +7,7 @@ them up without code changes. Missing files fall back to placeholders.
 | --- | --- |
 | `logo.png` | Logo mark near the center: neutral white, used by the default theme and any theme without its own |
 | `logo-<theme>.png` | Logo for one theme only (optional) |
+| `studio-logo.png` | Loupystudio software logo, shown small next to "by Loupystudio software" under the Freewrite name |
 | `mascot.png` | Mascot, every theme (styled per theme in index.css) |
 | `mascot-<theme>.png` | Mascot for one theme only (optional) |
 

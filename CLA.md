@@ -12,7 +12,7 @@ Please read it before you sign. If anything is unclear, open an issue and ask.
 
 ## 1. Definitions
 
-**"We"** or **"Us"** means Loupystudio, the maintainer of Freewrite, and any successor that takes over the maintenance of the project.
+**"We"** or **"Us"** means Loupystudio software, the maintainer of Freewrite, and any successor that takes over the maintenance of the project.
 
 **"You"** means the individual who signs this Agreement. If you contribute as part of your job, see section 6.
 
