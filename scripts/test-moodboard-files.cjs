@@ -56,7 +56,8 @@ function sampleBoard(title) {
   const pic = { id: id(), type: "image", position: { x: 60, y: 320 }, size: { width: 300, height: 200 }, text: "forest", url: PNG_URL, color: null, z: 3 };
   const yt = { id: id(), type: "video", position: { x: 420, y: 320 }, size: { width: 480, height: 270 }, text: "", url: "https://youtu.be/dQw4w9WgXcQ", color: null, z: 4 };
   const vid = { id: id(), type: "video", position: { x: 950, y: 320 }, size: { width: 320, height: 180 }, text: "loop", url: "https://example.com/loop.webm", color: null, z: 5 };
-  b.items.push(note, note2, pic, yt, vid);
+  const site = { id: id(), type: "website", position: { x: 1300, y: 40 }, size: { width: 520, height: 360 }, text: "wiki", url: "https://example.com/wiki/Okami", color: null, z: 8 };
+  b.items.push(note, note2, pic, yt, vid, site);
   b.links.push({ id: id(), sourceId: note.id, targetId: note2.id, label: "friends", color: "red", style: "dashed", arrow: "both", width: 2.5 });
   b.links.push({ id: id(), sourceId: pic.id, targetId: yt.id, label: "", color: "grey", style: "dotted", arrow: "end", width: 4 });
   b.strokes.push({ id: id(), points: [[50, 600, 0.5], [80, 620, 0.5], [120, 610, 0.5]], color: "violet", size: 6, highlight: false, z: 6 });
@@ -98,7 +99,9 @@ test("export writes one page per board, with assets, bindings and parented items
   assert.deepStrictEqual(pages.map((p) => p.name), ["Characters/Okami", "Places"]);
   const shapes = file.records.filter((r) => r.typeName === "shape");
   const types = shapes.map((s) => s.type).sort();
-  for (const t of ["arrow", "draw", "embed", "frame", "highlight", "image", "note", "video"]) assert.ok(types.includes(t), t);
+  for (const t of ["arrow", "bookmark", "draw", "embed", "frame", "highlight", "image", "note", "video"]) assert.ok(types.includes(t), t);
+  const bookmark = shapes.find((s) => s.type === "bookmark");
+  assert.strictEqual(bookmark.props.url, "https://example.com/wiki/Okami", "websites become tldraw link cards");
   const frame = shapes.find((s) => s.type === "frame");
   const inFrame = shapes.filter((s) => s.parentId === frame.id);
   assert.ok(inFrame.some((s) => s.type === "note"), "notes inside the group box are its children");
@@ -116,7 +119,9 @@ test("round trip keeps items, links, strokes, frames and Markdown", () => {
   assert.deepStrictEqual(warnings, []);
   assert.deepStrictEqual(boards.map((b) => b.title), ["Moonlit/Characters/Okami", "Moonlit/Places"]);
   const b = MoodboardSchema.parse(boards[0]);
-  assert.strictEqual(b.items.length, 5);
+  assert.strictEqual(b.items.length, 6);
+  const site = b.items.find((i) => i.type === "website");
+  assert.deepStrictEqual([site.url, site.size, site.text, site.position], ["https://example.com/wiki/Okami", { width: 520, height: 360 }, "wiki", { x: 1300, y: 40 }]);
   const note = b.items.find((i) => i.text.startsWith("# Okami"));
   assert.deepStrictEqual([note.position, note.size, note.color], [{ x: 40, y: 60 }, { width: 240, height: 160 }, "orange"]);
   assert.strictEqual(b.items.find((i) => i.text === "Mitsuki").color, "light-blue", "hex colors map to the nearest palette color");
@@ -158,6 +163,24 @@ test("reads tldraw's own compressed draw paths, rich text and rotation", () => {
   assert.strictEqual(boards[0].items[0].text, "Friday\n- night market");
   assert.ok(warnings.some((w) => /sparkles/.test(w)));
   assert.ok(warnings.some((w) => /Rotated/.test(w)));
+});
+test("tldraw link cards and page embeds become website items", () => {
+  const json = JSON.stringify({
+    tldrawFileFormatVersion: 1,
+    schema: { schemaVersion: 2, sequences: {} },
+    records: [
+      { id: "document:document", typeName: "document", name: "", gridSize: 10, meta: {} },
+      { id: "page:p", typeName: "page", name: "Page 1", index: "a1", meta: {} },
+      { id: "shape:b", typeName: "shape", type: "bookmark", parentId: "page:p", index: "a1", x: 10, y: 20, rotation: 0, meta: {}, props: { w: 300, h: 320, assetId: null, url: "https://example.org/" } },
+      { id: "shape:e", typeName: "shape", type: "embed", parentId: "page:p", index: "a2", x: 400, y: 20, rotation: 0, meta: {}, props: { w: 720, h: 500, url: "https://codepen.io/team/codepen/embed/PNaGbb" } },
+      { id: "shape:j", typeName: "shape", type: "bookmark", parentId: "page:p", index: "a3", x: 0, y: 0, rotation: 0, meta: {}, props: { w: 300, h: 320, url: "javascript:alert(1)" } },
+    ],
+  });
+  const { boards } = importMoodboardsFromTldraw(json, "Links.tldr");
+  const items = MoodboardSchema.parse(boards[0]).items;
+  assert.deepStrictEqual(items.map((i) => [i.type, i.url]), [["website", "https://example.org/"], ["website", "https://codepen.io/team/codepen/embed/PNaGbb"]]);
+  assert.deepStrictEqual(items[0].size, { width: 640, height: 420 }, "plain link cards get the default page size");
+  assert.deepStrictEqual(items[1].size, { width: 720, height: 500 });
 });
 test("rich text to plain text", () => {
   assert.strictEqual(tldrawRichTextToPlain({ type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Meow" }] }, { type: "paragraph" }, { type: "paragraph", content: [{ type: "text", text: "a" }, { type: "hardBreak" }, { type: "text", text: "b" }] }] }), "## Meow\n\na\nb");

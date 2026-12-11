@@ -7,7 +7,7 @@ import { collaborationManager } from "../features/collaboration/collaborationMan
 import type { DrawStyle } from "../features/drawing/drawing";
 
 /** Moodboard tools, tldraw style: one active at a time, each with a key. */
-export type MoodboardTool = "select" | "hand" | "draw" | "highlight" | "eraser" | "link" | "note" | "image" | "video";
+export type MoodboardTool = "select" | "hand" | "draw" | "highlight" | "eraser" | "link" | "note" | "image" | "video" | "website";
 
 type Part = "items" | "links" | "strokes" | "frames";
 type PartValue<P extends Part> = P extends "items"

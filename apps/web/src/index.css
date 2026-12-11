@@ -972,6 +972,11 @@ fieldset:disabled :is(input, textarea, select) {
   outline: 2px solid rgb(var(--fw-accent));
   outline-offset: 2px;
 }
+/* A button is held on the board: frames and players let the drag through. */
+.fw-mb-pointer-busy iframe,
+.fw-mb-pointer-busy video {
+  pointer-events: none !important;
+}
 .fw-mb-video-grip {
   background: rgb(var(--fw-panel) / 0.9);
   white-space: nowrap;

@@ -287,6 +287,17 @@ test("Ctrl+G wraps the selection with room for the title bar", () => {
   assert.deepStrictEqual(groupBoxAround([{ x: 0, y: 0, width: 10, height: 10 }]), { x: -30, y: -50, width: 160, height: 90 });
 });
 
+test("website items load, and kinds from a newer Freewrite are dropped", () => {
+  const b = MoodboardSchema.parse({
+    id: BOARD,
+    title: "Links",
+    items: [
+      { id: "11111111-1111-4111-8111-111111111111", type: "website", position: { x: 0, y: 0 }, size: { width: 640, height: 420 }, url: "https://example.com/" },
+      { id: "22222222-2222-4222-8222-222222222222", type: "hologram", position: { x: 0, y: 0 }, size: { width: 10, height: 10 } },
+    ],
+  });
+  assert.deepStrictEqual(b.items.map((i) => [i.type, i.url]), [["website", "https://example.com/"]]);
+});
 test("boards saved before groups load with none, and groups survive save and load", () => {
   assert.deepStrictEqual(MoodboardSchema.parse({ id: BOARD, title: "Old" }).frames, []);
   const p = projectWithBoard();
