@@ -435,18 +435,18 @@ function WelcomeLogo({ theme, small }: { theme: string; small?: boolean }) {
   );
 }
 
-/** "by Loupystudio software", with the studio logo from public/welcome/studio-logo.png when it exists. */
+/** "by Loupystudio software": the studio logo from public/welcome/studio-logo.png, or the name in text when it is missing. */
 function StudioCredit({ small }: { small?: boolean }) {
   return (
     <span className={`fw-studio-credit flex items-center gap-1.5 text-fw-muted ${small ? "text-[10px]" : "text-xs"}`}>
       by
       <ArtSlot
         sources={["./welcome/studio-logo.png"]}
-        alt=""
-        className={`object-contain ${small ? "h-3.5" : "h-4"} w-auto`}
-        fallback={null}
+        alt="Loupystudio software"
+        title="Loupystudio software"
+        className={`object-contain w-auto ${small ? "h-5" : "h-7"}`}
+        fallback={<span className="font-medium">Loupystudio software</span>}
       />
-      <span className="font-medium">Loupystudio software</span>
     </span>
   );
 }
