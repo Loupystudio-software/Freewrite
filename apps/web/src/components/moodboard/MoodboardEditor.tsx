@@ -22,13 +22,10 @@ import "@xyflow/react/dist/style.css";
 import { v4 as uuidv4 } from "uuid";
 import { moodboardColor, type Moodboard, type MoodboardFrame, type MoodboardItem, type MoodboardItemType, type MoodboardLink, type MoodboardStroke, type Project } from "@freewrite/core";
 import {
-  Eraser,
   Film,
   Hand,
-  Highlighter,
   Image as ImageIcon,
   MousePointer2,
-  Pencil,
   Spline,
   StickyNote,
   Upload,
@@ -55,31 +52,34 @@ import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
 import { TempInkLayer } from "../drawing/TempInkLayer";
 import { giphyMediaUrl } from "../../features/richtext/markdownInline";
 import { useShallow } from "zustand/react/shallow";
+import { useEditorToolbar, type ToolGroup, type ToolItem, type ToolTone } from "../../features/toolbar/editorToolbar";
+import { PEN_TOOLS } from "../drawing/PenToolbar";
 
 const NODE_TYPE: Record<MoodboardItemType, string> = { note: "mbNote", image: "mbImage", video: "mbVideo" };
 const nodeTypes = { ...moodboardNodeTypes, frame: FrameNodeComponent };
 const NOTE_SIZE = { width: 200, height: 160 };
 const MEDIA_SIDE = 360;
 
+/** Moodboard tools in the shared tool menu (#165), ids shared with other editors where the tool is the same. */
 interface ToolDef {
   tool: MoodboardTool;
+  id: string;
   label: string;
   key: string;
   icon: React.ReactNode;
+  tone?: ToolTone;
 }
 
-const TOOLS: (ToolDef | "sep")[] = [
-  { tool: "select", label: "Select", key: "V", icon: <MousePointer2 size={16} /> },
-  { tool: "hand", label: "Hand", key: "H", icon: <Hand size={16} /> },
-  "sep",
-  { tool: "draw", label: "Draw", key: "D", icon: <Pencil size={16} /> },
-  { tool: "highlight", label: "Highlighter", key: "Shift+D", icon: <Highlighter size={16} /> },
-  { tool: "eraser", label: "Eraser", key: "E", icon: <Eraser size={16} /> },
-  { tool: "link", label: "Link items", key: "A", icon: <Spline size={16} /> },
-  "sep",
-  { tool: "note", label: "Note", key: "N", icon: <StickyNote size={16} /> },
-  { tool: "image", label: "Picture", key: "I", icon: <ImageIcon size={16} /> },
-  { tool: "video", label: "Video", key: "M", icon: <Film size={16} /> },
+const POINTER_TOOLS: ToolDef[] = [
+  { tool: "select", id: "select", label: "Select", key: "V", icon: <MousePointer2 size={14} /> },
+  { tool: "hand", id: "hand", label: "Hand", key: "H", icon: <Hand size={14} /> },
+  { tool: "link", id: "link", label: "Link items", key: "A", icon: <Spline size={14} /> },
+];
+
+const ADD_TOOLS: ToolDef[] = [
+  { tool: "note", id: "add-note", label: "Note", key: "N", icon: <StickyNote size={12} />, tone: "yellow" },
+  { tool: "image", id: "add-picture", label: "Picture", key: "I", icon: <ImageIcon size={12} />, tone: "sky" },
+  { tool: "video", id: "add-video", label: "Video", key: "M", icon: <Film size={12} />, tone: "rose" },
 ];
 
 function typingInField(target: EventTarget | null): boolean {
@@ -710,6 +710,50 @@ function Inner({ board }: { board: Moodboard }) {
   // would zoom onto the first stroke as it is drawn.
   const [fitOnOpen] = useState(!empty);
 
+  // --- Shared tool menu (#165) ------------------------------------------------
+  const chooseTool = (t: MoodboardTool) => {
+    playUiSound("select");
+    if (t === "image") {
+      imageAt.current = null;
+      imageInput.current?.click();
+      return;
+    }
+    if (t === "video") {
+      setVideoAt(viewCenter());
+      return;
+    }
+    setTool(t);
+  };
+  const toolItem = (d: ToolDef, variant: "tool" | "button"): ToolItem => ({
+    id: d.id,
+    label: d.label,
+    shortcut: d.key,
+    icon: d.icon,
+    tone: d.tone,
+    variant,
+    pressed: variant === "tool" || d.tool === "note" ? activeTool === d.tool : undefined,
+    onClick: () => chooseTool(d.tool),
+  });
+  const toolGroups: ToolGroup[] = [];
+  if (canEditFile || tempPen) {
+    // A locked board only pans and selects; a reader's pen is temporary.
+    const pointer = viewLocked || tempPen ? POINTER_TOOLS.slice(0, 2) : POINTER_TOOLS;
+    toolGroups.push({ id: "pointer", items: pointer.map((d) => toolItem(d, "tool")) });
+    if (!viewLocked && !tempPen) toolGroups.push({ id: "add", label: "Add", items: ADD_TOOLS.map((d) => toolItem(d, "button")) });
+    if (!viewLocked) {
+      const pens = tempPen ? PEN_TOOLS.slice(0, 1) : PEN_TOOLS;
+      toolGroups.push({
+        id: "draw",
+        items: pens.map((m) => ({
+          ...toolItem({ tool: m.mode, id: m.id, label: m.label, key: m.key, icon: m.icon }, "tool"),
+          title: tempPen ? `Temporary pen (${m.key}): others see it for a short while, it is never saved` : undefined,
+          className: tempPen ? "fw-temp-pen" : undefined,
+        })),
+      });
+    }
+  }
+  useEditorToolbar(toolGroups, { top: canEditFile ? 12 : 44 });
+
   return (
     <BoardContext.Provider value={ctx}>
     <ReadOnlyContext.Provider value={!editable}>
@@ -744,7 +788,7 @@ function Inner({ board }: { board: Moodboard }) {
         }}
       >
         {!canEditFile && <ReadOnlyBadge locked={locked} />}
-        <BoardTitle board={board} editable={canEditFile} onRename={(title) => updateMoodboard(board.id, { title })} />
+        <BoardTitle board={board} editable={canEditFile} belowTools={toolGroups.length > 0} onRename={(title) => updateMoodboard(board.id, { title })} />
 
         <ReactFlow
           nodes={nodes}
@@ -841,27 +885,6 @@ function Inner({ board }: { board: Moodboard }) {
           </div>
         )}
 
-        {(canEditFile || tempPen) && (
-          <Toolbar
-            tempPen={tempPen}
-            locked={viewLocked}
-            tool={activeTool}
-            onTool={(t) => {
-              playUiSound("select");
-              if (t === "image") {
-                imageAt.current = null;
-                imageInput.current?.click();
-                return;
-              }
-              if (t === "video") {
-                setVideoAt(viewCenter());
-                return;
-              }
-              setTool(t);
-            }}
-          />
-        )}
-
         <SelectedLinkPanel board={board} selectedId={edges.find((e) => e.selected)?.id ?? null} />
 
         {editable && selectedFrame && !showStyle && (
@@ -934,11 +957,12 @@ function BoardPresence({ workspace }: { workspace: string }) {
   return <RemoteCursors collaborators={others} workspace={workspace} ripples={ripples} zoom={zoom} />;
 }
 
-function BoardTitle({ board, editable, onRename }: { board: Moodboard; editable: boolean; onRename: (t: string) => void }) {
+/** The board's name, top left; under the tool menu's row when there are tools, so a narrow view doesn't overlap them. */
+function BoardTitle({ board, editable, belowTools, onRename }: { board: Moodboard; editable: boolean; belowTools: boolean; onRename: (t: string) => void }) {
   const [title, setTitle] = useState(board.title);
   useEffect(() => setTitle(board.title), [board.title]);
   return (
-    <div className="fw-draw-ignore absolute top-3 left-3 z-10 flex items-center gap-2 rounded-lg border border-fw-border bg-fw-panel/90 backdrop-blur px-2 py-1 shadow">
+    <div className={`fw-draw-ignore absolute ${belowTools ? "top-14" : "top-3"} left-3 z-10 flex items-center gap-2 rounded-lg border border-fw-border bg-fw-panel/90 backdrop-blur px-2 py-1 shadow`}>
       <span className="text-[10px] font-semibold uppercase tracking-wider text-fw-muted">Moodboard</span>
       <input
         value={title}
@@ -958,52 +982,6 @@ function BoardTitle({ board, editable, onRename }: { board: Moodboard; editable:
         }}
         className="w-48 bg-transparent text-xs font-medium text-fw-text focus:outline-none disabled:opacity-100"
       />
-    </div>
-  );
-}
-
-const TEMP_TOOLS: (ToolDef | "sep")[] = [
-  { tool: "select", label: "Select", key: "V", icon: <MousePointer2 size={16} /> },
-  { tool: "hand", label: "Hand", key: "H", icon: <Hand size={16} /> },
-  "sep",
-  { tool: "draw", label: "Temporary pen: others see it for a short while, it is never saved", key: "D", icon: <Pencil size={16} /> },
-];
-
-/** A locked board only pans and selects. */
-const LOCKED_TOOLS: (ToolDef | "sep")[] = TEMP_TOOLS.slice(0, 2);
-
-function Toolbar({
-  tool,
-  onTool,
-  tempPen,
-  locked,
-}: {
-  tool: MoodboardTool;
-  onTool: (t: MoodboardTool) => void;
-  tempPen: boolean;
-  locked: boolean;
-}) {
-  const tools = locked ? LOCKED_TOOLS : tempPen ? TEMP_TOOLS : TOOLS;
-  return (
-    <div className="fw-mb-toolbar fw-draw-ignore absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 rounded-xl border border-fw-border bg-fw-panel/95 backdrop-blur p-1 shadow-xl">
-      {tools.map((t, i) =>
-        t === "sep" ? (
-          <div key={`sep-${i}`} className="w-px self-stretch bg-fw-border mx-1 my-1" />
-        ) : (
-          <button
-            key={t.tool}
-            type="button"
-            onClick={() => onTool(t.tool)}
-            aria-pressed={tool === t.tool}
-            title={`${t.label} (${t.key})`}
-            className={`fw-mb-tool relative h-9 w-9 ${tempPen && t.tool === "draw" ? "fw-temp-pen " : ""} rounded-lg flex items-center justify-center transition-colors ${
-              tool === t.tool ? "bg-fw-accent text-white shadow-inner" : "text-fw-text hover:bg-fw-bg"
-            }`}
-          >
-            {t.icon}
-          </button>
-        )
-      )}
     </div>
   );
 }

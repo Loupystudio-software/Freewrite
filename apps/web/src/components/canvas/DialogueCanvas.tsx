@@ -31,7 +31,7 @@ import {
 } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { nodeTypes } from "./nodes";
-import { NodeToolbar } from "./NodeToolbar";
+import { drawBarToolItem, entryToolItems, snapToolItem } from "./NodeToolbar";
 import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
 import {
   ReadOnlyContext,
@@ -61,7 +61,8 @@ import { CanvasLockButton, MinimapIcon } from "./CanvasControlIcons";
 import { v4 as uuidv4 } from "uuid";
 import { BoardBackdrop } from "../drawing/BoardBackdrop";
 import { DrawLayer, type DrawMode, type NewStroke } from "../drawing/DrawLayer";
-import { PenToolbar } from "../drawing/PenToolbar";
+import { penToolItems } from "../drawing/PenToolbar";
+import { useEditorToolbar, type ToolGroup } from "../../features/toolbar/editorToolbar";
 import { TempInkLayer } from "../drawing/TempInkLayer";
 import { addTempStroke, useDrawInDialogues, useTempPen } from "../../features/drawing/tempInk";
 import { getMoodboard, nextZ, useMoodboardStore } from "../../stores/moodboardStore";
@@ -445,6 +446,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   );
   const nodesInitialized = useNodesInitialized();
   const snapToGrid = useSettingsStore((s) => s.snapToGrid);
+  const toggleSnapToGrid = useSettingsStore((s) => s.toggleSnapToGrid);
   const showMinimap = useSettingsStore((s) => s.showMinimap);
   const flow = useGraphFlow();
   const updateNodeInternals = useUpdateNodeInternals();
@@ -1109,6 +1111,54 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     [addNode, contextMenu, placeOnGrid, snapWhenMeasured]
   );
 
+  // N adds a note, like on a moodboard (#165).
+  useEffect(() => {
+    if (!editable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "n") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      if (!wrapperRef.current?.isConnected) return;
+      e.preventDefault();
+      handleAddNodeFromToolbar("note");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editable, handleAddNodeFromToolbar]);
+
+  // The shared tool menu (#165): Add, Snap / Draw, then the pen when it's on.
+  const toolGroups: ToolGroup[] = [];
+  if (editable) {
+    toolGroups.push({ id: "add", label: "Add", items: entryToolItems(handleAddNodeFromToolbar) });
+    toolGroups.push({
+      id: "options",
+      items: [
+        snapToolItem(snapToGrid, toggleSnapToGrid),
+        ...(drawAllowed || board ? [drawBarToolItem(penBar, togglePenBar)] : []),
+      ],
+    });
+  }
+  if (penBar && (canDraw || board)) {
+    toolGroups.push({
+      id: "draw",
+      items: penToolItems({
+        tempPen,
+        mode: canDraw ? penMode : null,
+        onMode: choosePen,
+        style: drawStyle,
+        onStyle: setDrawStyle,
+        boardTitle: board?.title ?? null,
+        hidden: boardHidden,
+        onToggleHidden: () => {
+          setBoardHidden((h) => !h);
+          setPenMode(null);
+        },
+        canDraw,
+      }),
+    });
+  }
+  useEditorToolbar(toolGroups, { top: editable ? 12 : 44 });
+
   return (
     <div
       ref={wrapperRef}
@@ -1128,32 +1178,6 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       }
     >
       {!fileEditable && <ReadOnlyBadge locked={locked} />}
-      <div className={`fw-canvas-topbar absolute ${editable ? "top-3" : "top-11"} left-1/2 -translate-x-1/2 z-10 flex items-start gap-2 whitespace-nowrap w-max`}>
-      {editable && (
-        <NodeToolbar
-          onAddNode={handleAddNodeFromToolbar}
-          drawingOn={penBar}
-          onToggleDrawing={drawAllowed || board ? togglePenBar : undefined}
-        />
-      )}
-      {penBar && (canDraw || board) && (
-        <PenToolbar
-          tempPen={tempPen}
-          mode={canDraw ? penMode : null}
-          onMode={choosePen}
-          style={drawStyle}
-          onStyle={setDrawStyle}
-          boardTitle={board?.title ?? null}
-          hidden={boardHidden}
-          onToggleHidden={() => {
-            setBoardHidden((h) => !h);
-            setPenMode(null);
-          }}
-          canDraw={canDraw}
-        />
-      )}
-      </div>
-
       <GraphFlowContext.Provider value={flow}>
       <ReactFlow
         nodes={nodes}

@@ -1590,3 +1590,23 @@ fieldset:disabled :is(input, textarea, select) {
   --fw-rim-glow: none;
 }
 [data-theme="pc98"] .fw-welcome[data-focus] .fw-mascot-lean:hover .fw-mascot-shine { animation-timing-function: steps(6, end); }
+
+/* Shared tool menu of the center view (#165). The frame fades away when the
+   open editor has no tools; leaving tools fade where they stood. */
+.fw-editor-toolbar-host {
+  transition: top 220ms var(--fw-ease-out), left 220ms var(--fw-ease-out);
+}
+.fw-etb-frame {
+  transition: opacity 180ms ease;
+}
+.fw-editor-toolbar[data-empty] .fw-etb-frame {
+  opacity: 0;
+}
+@keyframes fw-etb-leave {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-6px) scale(0.8); }
+}
+.fw-etb-leave {
+  animation: fw-etb-leave 160ms ease-in both;
+}
+[data-reduced-motion] .fw-etb-leave { display: none; }

@@ -27,6 +27,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { ReferenceSection } from "./ReferenceSection";
+import { useEditorToolbar, type ToolGroup, type ToolItem } from "../../features/toolbar/editorToolbar";
 import { WebsiteSection } from "./WebsiteSection";
 import { MusicScore } from "./MusicScore";
 import { ABC_GUIDE_URL } from "../../features/music/abc";
@@ -237,23 +238,66 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
     setViewMode("canvas");
   };
 
+  // The shared tool menu (#165): Outline, Edit / Split / Present, Add section.
+  const modeItem = (m: EditorMode, label: string, title: string, icon: React.ReactNode): ToolItem => ({
+    id: `doc-mode-${m}`,
+    label,
+    title,
+    icon,
+    variant: "button",
+    pressed: mode === m,
+    onClick: () => setMode(m),
+  });
+  const toolGroups: ToolGroup[] = [
+    {
+      id: "view",
+      items: [
+        {
+          id: "side-panel",
+          label: "Outline",
+          title: showOutline ? "Hide the document outline" : "Show the document outline",
+          icon: <ListTree size={12} />,
+          variant: "button",
+          pressed: showOutline,
+          onClick: () => setShowOutline((v) => !v),
+        },
+      ],
+    },
+  ];
+  if (editable) {
+    toolGroups.push(
+      {
+        id: "mode",
+        items: [
+          modeItem("edit", "Edit", "Edit mode", <Edit3 size={12} />),
+          modeItem("split", "Split", "Split edit and preview", <Columns size={12} />),
+          modeItem("present", "Present", "Presentation / reader mode", <Eye size={12} />),
+        ],
+      },
+      {
+        id: "add",
+        label: "Add",
+        items: [
+          {
+            id: "add-section",
+            label: "Section",
+            title: "Add a new text section",
+            icon: <Plus size={12} />,
+            tone: "sky",
+            variant: "button",
+            onClick: () => addSection(document.id, { type: "text" }),
+          },
+        ],
+      }
+    );
+  }
+  useEditorToolbar(toolGroups, { top: 56, left: showOutline ? 208 : 0 });
+
   return (
     <div className="fw-backdrop-tinted flex-1 flex flex-col h-full bg-fw-bg overflow-hidden select-text">
       {/* Document Top Toolbar */}
       <div className="h-11 bg-fw-panel border-b border-fw-border px-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <button
-            onClick={() => setShowOutline((v) => !v)}
-            className={`p-1.5 rounded text-xs transition-colors ${
-              showOutline
-                ? "bg-fw-bg text-fw-accent"
-                : "text-fw-muted hover:text-fw-text hover:bg-fw-bg"
-            }`}
-            title="Toggle Document Outline"
-          >
-            <ListTree size={15} />
-          </button>
-
           <RemoteField
             field="title"
             who={remoteFields.get("title")}
@@ -285,48 +329,6 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
               {locked ? "Locked" : "Read-only"}
             </span>
           )}
-          {/* View Mode Toggle */}
-          {editable && (
-          <div className="flex items-center bg-fw-bg border border-fw-border rounded p-0.5 text-xs">
-            <button
-              onClick={() => setMode("edit")}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded transition-colors ${
-                mode === "edit"
-                  ? "bg-fw-accent text-white"
-                  : "text-fw-muted hover:text-fw-text"
-              }`}
-              title="Edit Mode"
-            >
-              <Edit3 size={12} />
-              <span className="hidden sm:inline">Edit</span>
-            </button>
-            <button
-              onClick={() => setMode("split")}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded transition-colors ${
-                mode === "split"
-                  ? "bg-fw-accent text-white"
-                  : "text-fw-muted hover:text-fw-text"
-              }`}
-              title="Split Edit & Preview"
-            >
-              <Columns size={12} />
-              <span className="hidden sm:inline">Split</span>
-            </button>
-            <button
-              onClick={() => setMode("present")}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded transition-colors ${
-                mode === "present"
-                  ? "bg-fw-accent text-white"
-                  : "text-fw-muted hover:text-fw-text"
-              }`}
-              title="Presentation / Reader Mode"
-            >
-              <Eye size={12} />
-              <span className="hidden sm:inline">Present</span>
-            </button>
-          </div>
-          )}
-
           <button
             onClick={() => collapseAll(document.id, !allCollapsed)}
             className="flex items-center gap-1 px-2 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded transition-colors"
@@ -338,14 +340,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
             </span>
           </button>
 
-          {editable && <button
-            onClick={() => addSection(document.id, { type: "text" })}
-            className="flex items-center gap-1 px-2.5 py-1 text-xs bg-fw-accent hover:bg-fw-accent-hover text-white rounded transition-colors"
-            title="Add New Section"
-          >
-            <Plus size={13} />
-            <span>Section</span>
-          </button>}
+
         </div>
       </div>
 
@@ -502,7 +497,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
         )}
 
         {/* Document Page Canvas */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-14 pb-6">
           <div className="max-w-4xl mx-auto space-y-4 pb-20">
             {document.sections.length === 0 ? (
               <div className="border border-dashed border-fw-border rounded-lg p-10 text-center">
