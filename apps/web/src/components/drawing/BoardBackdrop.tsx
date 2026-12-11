@@ -1,13 +1,14 @@
 import React, { memo } from "react";
 import { useViewport } from "@xyflow/react";
 import { moodboardColor, type Moodboard, type MoodboardItem } from "@freewrite/core";
-import { Film } from "lucide-react";
+import { Film, Globe } from "lucide-react";
 import { PlacedStroke, strokeBox } from "./StrokeSvg";
 import { boxEdgePoint, dashArray, itemDisplaySize, mediaKind, type Bounds } from "../../features/drawing/drawing";
 import { inkColor } from "../../features/drawing/strokePath";
 import { youTubeThumbnail } from "../../features/drawing/mediaFiles";
 import { useProjectStore } from "../../stores/projectStore";
 import { MarkdownRenderer } from "../documents/markdownRenderer";
+import { websiteLabel } from "../../features/embeds/websiteEmbed";
 
 // Same box the editor shows (videos saved tiny by an early build are repaired).
 const box = (i: MoodboardItem): Bounds => ({ x: i.position.x, y: i.position.y, ...itemDisplaySize(i.type, i.size) });
@@ -36,6 +37,17 @@ function BackdropItem({ item }: { item: MoodboardItem }) {
   if (item.type === "image") {
     return item.url ? <img src={item.url} alt="" draggable={false} className="rounded-md object-cover max-w-none" style={style} /> : null;
   }
+  if (item.type === "website") {
+    // A card, not the live page: a background never takes the pointer, and
+    // a page per board behind every dialogue would be heavy.
+    return (
+      <div className="fw-mb-media rounded-md border border-fw-border bg-fw-panel overflow-hidden flex flex-col items-center justify-center gap-1.5 text-fw-muted" style={style}>
+        <Globe size={22} className="text-sky-400/80" />
+        <div className="max-w-full truncate px-3 font-mono text-[12px]">{item.url ? websiteLabel(item.url) : "Website"}</div>
+      </div>
+    );
+  }
+  if (item.type !== "video") return null;
   const thumb = mediaKind(item.url) === "youtube" ? youTubeThumbnail(item.url) : null;
   return (
     <div className="rounded-md bg-black overflow-hidden flex items-center justify-center" style={style}>
