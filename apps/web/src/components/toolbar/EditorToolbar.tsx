@@ -107,6 +107,14 @@ interface Ghost {
 }
 
 /**
+ * Keeps room at the right end of an editor's title bar for the docked tool
+ * menu, which draws itself over this spot (locations and documents).
+ */
+export function ToolbarDock() {
+  return <div aria-hidden="true" className="fw-etb-dock shrink-0 self-stretch" style={{ width: "var(--fw-etb-width, 0px)" }} />;
+}
+
+/**
  * The center view's tool menu (#165), drawn once for every editor at the top
  * center. On a switch between editors, the tools both share stay in place (or
  * glide to their new spot), the old editor's own tools fade out, the new
@@ -118,6 +126,7 @@ export function EditorToolbar() {
   const labels = useSettingsStore((s) => s.topBarLabels);
   const entries = useMemo(() => flatten(spec?.groups ?? []), [spec]);
   const empty = entries.length === 0;
+  const docked = !!spec?.docked;
 
   const hostRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -182,7 +191,7 @@ export function EditorToolbar() {
     if (bg && old.bar.width > 0) {
       bg.animate(
         [
-          { transform: `translateX(${old.bar.left - now.left}px)`, width: `${old.bar.width}px` },
+          { transform: `translate(${old.bar.left - now.left}px, ${old.bar.top - now.top}px)`, width: `${old.bar.width}px` },
           { transform: "none", width: `${now.width}px` },
         ],
         { duration: MOVE_MS, easing: EASE }
@@ -216,26 +225,45 @@ export function EditorToolbar() {
       row.classList.remove("fw-tb-measure");
       void row.offsetWidth;
       row.classList.remove("fw-tb-notrans");
-      setTooNarrow(natural > host.clientWidth - 24);
+      // Docked in a title bar, the name and its labels need most of the room.
+      const room = docked ? host.clientWidth * 0.6 : host.clientWidth - 24;
+      setTooNarrow(natural > room);
     };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(host);
     return () => observer.disconnect();
-  }, [labels, entries]);
+  }, [labels, entries, docked]);
+
+  // A docked bar tells the title bar how much room to keep free (ToolbarDock).
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const area = hostRef.current?.parentElement;
+    if (!row || !area) return;
+    if (!docked) {
+      area.style.removeProperty("--fw-etb-width");
+      return;
+    }
+    const apply = () => area.style.setProperty("--fw-etb-width", `${row.offsetWidth}px`);
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [docked, entries]);
 
   const compact = labels === "small" || (labels === "auto" && tooNarrow);
 
   return (
     <div
       ref={hostRef}
-      className="fw-editor-toolbar-host pointer-events-none absolute right-0 z-20 flex justify-center"
+      className={`fw-editor-toolbar-host pointer-events-none absolute right-0 z-20 flex ${docked ? "justify-end pr-3" : "justify-center"}`}
       style={{ top: spec?.top ?? 12, left: spec?.left ?? 0 }}
     >
       <div
         ref={barRef}
         className={`fw-editor-toolbar fw-draw-ignore relative ${empty ? "" : "pointer-events-auto"}`}
         data-empty={empty || undefined}
+        data-docked={docked || undefined}
         role="toolbar"
         aria-label="Tools"
       >

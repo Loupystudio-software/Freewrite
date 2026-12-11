@@ -27,6 +27,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { ReferenceSection } from "./ReferenceSection";
+import { ToolbarDock } from "../toolbar/EditorToolbar";
 import { useEditorToolbar, type ToolGroup, type ToolItem } from "../../features/toolbar/editorToolbar";
 import { WebsiteSection } from "./WebsiteSection";
 import { MusicScore } from "./MusicScore";
@@ -291,7 +292,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
       }
     );
   }
-  useEditorToolbar(toolGroups, { top: 56, left: showOutline ? 208 : 0 });
+  useEditorToolbar(toolGroups, { docked: true });
 
   return (
     <div className="fw-backdrop-tinted flex-1 flex flex-col h-full bg-fw-bg overflow-hidden select-text">
@@ -339,8 +340,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
               {allCollapsed ? "Expand All" : "Collapse All"}
             </span>
           </button>
-
-
+          <ToolbarDock />
         </div>
       </div>
 
@@ -497,7 +497,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
         )}
 
         {/* Document Page Canvas */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-14 pb-6">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
           <div className="max-w-4xl mx-auto space-y-4 pb-20">
             {document.sections.length === 0 ? (
               <div className="border border-dashed border-fw-border rounded-lg p-10 text-center">

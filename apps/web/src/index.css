@@ -1593,11 +1593,15 @@ fieldset:disabled :is(input, textarea, select) {
 
 /* Shared tool menu of the center view (#165). The frame fades away when the
    open editor has no tools; leaving tools fade where they stood. */
-.fw-editor-toolbar-host {
-  transition: top 220ms var(--fw-ease-out), left 220ms var(--fw-ease-out);
-}
 .fw-etb-frame {
-  transition: opacity 180ms ease;
+  transition: opacity 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+/* Docked in a title bar: part of the bar, no floating frame. */
+.fw-editor-toolbar[data-docked] .fw-etb-frame {
+  border-color: transparent;
+  box-shadow: none;
+  background-color: transparent;
+  backdrop-filter: none;
 }
 .fw-editor-toolbar[data-empty] .fw-etb-frame {
   opacity: 0;

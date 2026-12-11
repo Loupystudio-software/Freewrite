@@ -26,6 +26,7 @@ import {
 import { useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
 import { useEditorToolbar, type ToolGroup, type ToolItem, type ToolTone } from "../../features/toolbar/editorToolbar";
 import { ViewControls, zoomControls } from "../toolbar/ViewControls";
+import { ToolbarDock } from "../toolbar/EditorToolbar";
 import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
 import { snapToolItem } from "../canvas/NodeToolbar";
 import { playUiSound } from "../../features/audio/uiSounds";
@@ -510,7 +511,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
       }
     );
   }
-  useEditorToolbar(toolGroups, { top: editable ? 56 : 88, left: showLayers ? 208 : 0 });
+  useEditorToolbar(toolGroups, { docked: true });
 
   // V picks Select, like on a moodboard.
   useEffect(() => {
@@ -586,6 +587,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           </div>
         )}
 
+        <ToolbarDock />
       </div>
 
       {/* Main Editor Body */}

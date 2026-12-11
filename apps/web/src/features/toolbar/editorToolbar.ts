@@ -54,6 +54,8 @@ export interface ToolbarSpec {
   top: number;
   /** Width of a side panel at the left of the view (layers, outline): the bar centers over the rest. */
   left: number;
+  /** Docked at the right end of the editor's title bar (locations, documents) instead of floating at the top center. */
+  docked: boolean;
   groups: ToolGroup[];
 }
 
@@ -87,16 +89,17 @@ function describe(top: number, groups: ToolGroup[]): string {
  * every render with the current tools; the bar only redraws when something
  * visible changes. Pass null (or no groups) for an editor without tools.
  */
-export function useEditorToolbar(groups: ToolGroup[] | null, place: { top?: number; left?: number } = {}): void {
-  const top = place.top ?? 12;
-  const left = place.left ?? 0;
+export function useEditorToolbar(groups: ToolGroup[] | null, place: { top?: number; left?: number; docked?: boolean } = {}): void {
+  const docked = !!place.docked;
+  const top = docked ? 4 : place.top ?? 12;
+  const left = docked ? 0 : place.left ?? 0;
   const owner = useId();
   useLayoutEffect(() => {
     const kept = (groups ?? []).filter((g) => g.items.length > 0);
     for (const g of kept) for (const t of g.items) live.set(t.id, t);
-    const sig = owner + left + describe(top, kept);
+    const sig = owner + left + (docked ? "d" : "") + describe(top, kept);
     const state = useEditorToolbarStore.getState();
-    if (state.sig !== sig) useEditorToolbarStore.setState({ spec: { owner, top, left, groups: kept }, sig });
+    if (state.sig !== sig) useEditorToolbarStore.setState({ spec: { owner, top, left, docked, groups: kept }, sig });
   });
   const mounted = useRef(false);
   useLayoutEffect(() => {
