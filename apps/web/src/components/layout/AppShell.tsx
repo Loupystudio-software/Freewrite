@@ -1,3 +1,4 @@
+import { toggleFocusMode } from "../../features/focus/toggleFocus";
 import React, { useState, useEffect, useRef } from "react";
 import { TopBar } from "./TopBar";
 import { Sidebar } from "./Sidebar";
@@ -113,11 +114,9 @@ export function AppShell() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || e.key.toLowerCase() !== "f") return;
-      if (!useProjectStore.getState().project) return;
+      // Works on the welcome page too (issue #159).
       e.preventDefault();
-      const settings = useSettingsStore.getState();
-      playUiSound(settings.focusMode ? "foldOpen" : "foldClose");
-      settings.setFocusMode(!settings.focusMode);
+      toggleFocusMode();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);

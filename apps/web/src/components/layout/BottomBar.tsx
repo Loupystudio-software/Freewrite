@@ -1,3 +1,4 @@
+import { toggleFocusMode } from "../../features/focus/toggleFocus";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Project, ValidationIssue } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
@@ -198,15 +199,11 @@ export function BottomBar() {
  */
 function FocusToggle() {
   const focusMode = useSettingsStore((s) => s.focusMode);
-  const setFocusMode = useSettingsStore((s) => s.setFocusMode);
   const Icon = focusMode ? Minimize2 : Maximize2;
   const hint = focusMode ? "Leave focus: show the side panels" : "Focus: hide the side panels";
   return (
     <button
-      onClick={() => {
-        playUiSound(focusMode ? "foldOpen" : "foldClose");
-        setFocusMode(!focusMode);
-      }}
+      onClick={toggleFocusMode}
       aria-pressed={focusMode}
       aria-label="Focus"
       title={`${hint} (Ctrl+Shift+F)`}

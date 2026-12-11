@@ -18,7 +18,7 @@ export function ArtSlot({
   className?: string;
   fallback: React.ReactNode;
   onClick?: () => void;
-  onLoad?: () => void;
+  onLoad?: (e: React.SyntheticEvent<HTMLImageElement>) => void;
   title?: string;
 }) {
   const key = sources.join("|");
