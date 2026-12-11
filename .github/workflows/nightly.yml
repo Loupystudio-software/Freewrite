@@ -3,7 +3,8 @@ name: Nightly build
 # Publishes a GitHub pre-release tagged vMajor.Minor.WeeknN (e.g. v0.1.49n2: the
 # second nightly of ISO week 49). See scripts/version.cjs and scripts/release.cjs.
 # Release files (built by build.yml):
-#   freewrite.setup.exe, freewrite.portable.exe  Windows
+#   freewrite.setup.exe, freewrite.portable.exe  Windows (+ freewrite.update.exe
+#   for one-click updates)
 #   freewrite.dmg  macOS, freewrite.AppImage  Linux
 #   freewrite.tar.gz  the source code, run with start.sh / start.bat
 #
@@ -27,6 +28,7 @@ on:
       - ".github/workflows/beta.yml"
       - ".github/workflows/build.yml"
       - "apps/desktop/**"
+      - "apps/installer/**"
       - "scripts/version.cjs"
       - "scripts/release.cjs"
       - "start.sh"
