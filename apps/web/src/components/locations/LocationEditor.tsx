@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { toast } from "../../stores/feedbackStore";
 import { imageFileToData, MAX_MAP_IMAGE_SIDE } from "../../features/drawing/mediaFiles";
 import {
-  MousePointer,
+  MousePointer2,
   Square,
   Circle,
   Hexagon,
@@ -17,9 +17,6 @@ import {
   ArrowUp,
   ArrowDown,
   Trash2,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
   Grid,
   Layers,
   Check,
@@ -27,6 +24,12 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
+import { useEditorToolbar, type ToolGroup, type ToolItem, type ToolTone } from "../../features/toolbar/editorToolbar";
+import { ViewControls, zoomControls } from "../toolbar/ViewControls";
+import { ToolbarDock } from "../toolbar/EditorToolbar";
+import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
+import { snapToolItem } from "../canvas/NodeToolbar";
+import { playUiSound } from "../../features/audio/uiSounds";
 import type {
   Location,
   LocationElement,
@@ -421,37 +424,115 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     (a, b) => a.zIndex - b.zIndex
   );
 
-  const tools: Array<{
-    id: LocationTool;
-    label: string;
-    icon: React.ReactNode;
-  }> = [
-    { id: "select", label: "Select / Move", icon: <MousePointer size={15} /> },
-    { id: "zone_rect", label: "Rectangular Zone", icon: <Square size={15} /> },
-    { id: "zone_circle", label: "Circular Zone", icon: <Circle size={15} /> },
-    { id: "zone_polygon", label: "Polygon Zone", icon: <Hexagon size={15} /> },
-    { id: "path", label: "Path / Route", icon: <Spline size={15} /> },
-    { id: "spot", label: "Spot / Pin", icon: <MapPin size={15} /> },
-    { id: "link", label: "Link / Portal", icon: <Link2 size={15} /> },
+  // The shared tool menu (#165): Layers, Select, Add (shapes, pins, map), Snap / Grid.
+  const pickTool = (id: LocationTool) => {
+    playUiSound("select");
+    setDrawingPoints([]);
+    setActiveTool(id);
+  };
+  const shapeTool = (id: LocationTool, label: string, title: string, icon: React.ReactNode, tone: ToolTone): ToolItem => ({
+    id: `loc-${id}`,
+    label,
+    title,
+    icon,
+    tone,
+    variant: "button",
+    pressed: activeTool === id,
+    onClick: () => pickTool(id),
+  });
+  const toolGroups: ToolGroup[] = [
+    {
+      id: "view",
+      items: [
+        {
+          id: "side-panel",
+          label: "Layers",
+          title: showLayers ? "Hide the layer list" : "Show the layer list",
+          icon: <Layers size={12} />,
+          variant: "button",
+          pressed: showLayers,
+          onClick: () => setShowLayers((v) => !v),
+        },
+      ],
+    },
   ];
+  if (editable) {
+    toolGroups.push(
+      {
+        id: "pointer",
+        items: [
+          {
+            id: "select",
+            label: "Select",
+            title: "Select and move (V)",
+            shortcut: "V",
+            icon: <MousePointer2 size={14} />,
+            variant: "tool",
+            pressed: activeTool === "select",
+            onClick: () => pickTool("select"),
+          },
+        ],
+      },
+      {
+        id: "add",
+        label: "Add",
+        items: [
+          shapeTool("zone_rect", "Zone", "Rectangular zone", <Square size={12} />, "emerald"),
+          shapeTool("zone_circle", "Circle", "Circular zone", <Circle size={12} />, "emerald"),
+          shapeTool("zone_polygon", "Polygon", "Polygon zone: click each corner, double-click to finish", <Hexagon size={12} />, "emerald"),
+          shapeTool("path", "Path", "Path or route: click each point, double-click to finish", <Spline size={12} />, "sky"),
+          shapeTool("spot", "Spot", "Spot or pin", <MapPin size={12} />, "rose"),
+          shapeTool("link", "Portal", "Link or portal to another location, conversation or document", <Link2 size={12} />, "violet"),
+          {
+            id: "add-map",
+            label: "Map",
+            title: "Import a background map or concept art",
+            icon: <ImagePlus size={12} />,
+            tone: "teal",
+            variant: "button",
+            onClick: () => fileInputRef.current?.click(),
+          },
+        ],
+      },
+      {
+        id: "options",
+        items: [
+          snapToolItem(snapToGrid, () => setSnapToGrid((v) => !v), snapToGrid ? "Snap to the 20 px grid: on" : "Snap to the 20 px grid: off"),
+          {
+            id: "grid",
+            label: "Grid",
+            title: showGrid ? "Hide the grid" : "Show the grid",
+            icon: <Grid size={12} />,
+            variant: "button",
+            pressed: showGrid,
+            onClick: () => setShowGrid((v) => !v),
+          },
+        ],
+      }
+    );
+  }
+  useEditorToolbar(toolGroups, { docked: true });
+
+  // V picks Select, like on a moodboard.
+  useEffect(() => {
+    if (!editable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "v") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || t.closest("input, textarea, select"))) return;
+      e.preventDefault();
+      setDrawingPoints([]);
+      setActiveTool("select");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editable, setActiveTool]);
 
   return (
     <div className="fw-backdrop-tinted flex-1 flex flex-col h-full bg-fw-bg overflow-hidden select-none">
       {/* Location Top Bar */}
       <div className="h-11 bg-fw-panel border-b border-fw-border px-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <button
-            onClick={() => setShowLayers((v) => !v)}
-            className={`p-1.5 rounded text-xs transition-colors ${
-              showLayers
-                ? "bg-fw-bg text-fw-accent"
-                : "text-fw-muted hover:text-fw-text hover:bg-fw-bg"
-            }`}
-            title="Toggle Layer Navigator"
-          >
-            <Layers size={15} />
-          </button>
-
           {parentLoc && (
             <button
               onClick={() => openLocation(parentLoc.id)}
@@ -506,109 +587,18 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 shrink-0 text-xs">
-          <button
-            onClick={() => setShowGrid((v) => !v)}
-            className={`p-1.5 rounded border transition-colors ${
-              showGrid
-                ? "bg-fw-bg border-fw-accent/50 text-fw-accent"
-                : "border-fw-border text-fw-muted hover:text-fw-text"
-            }`}
-            title="Toggle Grid"
-          >
-            <Grid size={13} />
-          </button>
-          <button
-            onClick={() => setSnapToGrid((v) => !v)}
-            className={`px-2 py-1 rounded border text-[11px] transition-colors ${
-              snapToGrid
-                ? "bg-fw-bg border-fw-accent/50 text-fw-accent"
-                : "border-fw-border text-fw-muted hover:text-fw-text"
-            }`}
-            title="Snap to 20px Grid"
-          >
-            Snap
-          </button>
-          <div className="flex items-center bg-fw-bg border border-fw-border rounded">
-            <button
-              onClick={zoomOut}
-              className="p-1.5 text-fw-muted hover:text-fw-text"
-              title="Zoom Out (-)"
-            >
-              <ZoomOut size={13} />
-            </button>
-            <span className="px-2 text-[11px] text-fw-text font-mono">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              onClick={zoomIn}
-              className="p-1.5 text-fw-muted hover:text-fw-text"
-              title="Zoom In (+)"
-            >
-              <ZoomIn size={13} />
-            </button>
-            <button
-              onClick={() => {
-                setZoom(1);
-                setPan({ x: 80, y: 60 });
-              }}
-              className="p-1.5 text-fw-muted hover:text-fw-text border-l border-fw-border"
-              title="Reset View"
-            >
-              <RotateCcw size={12} />
-            </button>
-          </div>
-        </div>
+        <ToolbarDock />
       </div>
 
       {/* Main Editor Body */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Articy Tool Palette */}
-        <div className="w-11 bg-fw-panel border-r border-fw-border flex flex-col items-center py-2 gap-1.5 shrink-0">
-          {!editable && (
-            <span
-              className="w-8 h-8 flex items-center justify-center text-fw-muted"
-              title={fileLocked ? "Locked: only managers and the host can edit" : "Read-only: you can view but not edit"}
-            >
-              {fileLocked ? <Lock size={15} className="text-amber-400" /> : <Eye size={15} />}
-            </span>
-          )}
-          {editable && tools.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => {
-                setDrawingPoints([]);
-                setActiveTool(t.id);
-              }}
-              className={`w-8 h-8 rounded flex items-center justify-center transition-colors ${
-                activeTool === t.id
-                  ? "bg-fw-accent text-white shadow"
-                  : "text-fw-muted hover:text-fw-text hover:bg-fw-bg"
-              }`}
-              title={t.label}
-            >
-              {t.icon}
-            </button>
-          ))}
-
-          {editable && <div className="w-6 border-t border-fw-border my-1" />}
-
-          <button
-            hidden={!editable}
-            onClick={() => fileInputRef.current?.click()}
-            className="w-8 h-8 rounded flex items-center justify-center text-fw-muted hover:text-fw-text hover:bg-fw-bg transition-colors"
-            title="Import Background Map / Concept Art"
-          >
-            <ImagePlus size={15} />
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageUpload}
-            className="hidden"
-          />
-        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleImageUpload}
+          className="hidden"
+        />
 
         {/* Layer Navigator (Articy Z-Order) */}
         {showLayers && (
@@ -622,7 +612,7 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
             >
               {sortedElements.length === 0 ? (
                 <div className="text-[11px] text-fw-muted/60 text-center py-4 px-2">
-                  Use the left toolset to draw Zones, Paths, Spots, Links, or import a Map Image.
+                  Use the tools above to draw Zones, Paths, Spots, Portals, or import a Map Image.
                 </div>
               ) : (
                 [...sortedElements].reverse().map((el) => {
@@ -744,6 +734,13 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
             cursor: activeTool === "select" ? "default" : "crosshair",
           }}
         >
+          {!editable && <ReadOnlyBadge locked={fileLocked} />}
+          <ViewControls
+            controls={zoomControls(zoomIn, zoomOut, () => {
+              setZoom(1);
+              setPan({ x: 80, y: 60 });
+            }, "Reset view")}
+          />
           <OffscreenPings
             workspace={workspace}
             toScreen={(p) => ({ x: p.x * zoom + pan.x, y: p.y * zoom + pan.y })}

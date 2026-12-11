@@ -12,6 +12,7 @@ import { RelationshipGraphEditor } from "../relationships/RelationshipGraphEdito
 import { PROJECT_GRAPH_ID, useRelationshipStore } from "../../stores/relationshipStore";
 import { MessageSquarePlus, FileText, MapPin } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
+import { EditorToolbar } from "../toolbar/EditorToolbar";
 
 interface CanvasAreaProps {
   onNewConversation?: () => void;
@@ -19,7 +20,20 @@ interface CanvasAreaProps {
   onNewLocation?: () => void;
 }
 
-export function CanvasArea({
+/**
+ * The center view, with the shared tool menu above whichever editor is open
+ * (#165): it outlives the editors so it can animate from one's tools to the next.
+ */
+export function CanvasArea(props: CanvasAreaProps) {
+  return (
+    <div className="flex-1 relative flex min-w-0 min-h-0 overflow-hidden">
+      <CenterView {...props} />
+      <EditorToolbar />
+    </div>
+  );
+}
+
+function CenterView({
   onNewConversation,
   onNewDocument,
   onNewLocation,

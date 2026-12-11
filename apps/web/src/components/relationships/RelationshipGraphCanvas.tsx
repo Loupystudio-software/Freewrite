@@ -9,6 +9,7 @@ import {
   type RelationshipStyle,
 } from "@freewrite/core";
 import { isMotionReduced } from "../../features/motion/motion";
+import { ViewControls, zoomControls } from "../toolbar/ViewControls";
 import { KIND_COLORS } from "../../features/relationships/relationships";
 
 // Obsidian-style graph: nodes pushed apart, links pulling them together,
@@ -171,6 +172,17 @@ export function RelationshipGraphCanvas({
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [preview]);
+
+  // Zoom buttons (#165): around the view's center, like the dialogue canvas's.
+  const zoomBy = (f: number) => {
+    autoFit.current = false;
+    const cx = size.w / 2;
+    const cy = size.h / 2;
+    setView((v) => {
+      const k = Math.min(4, Math.max(0.15, v.k * f));
+      return { k, x: cx - ((cx - v.x) / v.k) * k, y: cy - ((cy - v.y) / v.k) * k };
+    });
+  };
 
   const neighbors = useMemo(() => {
     const out = new Map<string, Set<string>>();
@@ -387,18 +399,17 @@ export function RelationshipGraphCanvas({
         </g>
       </svg>
       {!preview && (
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => {
-            autoFit.current = true;
-            fit();
-          }}
-          className="absolute bottom-3 right-3 rounded border border-fw-border bg-fw-panel/90 px-2 py-1 text-[11px] text-fw-muted hover:text-fw-text"
-          title="Fit the graph in view"
-        >
-          Fit
-        </button>
+        <ViewControls
+          controls={zoomControls(
+            () => zoomBy(1.2),
+            () => zoomBy(1 / 1.2),
+            () => {
+              autoFit.current = true;
+              fit();
+            },
+            "Fit the graph in view"
+          )}
+        />
       )}
     </div>
   );
