@@ -24,6 +24,7 @@ import { moodboardColor, type Moodboard, type MoodboardFrame, type MoodboardItem
 import {
   Eraser,
   Film,
+  Globe,
   Hand,
   Highlighter,
   Image as ImageIcon,
@@ -54,9 +55,12 @@ import { CanvasLockButton, MinimapIcon } from "../canvas/CanvasControlIcons";
 import { addTempStroke, useTempPen } from "../../features/drawing/tempInk";
 import { TempInkLayer } from "../drawing/TempInkLayer";
 import { giphyMediaUrl } from "../../features/richtext/markdownInline";
+import { normalizeWebsiteUrl } from "../../features/embeds/websiteEmbed";
 import { useShallow } from "zustand/react/shallow";
 
-const NODE_TYPE: Record<MoodboardItemType, string> = { note: "mbNote", image: "mbImage", video: "mbVideo" };
+const NODE_TYPE: Record<MoodboardItemType, string> = { note: "mbNote", image: "mbImage", video: "mbVideo", website: "mbWebsite" };
+/** A new website node: a laptop-ish page (#163). */
+const WEBSITE_SIZE = { width: 640, height: 420 };
 const nodeTypes = { ...moodboardNodeTypes, frame: FrameNodeComponent };
 const NOTE_SIZE = { width: 200, height: 160 };
 const MEDIA_SIDE = 360;
@@ -80,6 +84,7 @@ const TOOLS: (ToolDef | "sep")[] = [
   { tool: "note", label: "Note", key: "N", icon: <StickyNote size={16} /> },
   { tool: "image", label: "Picture", key: "I", icon: <ImageIcon size={16} /> },
   { tool: "video", label: "Video", key: "M", icon: <Film size={16} /> },
+  { tool: "website", label: "Website", key: "W", icon: <Globe size={16} /> },
 ];
 
 function typingInField(target: EventTarget | null): boolean {
@@ -168,6 +173,7 @@ function Inner({ board }: { board: Moodboard }) {
   const workspace = `mood:${board.id}`;
   const [editRequest, setEditRequest] = useState<string | null>(null);
   const [videoAt, setVideoAt] = useState<{ x: number; y: number } | null>(null);
+  const [websiteAt, setWebsiteAt] = useState<{ x: number; y: number } | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const imageAt = useRef<{ x: number; y: number } | null>(null);
   const entering = useRef<Set<string>>(new Set());
@@ -181,7 +187,8 @@ function Inner({ board }: { board: Moodboard }) {
   useEffect(() => {
     if (dragging.current) return;
     const sel = selectedRef.current;
-    const items = [...board.items].sort((a, b) => a.z - b.z);
+    // Kinds from a newer Freewrite (synced live, so never schema-checked) are skipped.
+    const items = board.items.filter((i) => NODE_TYPE[i.type]).sort((a, b) => a.z - b.z);
     setNodes([
       ...frameNodes(board, sel),
       ...items.map((i) => itemNode(i, sel.has(i.id), editable, entering.current.has(i.id))),
@@ -398,7 +405,7 @@ function Inner({ board }: { board: Moodboard }) {
   );
 
   const addUrl = useCallback(
-    async (link: string, at: { x: number; y: number }): Promise<boolean> => {
+    async (link: string, at: { x: number; y: number }, pages = true): Promise<boolean> => {
       // A Giphy page link becomes the GIF itself.
       const url = giphyMediaUrl(link.trim()) ?? link;
       const kind = mediaKind(url);
@@ -416,6 +423,15 @@ function Inner({ board }: { board: Moodboard }) {
         addItem("video", at, { url, size: videoSize(natural?.width, natural?.height) });
         return true;
       }
+      // Any other web address becomes a live page (#163). Only full http(s)
+      // links: a pasted "example.com" in a sentence stays a note.
+      if (pages && /^https?:\/\/\S+$/i.test(link.trim())) {
+        const page = normalizeWebsiteUrl(link);
+        if (page) {
+          addItem("website", at, { url: page, size: WEBSITE_SIZE });
+          return true;
+        }
+      }
       return false;
     },
     [addItem]
@@ -430,6 +446,16 @@ function Inner({ board }: { board: Moodboard }) {
       });
     },
     [addImageFile, addVideoFile]
+  );
+
+  const addWebsite = useCallback(
+    (raw: string, at: { x: number; y: number }): boolean => {
+      const url = normalizeWebsiteUrl(raw);
+      if (!url) return false;
+      addItem("website", at, { url, size: WEBSITE_SIZE });
+      return true;
+    },
+    [addItem]
   );
 
   const onConnect = useCallback(
@@ -604,6 +630,9 @@ function Inner({ board }: { board: Moodboard }) {
       } else if (activeTool === "video") {
         setVideoAt(at);
         setTool("select");
+      } else if (activeTool === "website") {
+        setWebsiteAt(at);
+        setTool("select");
       }
     },
     [activeTool, addNote, screenToFlowPosition, setTool]
@@ -615,7 +644,7 @@ function Inner({ board }: { board: Moodboard }) {
       if (typingInField(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!wrapperRef.current?.isConnected) return;
       const k = e.key.toLowerCase();
-      const map: Record<string, MoodboardTool> = { v: "select", h: "hand", d: "draw", e: "eraser", a: "link", n: "note", i: "image", m: "video" };
+      const map: Record<string, MoodboardTool> = { v: "select", h: "hand", d: "draw", e: "eraser", a: "link", n: "note", i: "image", m: "video", w: "website" };
       let next = map[k];
       if (k === "d" && e.shiftKey) next = "highlight";
       if (k === "escape") next = "select";
@@ -630,6 +659,10 @@ function Inner({ board }: { board: Moodboard }) {
         }
         if (next === "video") {
           setVideoAt(viewCenter());
+          setTool("select");
+        }
+        if (next === "website") {
+          setWebsiteAt(viewCenter());
           setTool("select");
         }
         return;
@@ -719,6 +752,23 @@ function Inner({ board }: { board: Moodboard }) {
         className={`fw-moodboard fw-mb-tool-${activeTool} w-full h-full relative`}
         onPointerMove={(e) => reportCursor(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }))}
         onPointerLeave={() => reportCursor(workspace, null)}
+        onPointerDownCapture={(e) => {
+          // While a button is held (drag, resize, selection box), pages and
+          // players can't take the pointer: a node selected by this very press
+          // goes live under the cursor, and its frame would swallow the drag
+          // and the release (#162, #163). Presses on a player itself pass.
+          if ((e.target as HTMLElement).tagName === "VIDEO") return;
+          const el = wrapperRef.current;
+          if (!el) return;
+          el.classList.add("fw-mb-pointer-busy");
+          const done = () => {
+            el.classList.remove("fw-mb-pointer-busy");
+            window.removeEventListener("pointerup", done, true);
+            window.removeEventListener("pointercancel", done, true);
+          };
+          window.addEventListener("pointerup", done, true);
+          window.addEventListener("pointercancel", done, true);
+        }}
         onPointerDown={(e) =>
           reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }), e.button === 2 ? "context" : "click")
         }
@@ -832,7 +882,7 @@ function Inner({ board }: { board: Moodboard }) {
               <div className="text-sm font-medium mb-1">An empty moodboard</div>
               <div className="text-xs opacity-70">
                 {editable
-                  ? "Draw with D, double-click for a note, or drop and paste pictures and video links."
+                  ? "Draw with D, double-click for a note, or drop and paste pictures, videos and web links."
                   : tempPen
                   ? "Nothing here yet. Your temporary pen (D) shows to others for a short while."
                   : "Nothing here yet."}
@@ -855,6 +905,10 @@ function Inner({ board }: { board: Moodboard }) {
               }
               if (t === "video") {
                 setVideoAt(viewCenter());
+                return;
+              }
+              if (t === "website") {
+                setWebsiteAt(viewCenter());
                 return;
               }
               setTool(t);
@@ -894,13 +948,23 @@ function Inner({ board }: { board: Moodboard }) {
           <VideoDialog
             onClose={() => setVideoAt(null)}
             onUrl={async (url) => {
-              const ok = await addUrl(url, videoAt);
+              const ok = await addUrl(url, videoAt, false);
               if (ok) setVideoAt(null);
               else toast("That link isn't a video Freewrite can play: use YouTube or a direct .mp4/.webm link.", "warning");
             }}
             onFile={(file) => {
               void addVideoFile(file, videoAt);
               setVideoAt(null);
+            }}
+          />
+        )}
+
+        {websiteAt && (
+          <WebsiteDialog
+            onClose={() => setWebsiteAt(null)}
+            onUrl={(url) => {
+              if (addWebsite(url, websiteAt)) setWebsiteAt(null);
+              else toast("That doesn't look like a web address.", "error");
             }}
           />
         )}
@@ -1117,6 +1181,53 @@ function VideoDialog({ onClose, onUrl, onFile }: { onClose: () => void; onUrl: (
               if (f) onFile(f);
             }}
           />
+        </form>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/** Asks for the address of a new website node (#163). */
+function WebsiteDialog({ onClose, onUrl }: { onClose: () => void; onUrl: (url: string) => void }) {
+  const [url, setUrl] = useState("");
+  return createPortal(
+    <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
+      <div className="fw-modal-panel w-96 rounded border border-fw-border bg-fw-panel shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-fw-border">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-fw-text">
+            <Globe size={14} className="text-fw-accent" /> Add a website
+          </div>
+          <button onClick={onClose} className="text-fw-muted hover:text-fw-text" aria-label="Close">
+            <X size={15} />
+          </button>
+        </div>
+        <form
+          className="p-4 space-y-3 text-xs"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (url.trim()) onUrl(url.trim());
+          }}
+        >
+          <div>
+            <label className="block text-fw-muted mb-1">Web address</label>
+            <input
+              autoFocus
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://example.com"
+              spellCheck={false}
+              className="w-full rounded border border-fw-border bg-fw-bg px-2.5 py-1.5 font-mono text-fw-text focus:outline-none focus:border-fw-accent"
+            />
+            <div className="mt-1.5 text-[10px] text-fw-muted">
+              The page shows live on the board. Sites that refuse to be embedded show a link card instead.
+            </div>
+          </div>
+          <div className="flex justify-end pt-1">
+            <button type="submit" disabled={!url.trim()} className="rounded bg-fw-accent px-3 py-1.5 font-medium text-white hover:bg-fw-accent-hover disabled:opacity-50">
+              Add website
+            </button>
+          </div>
         </form>
       </div>
     </div>,

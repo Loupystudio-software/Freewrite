@@ -7,7 +7,8 @@ import { z } from "zod";
 
 const PointSchema = z.object({ x: z.number(), y: z.number() });
 
-export const MoodboardItemTypeSchema = z.enum(["note", "image", "video"]);
+/** "website" (#163) is a live web page, the same embed as a GDD Website section. */
+export const MoodboardItemTypeSchema = z.enum(["note", "image", "video", "website"]);
 export type MoodboardItemType = z.infer<typeof MoodboardItemTypeSchema>;
 
 export const MoodboardItemSchema = z.object({
@@ -18,7 +19,7 @@ export const MoodboardItemSchema = z.object({
   size: z.object({ width: z.number().positive(), height: z.number().positive() }),
   /** Note text (Markdown), or a caption for pictures and videos. */
   text: z.string().default(""),
-  /** Picture or video source: http(s) URL or data: URL. */
+  /** Picture or video source (http(s) URL or data: URL), or a website's address. */
   url: z.string().default(""),
   /** Note color, from MOODBOARD_COLORS; null = default. */
   color: z.string().nullable().default(null),
@@ -81,7 +82,12 @@ export const MoodboardSchema = z.object({
   id: z.string().uuid(),
   title: z.string().min(1),
   description: z.string().default(""),
-  items: z.array(MoodboardItemSchema).default([]),
+  // Items of a kind this version doesn't know (made by a newer Freewrite) are
+  // dropped rather than failing the whole project.
+  items: z.preprocess(
+    (v) => (Array.isArray(v) ? v.filter((it) => MoodboardItemTypeSchema.safeParse((it as { type?: unknown })?.type).success) : v),
+    z.array(MoodboardItemSchema)
+  ).default([]),
   links: z.array(MoodboardLinkSchema).default([]),
   strokes: z.array(MoodboardStrokeSchema).default([]),
   frames: z.array(MoodboardFrameSchema).default([]),

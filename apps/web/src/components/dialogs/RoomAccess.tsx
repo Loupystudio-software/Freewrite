@@ -86,6 +86,21 @@ export function RoomAccess({ room }: { room: RoomInfo }) {
           People already in the room stay connected.
         </p>
       </div>
+
+      <label className="flex items-start gap-2 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={room.listed}
+          onChange={(e) => collaborationManager.setRoomListed(e.target.checked)}
+          className="mt-0.5 accent-[rgb(var(--fw-accent))]"
+        />
+        <span>
+          <span className="text-fw-text">Show in the server's room list</span>
+          <span className="block text-[10px] text-fw-muted/80">
+            Off: people need the room name to join (a private room).
+          </span>
+        </span>
+      </label>
     </div>
   );
 }

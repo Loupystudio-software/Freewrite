@@ -14,6 +14,7 @@ export function MoodboardInspector({ board, project }: { board: Moodboard; proje
     ["Notes", count("note")],
     ["Pictures", count("image")],
     ["Videos", count("video")],
+    ["Websites", count("website")],
     ["Drawings", board.strokes.length],
     ["Links", board.links.length],
   ];
@@ -71,8 +72,8 @@ export function MoodboardInspector({ board, project }: { board: Moodboard; proje
       <hr className="border-fw-border" />
       <div className="text-[11px] text-fw-muted/80 leading-relaxed space-y-1">
         <div className="font-semibold text-fw-muted">Shortcuts</div>
-        <div>V select · H hand · D draw · Shift+D highlighter · E eraser · A link · N note · I picture · M video</div>
-        <div>Double-click empty space for a note. Paste or drop pictures and video links. [ and ] change the stacking order.</div>
+        <div>V select · H hand · D draw · Shift+D highlighter · E eraser · A link · N note · I picture · M video · W website</div>
+        <div>Double-click empty space for a note. Paste or drop pictures, videos and web links. [ and ] change the stacking order.</div>
       </div>
     </div>
   );

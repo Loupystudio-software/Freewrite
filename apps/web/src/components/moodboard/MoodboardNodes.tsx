@@ -1,7 +1,7 @@
 import React, { createContext, memo, useContext, useEffect, useRef, useState } from "react";
 import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, type NodeProps } from "@xyflow/react";
 import { moodboardColor, type MoodboardItem, type MoodboardStroke } from "@freewrite/core";
-import { Film, Image as ImageIcon } from "lucide-react";
+import { Film, Globe, Image as ImageIcon, RotateCw } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { MarkdownRenderer } from "../documents/markdownRenderer";
@@ -10,6 +10,9 @@ import { openEntityLink } from "../documents/entityLinks";
 import { StrokeSvg, strokeBox } from "../drawing/StrokeSvg";
 import { mediaKind, VIDEO_MIN_SIDE } from "../../features/drawing/drawing";
 import { youTubeEmbed } from "../../features/drawing/mediaFiles";
+import { normalizeWebsiteUrl, websiteLabel } from "../../features/embeds/websiteEmbed";
+import { OpenButton, useWebsiteView, WebsiteBody } from "../documents/WebsiteSection";
+import { toast } from "../../stores/feedbackStore";
 
 /** What every moodboard node needs from the editor around it. */
 export interface BoardContextValue {
@@ -267,6 +270,118 @@ export const VideoItemNode = memo(function VideoItemNode({ data, selected }: Nod
   );
 });
 
+/** Smallest box a website node can be resized to. */
+export const WEBSITE_NODE_MIN = { width: 220, height: 150 };
+
+/**
+ * A live web page (#163), with the same embed as a document Website section.
+ * Like a video, the page only takes the pointer once the node is selected.
+ */
+export const WebsiteItemNode = memo(function WebsiteItemNode({ data, selected }: NodeProps) {
+  const { item } = data as ItemNodeData;
+  const { boardId, linking, readOnly } = useContext(BoardContext);
+  const patch = useMoodboardStore((s) => s.patch);
+  const view = useWebsiteView(item.url);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [draft, setDraft] = useState(item.url);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) setDraft(item.url);
+  }, [item.url, editing]);
+  const live = selected && !linking;
+  const canEdit = live && !readOnly;
+
+  const commit = () => {
+    setEditing(false);
+    const next = draft.trim();
+    if (!next || next === item.url) {
+      setDraft(item.url);
+      return;
+    }
+    const url = normalizeWebsiteUrl(next);
+    if (!url) {
+      toast("That doesn't look like a web address.", "error");
+      setDraft(item.url);
+      return;
+    }
+    setDraft(url);
+    if (url !== item.url) patch(boardId, "items", { [item.id]: { url } });
+  };
+
+  return (
+    <div className={`fw-mb-media fw-mb-website relative h-full w-full rounded-md ${selected ? "fw-mb-selected" : ""}`}>
+      <LinkHandles />
+      <div className="flex h-full w-full flex-col overflow-hidden rounded-md border border-fw-border bg-fw-panel">
+        <div className="flex h-7 shrink-0 items-center gap-1 border-b border-fw-border/60 bg-fw-bg/60 px-2 text-[11px] text-fw-muted">
+          <Globe size={12} className="shrink-0 text-sky-400" />
+          {canEdit ? (
+            <input
+              value={draft}
+              onChange={(e) => {
+                setEditing(true);
+                setDraft(e.target.value);
+              }}
+              onFocus={() => setEditing(true)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                if (e.key === "Escape") {
+                  setDraft(item.url);
+                  setEditing(false);
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              placeholder="https://example.com"
+              spellCheck={false}
+              className="nodrag nopan min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 font-mono text-[11px] text-fw-text focus:bg-fw-bg focus:outline-none"
+            />
+          ) : (
+            <span className="min-w-0 flex-1 truncate px-1 font-mono" title={view.url ?? undefined}>
+              {view.url ? websiteLabel(view.url) : "No address"}
+            </span>
+          )}
+          {live && view.framed && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setReloadKey((k) => k + 1);
+              }}
+              className="nodrag shrink-0 rounded p-1 hover:bg-fw-panel hover:text-fw-text"
+              title="Reload the page"
+            >
+              <RotateCw size={11} />
+            </button>
+          )}
+          {live && view.url && (
+            <span className="nodrag shrink-0">
+              <OpenButton url={view.url} />
+            </span>
+          )}
+        </div>
+        <div className={`min-h-0 flex-1 ${live ? "nodrag nowheel" : ""}`}>
+          <WebsiteBody
+            view={view}
+            title={item.text}
+            reloadKey={reloadKey}
+            interactive={live}
+            emptyHint={readOnly ? "No website set yet." : "Select this node and type a web address above."}
+          />
+        </div>
+      </div>
+      {live && (
+        <div className="fw-mb-video-grip absolute -top-6 left-4 right-4 h-5 flex items-center justify-center gap-1 rounded-t-md text-[10px] text-fw-muted cursor-move">
+          {readOnly ? "drag here to move" : "drag here to move · drag the edges to resize"}
+        </div>
+      )}
+      {/* Last, so the handles sit above the page. */}
+      <ItemResizer item={item} selected={selected} minWidth={WEBSITE_NODE_MIN.width} minHeight={WEBSITE_NODE_MIN.height} />
+      <Caption item={item} />
+    </div>
+  );
+});
+
 export const StrokeNode = memo(function StrokeNode({ data, selected }: NodeProps) {
   const { stroke } = data as StrokeNodeData;
   return <StrokeSvg stroke={stroke} box={strokeBox(stroke)} selected={selected} />;
@@ -276,5 +391,6 @@ export const moodboardNodeTypes = {
   mbNote: NoteItemNode,
   mbImage: ImageItemNode,
   mbVideo: VideoItemNode,
+  mbWebsite: WebsiteItemNode,
   mbStroke: StrokeNode,
 };

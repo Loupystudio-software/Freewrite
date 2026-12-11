@@ -22,6 +22,7 @@
     "test:locations": "pnpm --filter @freewrite/core build && node ./scripts/test-locations-sync.cjs",
     "test:relationships": "pnpm --filter @freewrite/core build && node ./scripts/test-relationships.cjs",
     "test:layout": "pnpm --filter @freewrite/core build && node ./scripts/test-auto-layout.cjs",
+    "test:rooms": "pnpm --filter @freewrite/server build && node --experimental-strip-types --no-warnings ./scripts/test-room-list.cjs",
     "test:keepalive": "pnpm --filter @freewrite/server build && node ./scripts/test-keepalive.cjs",
     "test:secure": "pnpm --filter @freewrite/server build && node ./scripts/test-secure-hosting.cjs",
     "test:lua": "pnpm --filter @freewrite/core build && node ./scripts/test-lua-engine.cjs && node ./scripts/test-lua-wizard.cjs && node ./scripts/test-lua-builtins.cjs && node ./scripts/test-lua-extensions.cjs",

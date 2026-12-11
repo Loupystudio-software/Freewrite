@@ -236,16 +236,20 @@ async function startCollabServer(requestedPort, options = {}) {
     fs.mkdirSync(dataDir, { recursive: true });
   }
 
+  const policy = createRoomPolicy(Y, { version: FREEWRITE_VERSION });
   const server = Server.configure({
     port,
-    ...createRoomPolicy(Y, { version: FREEWRITE_VERSION }),
-    async onRequest({ request, response }) {
+    ...policy,
+    async onRequest(data) {
+      const { request, response } = data;
       if (request.url === PROBE_PATH && probeToken) {
         response.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
         response.end(probeToken);
         // Rejecting with nothing stops Hocuspocus's default "OK" answer.
         throw null;
       }
+      // The room list (issue #142).
+      await policy.onRequest(data);
     },
     async onLoadDocument(data) {
       const safeName = data.documentName.replace(/[^a-zA-Z0-9_-]/g, "_");
