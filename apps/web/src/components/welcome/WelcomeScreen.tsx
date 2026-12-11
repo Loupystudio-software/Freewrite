@@ -15,8 +15,6 @@ import {
   Download,
   Pencil,
   NotebookPen,
-  Maximize2,
-  Minimize2,
 } from "lucide-react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
@@ -33,7 +31,6 @@ import { WelcomeIntro, takeIntro, INTRO_DELAY_S } from "./WelcomeIntro";
 import { MascotBurstLayer, type MascotBurstHandle } from "./MascotBurstLayer";
 import { QuickNotes } from "./QuickNotes";
 import { useQuickNotes } from "../../features/welcome/quickNotes";
-import { toggleFocusMode } from "../../features/focus/toggleFocus";
 
 interface Props {
   onNewProject: () => void;
@@ -402,12 +399,11 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
 
       {/* Focus: logo top left, the buttons on its right. */}
       {focusMode && (
-        <div className="absolute top-5 left-6 right-28 flex items-center gap-6 flex-wrap">
+        <div className="absolute top-5 left-6 right-6 flex items-center gap-6 flex-wrap">
           <WelcomeLogo theme={theme} small />
           <WelcomeActions onNewProject={onNewProject} onOpenCollaboration={onOpenCollaboration} />
         </div>
       )}
-      <WelcomeFocusToggle focusMode={focusMode} />
 
       <UserName />
 
@@ -465,27 +461,6 @@ function WelcomeActions({ onNewProject, onOpenCollaboration }: Props) {
                 Join a session
               </button>
             </div>
-  );
-}
-
-/** The welcome page has no bottom bar, so Focus gets its own toggle (top right). */
-function WelcomeFocusToggle({ focusMode }: { focusMode: boolean }) {
-  const Icon = focusMode ? Minimize2 : Maximize2;
-  const hint = focusMode ? "Leave focus: show recent files, pinned and collaborators" : "Focus: hide the side panels";
-  return (
-    <button
-      type="button"
-      onClick={toggleFocusMode}
-      aria-pressed={focusMode}
-      aria-label="Focus"
-      title={`${hint} (Ctrl+Shift+F)`}
-      className={`fw-focus-toggle fw-welcome-focus-toggle absolute top-4 right-4 flex items-center px-2 py-1 rounded text-xs bg-fw-panel/70 border border-fw-border backdrop-blur-sm shadow-sm transition-colors ${
-        focusMode ? "text-fw-accent hover:text-fw-accent-hover" : "text-fw-muted hover:text-fw-text"
-      }`}
-    >
-      <Icon key={String(focusMode)} size={13} className="fw-pop-in" />
-      <span className="fw-focus-label">Focus</span>
-    </button>
   );
 }
 
