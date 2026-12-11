@@ -66,7 +66,7 @@ By making a contribution to this project, I certify that:
 
 ## 2. Sign the CLA (once)
 
-The [Contributor License Agreement](CLA.md) lets the project keep its options open: you keep the copyright in your work, and you give Loupystudio, the maintainer, a broad license to use it, including the right to offer Freewrite under other licenses later. In return, the CLA commits that your contribution will always stay available under the GPL or another open source license.
+The [Contributor License Agreement](CLA.md) lets the project keep its options open: you keep the copyright in your work, and you give Loupystudio software, the maintainer, a broad license to use it, including the right to offer Freewrite under other licenses later. In return, the CLA commits that your contribution will always stay available under the GPL or another open source license.
 
 On your first pull request, a bot posts a comment asking you to sign. Reply with this exact comment:
 
