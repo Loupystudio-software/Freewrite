@@ -1269,10 +1269,15 @@ fieldset:disabled :is(input, textarea, select) {
 @media (max-width: 1150px), (max-height: 560px) {
   .fw-mascot-lean { display: none; }
 }
-.fw-mascot {
+.fw-mascot-body {
+  position: relative;
   display: block;
+  height: 100%;
   transform-origin: 50% 100%;
   animation: fw-mascot-idle 4.2s ease-in-out infinite;
+}
+.fw-mascot {
+  display: block;
   filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.4));
   transition: filter 300ms ease;
 }
@@ -1282,9 +1287,11 @@ fieldset:disabled :is(input, textarea, select) {
 [data-theme-mode="light"] .fw-mascot { filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.18)); }
 [data-theme="frutiger"] .fw-mascot { filter: drop-shadow(0 0 18px rgb(255 255 255 / 0.9)) drop-shadow(0 8px 12px rgb(14 165 233 / 0.35)); }
 [data-theme="gradients"] .fw-mascot { filter: drop-shadow(0 0 22px rgb(139 92 246 / 0.45)); }
-[data-theme="minimalist"] .fw-mascot { filter: none; animation: none; }
+[data-theme="minimalist"] .fw-mascot { filter: none; }
+[data-theme="minimalist"] .fw-mascot-body { animation: none; }
 [data-theme="focused"] .fw-mascot { filter: sepia(0.3) saturate(0.85) drop-shadow(0 8px 12px rgb(0 0 0 / 0.4)); }
-[data-theme="pc98"] .fw-mascot { image-rendering: pixelated; filter: none; animation-timing-function: steps(2); }
+[data-theme="pc98"] .fw-mascot { image-rendering: pixelated; filter: none; }
+[data-theme="pc98"] .fw-mascot-body { animation-timing-function: steps(2); }
 
 /* Logo mark: one PNG per theme in public/welcome/, a slow shimmer on hover. */
 .fw-logo-mark {
@@ -1489,3 +1496,93 @@ fieldset:disabled :is(input, textarea, select) {
   opacity: 1;
   margin-left: 0.25rem;
 }
+
+/* Welcome page focus mode (issue #159): panels fold (shared .fw-focus-panel),
+   the logo and buttons move to the top left, quick notes and Freewrite-chan
+   grow. The switch morphs with a view transition (features/focus/toggleFocus.ts). */
+.fw-welcome .fw-welcome-logo { view-transition-name: fw-welcome-logo; }
+.fw-welcome .fw-welcome-actions { view-transition-name: fw-welcome-actions; }
+.fw-welcome .fw-welcome-hint { view-transition-name: fw-welcome-hint; }
+.fw-welcome .fw-quick-notes { view-transition-name: fw-quick-notes; }
+.fw-welcome .fw-mascot-lean { view-transition-name: fw-mascot; }
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--fw-ease-out);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  height: 100%;
+}
+/* Moved pieces keep their place instead of replaying their entrance. */
+.fw-welcome[data-toggled] :is(.fw-logo-mark, .fw-logo-word, .fw-welcome-rise) { animation: none; }
+
+.fw-welcome-focus-toggle { z-index: 47; }
+.fw-welcome-focus-toggle .fw-focus-label { margin-left: 0; }
+.fw-welcome-focus-toggle:hover .fw-focus-label,
+.fw-welcome-focus-toggle:focus-visible .fw-focus-label,
+.fw-welcome-focus-toggle[aria-pressed="true"] .fw-focus-label { max-width: 4rem; opacity: 1; margin-left: 0.3rem; }
+
+.fw-welcome[data-focus] .fw-quick-notes { width: 46rem; }
+.fw-welcome[data-focus] .fw-quick-notes-body { height: min(22rem, 42vh); }
+
+.fw-welcome[data-focus] .fw-mascot-lean {
+  right: -1%;
+  height: 100%;
+  bottom: -17%;
+  transition: translate 450ms var(--fw-ease-spring), scale 450ms var(--fw-ease-spring);
+  transform-origin: 50% 100%;
+}
+/* Hover: she rises into view and steps closer. */
+.fw-welcome[data-focus] .fw-mascot-lean:hover { translate: 0 -17%; scale: 1.08; }
+.fw-welcome[data-focus] .fw-mascot-lean:active { scale: 1.04; }
+
+/* Shine: a gradient sweep clipped to her sprite, colored by the theme. */
+.fw-mascot-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  -webkit-mask: var(--fw-mascot-src) center / 100% 100% no-repeat;
+  mask: var(--fw-mascot-src) center / 100% 100% no-repeat;
+  background: var(--fw-shine-gradient);
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  mix-blend-mode: var(--fw-shine-blend, screen);
+  transition: opacity 300ms ease;
+}
+.fw-welcome[data-focus] .fw-mascot-lean:hover .fw-mascot-shine {
+  opacity: 1;
+  animation: fw-mascot-shine 2.2s ease-in-out infinite;
+}
+@keyframes fw-mascot-shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+[data-reduced-motion] .fw-welcome[data-focus] .fw-mascot-lean:hover .fw-mascot-shine {
+  animation: none;
+  background-position: 50% 0;
+}
+:root {
+  --fw-shine-gradient: linear-gradient(115deg, transparent 35%, rgb(var(--fw-accent) / 0.70) 45%, rgb(236 72 153 / 0.60) 52%, rgb(255 255 255 / 0.65) 56%, transparent 66%);
+}
+[data-theme="daylight"] {
+  --fw-shine-gradient: linear-gradient(115deg, transparent 35%, rgb(251 191 36 / 0.70) 45%, rgb(251 113 133 / 0.60) 52%, rgb(255 255 255 / 0.80) 56%, transparent 66%);
+  --fw-shine-blend: soft-light;
+}
+[data-theme="frutiger"] {
+  --fw-shine-gradient: linear-gradient(115deg, transparent 32%, rgb(125 211 252 / 0.75) 42%, rgb(255 255 255 / 0.80) 50%, rgb(134 239 172 / 0.70) 58%, transparent 68%);
+}
+[data-theme="gradients"] {
+  --fw-shine-gradient: linear-gradient(115deg, transparent 30%, rgb(139 92 246 / 0.75) 40%, rgb(236 72 153 / 0.70) 50%, rgb(34 211 238 / 0.70) 60%, transparent 70%);
+}
+[data-theme="minimalist"] {
+  --fw-shine-gradient: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / 0.60) 50%, transparent 60%);
+}
+[data-theme="focused"] {
+  --fw-shine-gradient: linear-gradient(115deg, transparent 36%, rgb(253 186 116 / 0.60) 48%, rgb(254 243 199 / 0.55) 54%, transparent 64%);
+}
+/* PC-98: hard color bands that tick along instead of gliding. */
+[data-theme="pc98"] {
+  --fw-shine-gradient: linear-gradient(115deg, transparent 40%, rgb(255 85 255 / 0.40) 40% 46%, rgb(85 255 255 / 0.40) 46% 52%, rgb(255 255 255 / 0.40) 52% 55%, transparent 55%);
+}
+[data-theme="pc98"] .fw-welcome[data-focus] .fw-mascot-lean:hover .fw-mascot-shine { animation-timing-function: steps(8, end); }

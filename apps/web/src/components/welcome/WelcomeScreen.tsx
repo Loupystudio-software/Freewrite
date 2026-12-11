@@ -15,6 +15,8 @@ import {
   Download,
   Pencil,
   NotebookPen,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
@@ -31,6 +33,7 @@ import { WelcomeIntro, takeIntro, INTRO_DELAY_S } from "./WelcomeIntro";
 import { MascotBurstLayer, type MascotBurstHandle } from "./MascotBurstLayer";
 import { QuickNotes } from "./QuickNotes";
 import { useQuickNotes } from "../../features/welcome/quickNotes";
+import { toggleFocusMode } from "../../features/focus/toggleFocus";
 
 interface Props {
   onNewProject: () => void;
@@ -43,6 +46,8 @@ export function WelcomeScreen({ onNewProject, onOpenCollaboration }: Props) {
   const pinned = files.filter((f) => f.pinned).sort((a, b) => (a.pinnedAt ?? 0) - (b.pinnedAt ?? 0));
 
   const theme = useSettingsStore((s) => s.uiTheme);
+  // Focus (issue #159): the side panels fold away, as in a project.
+  const focusMode = useSettingsStore((s) => s.focusMode);
   // The opening intro plays once per launch; the page's entrances wait for it.
   const [intro, setIntro] = useState(takeIntro);
   const [introDelay] = useState(() => (intro ? `${INTRO_DELAY_S}s` : "0s"));
@@ -53,8 +58,11 @@ export function WelcomeScreen({ onNewProject, onOpenCollaboration }: Props) {
       style={{ "--fw-intro": introDelay } as React.CSSProperties}
     >
       {intro && <WelcomeIntro theme={theme} onDone={() => setIntro(false)} />}
-      <RecentPanel files={files} />
+      <WelcomePanel width="16rem" hidden={focusMode} label="Recent files">
+        <RecentPanel files={files} />
+      </WelcomePanel>
       <WelcomeCenter onNewProject={onNewProject} onOpenCollaboration={onOpenCollaboration} />
+      <WelcomePanel width="18rem" hidden={focusMode} label="Pinned and past collaborators" alignEnd>
       <aside className="fw-welcome-panel-right fw-chrome w-72 bg-fw-panel border-l border-fw-border flex flex-col shrink-0 select-none">
         <PanelHeader icon={<Pin size={12} />} title="Pinned" count={pinned.length} />
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
@@ -66,6 +74,39 @@ export function WelcomeScreen({ onNewProject, onOpenCollaboration }: Props) {
         </div>
         <CollaboratorsPanel />
       </aside>
+      </WelcomePanel>
+    </div>
+  );
+}
+
+/** A side panel that folds to nothing in focus mode (same as the project's FocusPanel). */
+function WelcomePanel({
+  width,
+  hidden,
+  label,
+  alignEnd,
+  children,
+}: {
+  width: string;
+  hidden: boolean;
+  label: string;
+  alignEnd?: boolean;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.inert = hidden;
+  }, [hidden]);
+  return (
+    <div
+      ref={ref}
+      className="fw-focus-panel"
+      style={{ width, justifyContent: alignEnd ? "flex-end" : undefined }}
+      data-hidden={hidden ? "" : undefined}
+      aria-hidden={hidden || undefined}
+      aria-label={label}
+    >
+      {children}
     </div>
   );
 }
@@ -288,6 +329,11 @@ function CollaboratorsPanel() {
 
 function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
   const theme = useSettingsStore((s) => s.uiTheme);
+  const focusMode = useSettingsStore((s) => s.focusMode);
+  // Once Focus flips here, moved pieces skip their entrance animations.
+  const firstFocus = useRef(focusMode);
+  const toggled = useRef(false);
+  if (focusMode !== firstFocus.current) toggled.current = true;
   // Quick notes: a pinned project picked for it (unpinning it hides the notepad).
   const quickKey = useQuickNotes((s) => s.key);
   const quickEntry = useRecentFiles((s) => s.files.find((f) => f.key === quickKey && f.pinned && f.kind === "json"));
@@ -303,6 +349,8 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
   return (
     <main
       className="fw-welcome fw-backdrop-tinted flex-1 relative overflow-hidden"
+      data-focus={focusMode ? "" : undefined}
+      data-toggled={toggled.current ? "" : undefined}
       onDragEnter={(e) => {
         if (!isFileDrag(e)) return;
         e.preventDefault();
@@ -342,47 +390,24 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
         className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 pb-24"
         style={{ paddingRight: mascotWidth ? mascotWidth + 32 : undefined }}
       >
-        <div className="fw-welcome-logo flex items-center gap-4">
-          <ArtSlot
-            sources={[`./welcome/logo-${theme}.png`, "./welcome/logo.png"]}
-            alt=""
-            className="fw-logo-mark h-24 w-24 object-contain"
-            fallback={<img src="./freewrite.png" alt="" className="w-12 h-12" draggable={false} />}
-          />
-          <span className="fw-logo-word text-4xl font-bold tracking-tight text-fw-text">Freewrite</span>
-        </div>
-
-
-        <div className="fw-welcome-rise flex items-center gap-2" style={{ animationDelay: introDelayed(250) }}>
-          <button
-            onClick={(e) => {
-              if (guardProjectFiles("new", e.currentTarget)) onNewProject();
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-accent text-white rounded text-xs font-medium hover:bg-fw-accent-hover transition-colors shadow"
-          >
-            <FilePlus size={14} />
-            New project
-          </button>
-          <button
-            onClick={(e) => {
-              if (guardProjectFiles("open", e.currentTarget)) void pickAndOpenFile();
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-panel text-fw-text border border-fw-border rounded text-xs hover:border-fw-accent transition-colors shadow"
-          >
-            <FolderOpen size={14} />
-            Open…
-          </button>
-          <button
-            onClick={onOpenCollaboration}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-panel text-fw-text border border-fw-border rounded text-xs hover:border-fw-accent transition-colors shadow"
-          >
-            <Users size={14} />
-            Join a session
-          </button>
-        </div>
-        <div className="fw-welcome-rise text-[11px] text-fw-muted" style={{ animationDelay: introDelayed(350) }}>or drop a .json project or a .asset database anywhere here</div>
+        {!focusMode && (
+          <>
+            <WelcomeLogo theme={theme} />
+            <WelcomeActions onNewProject={onNewProject} onOpenCollaboration={onOpenCollaboration} />
+          </>
+        )}
+        <div className="fw-welcome-rise fw-welcome-hint text-[11px] text-fw-muted" style={{ animationDelay: introDelayed(350) }}>or drop a .json project or a .asset database anywhere here</div>
         {quickEntry && <QuickNotes key={quickEntry.key} entry={quickEntry} style={{ animationDelay: introDelayed(450) }} />}
       </div>
+
+      {/* Focus: logo top left, the buttons on its right. */}
+      {focusMode && (
+        <div className="absolute top-5 left-6 right-28 flex items-center gap-6 flex-wrap">
+          <WelcomeLogo theme={theme} small />
+          <WelcomeActions onNewProject={onNewProject} onOpenCollaboration={onOpenCollaboration} />
+        </div>
+      )}
+      <WelcomeFocusToggle focusMode={focusMode} />
 
       <UserName />
 
@@ -394,6 +419,73 @@ function WelcomeCenter({ onNewProject, onOpenCollaboration }: Props) {
         </div>
       )}
     </main>
+  );
+}
+
+function WelcomeLogo({ theme, small }: { theme: string; small?: boolean }) {
+  return (
+    <div className={`fw-welcome-logo flex items-center ${small ? "gap-3" : "gap-4"}`}>
+      <ArtSlot
+        sources={[`./welcome/logo-${theme}.png`, "./welcome/logo.png"]}
+        alt=""
+        className={`fw-logo-mark object-contain ${small ? "h-14 w-14" : "h-24 w-24"}`}
+        fallback={<img src="./freewrite.png" alt="" className={small ? "w-9 h-9" : "w-12 h-12"} draggable={false} />}
+      />
+      <span className={`fw-logo-word font-bold tracking-tight text-fw-text ${small ? "text-2xl" : "text-4xl"}`}>Freewrite</span>
+    </div>
+  );
+}
+
+function WelcomeActions({ onNewProject, onOpenCollaboration }: Props) {
+  return (
+    <div className="fw-welcome-rise fw-welcome-actions flex items-center gap-2" style={{ animationDelay: introDelayed(250) }}>
+              <button
+                onClick={(e) => {
+                  if (guardProjectFiles("new", e.currentTarget)) onNewProject();
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-accent text-white rounded text-xs font-medium hover:bg-fw-accent-hover transition-colors shadow"
+              >
+                <FilePlus size={14} />
+                New project
+              </button>
+              <button
+                onClick={(e) => {
+                  if (guardProjectFiles("open", e.currentTarget)) void pickAndOpenFile();
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-panel text-fw-text border border-fw-border rounded text-xs hover:border-fw-accent transition-colors shadow"
+              >
+                <FolderOpen size={14} />
+                Open…
+              </button>
+              <button
+                onClick={onOpenCollaboration}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-fw-panel text-fw-text border border-fw-border rounded text-xs hover:border-fw-accent transition-colors shadow"
+              >
+                <Users size={14} />
+                Join a session
+              </button>
+            </div>
+  );
+}
+
+/** The welcome page has no bottom bar, so Focus gets its own toggle (top right). */
+function WelcomeFocusToggle({ focusMode }: { focusMode: boolean }) {
+  const Icon = focusMode ? Minimize2 : Maximize2;
+  const hint = focusMode ? "Leave focus: show recent files, pinned and collaborators" : "Focus: hide the side panels";
+  return (
+    <button
+      type="button"
+      onClick={toggleFocusMode}
+      aria-pressed={focusMode}
+      aria-label="Focus"
+      title={`${hint} (Ctrl+Shift+F)`}
+      className={`fw-focus-toggle fw-welcome-focus-toggle absolute top-4 right-4 flex items-center px-2 py-1 rounded text-xs bg-fw-panel/70 border border-fw-border backdrop-blur-sm shadow-sm transition-colors ${
+        focusMode ? "text-fw-accent hover:text-fw-accent-hover" : "text-fw-muted hover:text-fw-text"
+      }`}
+    >
+      <Icon key={String(focusMode)} size={13} className="fw-pop-in" />
+      <span className="fw-focus-label">Focus</span>
+    </button>
   );
 }
 
@@ -413,6 +505,8 @@ function Mascot({
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [loaded, setLoaded] = useState(false);
+  // Her sprite also masks the focus-mode hover shine, so it follows her outline.
+  const [src, setSrc] = useState("");
   useEffect(() => {
     const el = ref.current;
     if (!el || !loaded) {
@@ -437,7 +531,7 @@ function Mascot({
         playUiSound("notify");
         if (isMotionReduced()) return;
         onPoke(e.clientX, e.clientY);
-        ref.current?.querySelector("img")?.animate(
+        ref.current?.querySelector(".fw-mascot-body")?.animate(
           [
             { transform: "translateY(0) rotate(0deg)" },
             { transform: "translateY(4px) rotate(0.5deg)", offset: 0.15 },
@@ -449,13 +543,25 @@ function Mascot({
         );
       }}
     >
-      <ArtSlot
-        sources={[`./welcome/mascot-${theme}.png`, "./welcome/mascot.png"]}
-        alt="Freewrite-chan, the Freewrite mascot"
-        className="fw-mascot h-full w-auto"
-        onLoad={() => setLoaded(true)}
-        fallback={null}
-      />
+      <span className="fw-mascot-body">
+        <ArtSlot
+          sources={[`./welcome/mascot-${theme}.png`, "./welcome/mascot.png"]}
+          alt="Freewrite-chan, the Freewrite mascot"
+          className="fw-mascot h-full w-auto"
+          onLoad={(e) => {
+            setSrc(e.currentTarget.currentSrc || e.currentTarget.src);
+            setLoaded(true);
+          }}
+          fallback={null}
+        />
+        {src && (
+          <span
+            className="fw-mascot-shine"
+            aria-hidden
+            style={{ "--fw-mascot-src": `url("${src}")` } as React.CSSProperties}
+          />
+        )}
+      </span>
     </button>
   );
 }

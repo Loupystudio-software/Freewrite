@@ -135,10 +135,10 @@ export function QuickNotes({ entry, style }: { entry: RecentFile; style?: React.
           onKeyDown={handleMarkdownKeyDown}
           spellCheck
           placeholder={`Jot something down. It's saved in "${entry.name}", in its Quick notes document.`}
-          className="h-36 resize-none bg-transparent px-3 py-2 text-sm text-fw-text placeholder:text-fw-muted outline-none select-text"
+          className="fw-quick-notes-body h-36 resize-none bg-transparent px-3 py-2 text-sm text-fw-text placeholder:text-fw-muted outline-none select-text"
         />
       ) : (
-        <div className="h-36 flex items-center justify-center text-xs text-fw-muted">
+        <div className="fw-quick-notes-body h-36 flex items-center justify-center text-xs text-fw-muted">
           {phase === "locked" || phase === "failed" ? (
             <button
               type="button"
