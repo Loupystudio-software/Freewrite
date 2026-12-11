@@ -35,6 +35,8 @@ interface RoomState {
   defaultRole: Role;
   roles: Map<string, Role>;
   names: Map<string, string>;
+  /** Shown in the server's room list (issue #142). The host can hide it. */
+  listed: boolean;
 }
 
 interface ConnectionContext {
@@ -71,6 +73,24 @@ export interface RoomPolicyOptions {
  */
 export const KEEPALIVE_MESSAGE = JSON.stringify({ t: "ping" });
 const DEFAULT_KEEPALIVE_MS = 10_000;
+
+/**
+ * Room list (issue #142): a plain HTTP GET on this path answers with the rooms
+ * open on the server, so the Join dialog can list them. Same port as the
+ * WebSocket server. Hidden rooms are left out; passwords are never sent, only
+ * whether a room has one.
+ */
+export const ROOM_LIST_PATH = "/freewrite/rooms";
+
+/** One entry of the room list. Keep in sync with apps/web/src/features/collaboration/roomList.ts. */
+export interface ListedRoom {
+  name: string;
+  /** The host's display name. */
+  host: string;
+  /** People connected right now. */
+  people: number;
+  hasPassword: boolean;
+}
 
 type YModule = typeof YType;
 
@@ -199,6 +219,7 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
       hostUserId: room.hostUserId,
       defaultRole: room.defaultRole,
       hasPassword: room.password !== null,
+      listed: room.listed,
       roles: Object.fromEntries(room.roles),
       // Clients compare this with their own version and warn on a mismatch.
       serverVersion,
@@ -243,7 +264,49 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
     }
   };
 
+  /** The listed rooms, people first, then by name. */
+  const listRooms = (documents: Map<string, { getConnections(): any[] }> | undefined): ListedRoom[] => {
+    const out: ListedRoom[] = [];
+    for (const [name, room] of rooms) {
+      if (!room.listed) continue;
+      // Count people, not tabs: one person can have several connections.
+      const ids = new Set<string>();
+      for (const conn of documents?.get(name)?.getConnections() ?? []) {
+        const id = (conn.context as ConnectionContext | undefined)?.userId;
+        if (id) ids.add(id);
+      }
+      out.push({
+        name,
+        host: room.names.get(room.hostUserId) ?? "",
+        people: ids.size,
+        hasPassword: room.password !== null,
+      });
+    }
+    return out.sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));
+  };
+
   return {
+    async onRequest({ request, response, instance }) {
+      const url = (request.url ?? "").split("?")[0];
+      if (url !== ROOM_LIST_PATH) return;
+      // The web app can run on another origin (GitHub Pages, a dev server).
+      const headers = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Cache-Control": "no-store",
+      };
+      if (request.method === "OPTIONS") {
+        response.writeHead(204, headers);
+        response.end();
+      } else {
+        const documents = (instance as { documents?: Map<string, { getConnections(): any[] }> }).documents;
+        response.writeHead(200, { ...headers, "Content-Type": "application/json" });
+        response.end(JSON.stringify({ serverVersion, rooms: listRooms(documents) }));
+      }
+      // Rejecting with nothing stops Hocuspocus's default "OK" answer.
+      throw null;
+    },
+
     async onAuthenticate(data) {
       const token = parseToken(data.token);
       const userId = str(token.userId, 64) || `anon-${data.socketId}`;
@@ -266,6 +329,7 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
           defaultRole: "writer",
           roles: new Map(),
           names: new Map(),
+          listed: true,
         };
         rooms.set(data.documentName, room);
       }
@@ -321,7 +385,7 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
       const ctx = connection.context as ConnectionContext | undefined;
       const room = rooms.get(documentName);
       if (!ctx || !room) return;
-      let msg: { t?: string; userId?: string; role?: string; password?: string | null };
+      let msg: { t?: string; userId?: string; role?: string; password?: string | null; listed?: boolean };
       try {
         msg = JSON.parse(payload);
       } catch {
@@ -354,6 +418,8 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
         room.defaultRole = msg.role as Role;
       } else if (msg.t === "setPassword") {
         room.password = typeof msg.password === "string" && msg.password !== "" ? msg.password.slice(0, 128) : null;
+      } else if (msg.t === "setListed" && typeof msg.listed === "boolean") {
+        room.listed = msg.listed;
       } else {
         return;
       }
