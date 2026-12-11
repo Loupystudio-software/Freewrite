@@ -178,7 +178,7 @@ export function BottomBar() {
         )}
       </div>
 
-      {hasProject && <FocusToggle />}
+      <FocusToggle />
 
       <div className="flex-1" />
 

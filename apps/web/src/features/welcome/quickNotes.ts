@@ -66,6 +66,8 @@ function notesSection(doc: NarrativeDocument) {
 export interface LoadedNotes {
   text: string;
   projectName: string;
+  /** The project as read, so the preview can name linked entities. */
+  project: Project;
 }
 
 /** Reads the notes. May ask for file access, so call it from a click when canReadWithoutAsking is false. */
@@ -73,7 +75,7 @@ export async function loadQuickNotes(entry: RecentFile): Promise<LoadedNotes> {
   const { raw } = await readRecent(entry);
   const { project } = deserialize(raw);
   const doc = findNotesDoc(project);
-  return { text: doc ? notesSection(doc)?.content ?? "" : "", projectName: project.project.name };
+  return { text: doc ? notesSection(doc)?.content ?? "" : "", projectName: project.project.name, project };
 }
 
 /**

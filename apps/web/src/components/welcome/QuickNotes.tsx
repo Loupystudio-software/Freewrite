@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { NotebookPen, ExternalLink, X } from "lucide-react";
+import { NotebookPen, ExternalLink, X, Eye, Pencil } from "lucide-react";
+import type { Project } from "@freewrite/core";
+import { MarkdownRenderer } from "../documents/markdownRenderer";
+import { toggleTodoLine } from "../../features/richtext/markdownInline";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { handleMarkdownKeyDown } from "../../features/richtext/markdownEditing";
 import { toast } from "../../stores/feedbackStore";
@@ -20,6 +23,9 @@ export function QuickNotes({ entry, style }: { entry: RecentFile; style?: React.
   const setKey = useQuickNotes((s) => s.setKey);
   const [phase, setPhase] = useState<Phase>("checking");
   const [text, setText] = useState("");
+  // Preview (rendered Markdown) by default; the pencil/eye button switches.
+  const [editing, setEditing] = useState(false);
+  const [project, setProject] = useState<Project | null>(null);
   const [saving, setSaving] = useState<"idle" | "pending" | "saving" | "saved" | "failed">("idle");
   const pending = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -31,6 +37,7 @@ export function QuickNotes({ entry, style }: { entry: RecentFile; style?: React.
     try {
       const notes = await loadQuickNotes(entryRef.current);
       setText(notes.text);
+      setProject(notes.project);
       setPhase("ready");
     } catch (e) {
       setPhase("failed");
@@ -102,6 +109,21 @@ export function QuickNotes({ entry, style }: { entry: RecentFile; style?: React.
           · {entry.name}
         </span>
         <span className={`ml-auto text-[10px] tabular-nums ${saving === "failed" ? "text-fw-error" : ""}`}>{status}</span>
+        {phase === "ready" && (
+          <button
+            type="button"
+            className="p-0.5 hover:text-fw-accent transition-colors"
+            title={editing ? "Preview" : "Edit"}
+            aria-pressed={editing}
+            onClick={() => {
+              playUiSound("click");
+              if (editing) void flush();
+              setEditing(!editing);
+            }}
+          >
+            {editing ? <Eye size={12} /> : <Pencil size={12} />}
+          </button>
+        )}
         <button
           type="button"
           className="p-0.5 hover:text-fw-accent transition-colors"
@@ -127,8 +149,33 @@ export function QuickNotes({ entry, style }: { entry: RecentFile; style?: React.
           <X size={12} />
         </button>
       </header>
-      {phase === "ready" ? (
+      {phase === "ready" && !editing ? (
+        <div
+          className="fw-quick-notes-body fw-quick-notes-preview h-36 overflow-y-auto px-3 py-2 text-sm text-fw-text select-text cursor-text"
+          title="Double-click to edit"
+          onDoubleClick={() => setEditing(true)}
+        >
+          {text.trim() && project ? (
+            <MarkdownRenderer
+              content={text}
+              project={project}
+              onToggleTodo={(line) => {
+                const next = toggleTodoLine(text, line);
+                if (next !== text) {
+                  onChange(next);
+                  void flush();
+                }
+              }}
+            />
+          ) : (
+            <button type="button" className="text-xs text-fw-muted hover:text-fw-text" onClick={() => setEditing(true)}>
+              Nothing yet. Click to write.
+            </button>
+          )}
+        </div>
+      ) : phase === "ready" ? (
         <textarea
+          autoFocus
           value={text}
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => void flush()}
