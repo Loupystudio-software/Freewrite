@@ -81,7 +81,9 @@ test("files show as media", () => {
 });
 
 test("sites that refuse frames become link cards", () => {
-  assert.strictEqual(websiteTarget("https://x.com/someone/status/1").kind, "blocked");
+  assert.strictEqual(websiteTarget("https://x.com/someone").kind, "blocked");
+  // A post shows in X's own player (#107).
+  assert.strictEqual(websiteTarget("https://x.com/someone/status/1").embed.kind, "tweet");
   assert.strictEqual(websiteTarget("https://www.github.com/a/b").kind, "blocked");
   assert.ok(refusesFrames("WWW.Reddit.com"));
   // Their embeddable subdomains stay frames.

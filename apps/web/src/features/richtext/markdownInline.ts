@@ -9,8 +9,11 @@ export type InlineToken =
   | { kind: "code"; text: string }
   | { kind: "bold"; text: string }
   | { kind: "italic"; text: string }
-  /** [label](url), or a bare URL (label === url). */
-  | { kind: "link"; label: string; url: string; bare: boolean; embed: boolean }
+  /**
+   * [label](url), or a bare URL (label === url). `embed`: the URL is media that
+   * previews under the line. `noPreview`: written as <url>, so no card either.
+   */
+  | { kind: "link"; label: string; url: string; bare: boolean; embed: boolean; noPreview?: boolean }
   /** ![alt](url): the picture itself, in place. */
   | { kind: "image"; alt: string; url: string };
 
@@ -25,7 +28,22 @@ export type MediaEmbed =
   | { kind: "youtube"; url: string; videoId: string }
   | { kind: "tenor"; url: string; postId: string }
   /** A Klipy page link: its GIF is only known to Klipy's keyed API, so it shows as a card. */
-  | { kind: "klipy"; url: string; type: KlipyItemType; slug: string };
+  | { kind: "klipy"; url: string; type: KlipyItemType; slug: string }
+  /** An X / Twitter post (also fxtwitter-style mirrors), shown with X's own embed (#107). */
+  | { kind: "tweet"; url: string; tweetId: string }
+  /** Any other web page: a card from its Open Graph tags (#107, desktop app only). */
+  | { kind: "website"; url: string };
+
+/** What a line may preview beyond pictures, videos and sounds (Settings > Links). */
+export interface EmbedOptions {
+  /** X / Twitter posts (loads X's player). */
+  tweets?: boolean;
+  /** Link cards for other pages (the desktop app reads the page). */
+  websites?: boolean;
+}
+
+/** Website cards under one line, at most (Discord shows up to five per message). */
+export const MAX_WEBSITE_CARDS = 3;
 
 export type KlipyItemType = "gifs" | "stickers" | "clips";
 
@@ -103,7 +121,31 @@ export function klipyTitle(slug: string): string {
   return text ? text[0].toUpperCase() + text.slice(1) : slug;
 }
 
-/** What a link shows under the text, if anything: picture, video, audio, YouTube, Tenor or Klipy GIF. */
+/** X, Twitter and the mirrors people paste to get better Discord embeds. */
+const TWEET_HOSTS = new Set([
+  "x.com",
+  "twitter.com",
+  "mobile.twitter.com",
+  "mobile.x.com",
+  "fxtwitter.com",
+  "vxtwitter.com",
+  "fixupx.com",
+  "fixvx.com",
+  "twittpr.com",
+  "nitter.net",
+]);
+
+/**
+ * Post id of an X / Twitter link (x.com/<user>/status/<id>, /i/status/<id>,
+ * /i/web/status/<id>, also with /photo/1 or /video/1 after it), or null.
+ */
+export function tweetId(url: URL): string | null {
+  if (!TWEET_HOSTS.has(url.hostname.toLowerCase().replace(/^www\./, ""))) return null;
+  const m = url.pathname.match(/^\/(?:i\/web|i|[A-Za-z0-9_]{1,15})\/status(?:es)?\/(\d{1,20})(?:\/(?:photo|video)\/\d+)?\/?$/);
+  return m ? m[1] : null;
+}
+
+/** What a link shows under the text, if anything: picture, video, audio, YouTube, Tenor or Klipy GIF, X post. */
 export function mediaEmbed(raw: string): MediaEmbed | null {
   const url = safeUrl(raw);
   if (!url || /^mailto:/i.test(url)) return null;
@@ -113,6 +155,8 @@ export function mediaEmbed(raw: string): MediaEmbed | null {
   } catch {
     return null;
   }
+  const tweet = tweetId(parsed);
+  if (tweet) return { kind: "tweet", url, tweetId: tweet };
   const videoId = youtubeId(parsed);
   if (videoId) return { kind: "youtube", url, videoId };
   // GIF sites link to a page, not the file: resolve what can be resolved offline.
@@ -185,7 +229,7 @@ export function tokenizeInline(text: string): InlineToken[] {
       else pushText(token);
     } else if (token.startsWith("<")) {
       const url = safeUrl(token.slice(1, -1));
-      if (url) out.push({ kind: "link", label: url, url, bare: true, embed: false });
+      if (url) out.push({ kind: "link", label: url, url, bare: true, embed: false, noPreview: true });
       else pushText(token);
     } else if (/^https?:/i.test(token)) {
       const trimmed = trimBareUrl(token);
@@ -204,27 +248,43 @@ export function tokenizeInline(text: string): InlineToken[] {
   return out;
 }
 
-/** Previews to show under a line: every bare link to a picture, video or YouTube video, once. */
-export function lineEmbeds(tokens: InlineToken[]): MediaEmbed[] {
+/**
+ * Previews to show under a line: every bare link to a picture, video, sound,
+ * GIF or YouTube video, once. With `options`, also X posts and (up to
+ * MAX_WEBSITE_CARDS) cards for other web pages.
+ */
+export function lineEmbeds(tokens: InlineToken[], options: EmbedOptions = {}): MediaEmbed[] {
   const seen = new Set<string>();
   const out: MediaEmbed[] = [];
+  let websites = 0;
   for (const t of tokens) {
-    if (t.kind !== "link" || !t.embed || seen.has(t.url)) continue;
-    const embed = mediaEmbed(t.url);
+    if (t.kind !== "link" || !t.bare || seen.has(t.url)) continue;
+    // <url> keeps the link bare: no preview at all.
+    if (t.noPreview) continue;
+    const embed = t.embed ? mediaEmbed(t.url) : null;
     if (embed) {
+      if (embed.kind === "tweet" && !options.tweets) continue;
       seen.add(t.url);
       out.push(embed);
+    } else if (options.websites && /^https?:/i.test(t.url) && websites < MAX_WEBSITE_CARDS) {
+      seen.add(t.url);
+      websites++;
+      out.push({ kind: "website", url: t.url });
     }
   }
   return out;
 }
 
-/** Like Discord, a line that is nothing but media links shows only the media. */
-export function onlyEmbeds(tokens: InlineToken[]): boolean {
+/**
+ * Like Discord, a line that is nothing but media links shows only the media.
+ * Website cards keep their link above them, so a line with one never counts.
+ */
+export function onlyEmbeds(tokens: InlineToken[], embeds: MediaEmbed[] = lineEmbeds(tokens)): boolean {
+  const shown = new Set(embeds.filter((e) => e.kind !== "website").map((e) => e.url));
   let any = false;
   for (const t of tokens) {
     if (t.kind === "text" && !t.text.trim()) continue;
-    if (t.kind === "link" && t.embed) {
+    if (t.kind === "link" && t.bare && shown.has(t.url)) {
       any = true;
       continue;
     }

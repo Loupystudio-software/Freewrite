@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, dialog, session, screen } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, dialog, session, screen, net } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -16,6 +16,8 @@ const { registerUpdater } = require("./updater.cjs");
 const { registerDiscordPresence } = require("./discordPresence.cjs");
 // Desktop picture for the glass setting where real glass isn't available.
 const { readDesktopWallpaper } = require("./desktopWallpaper.cjs");
+// Website link cards in Markdown (issue #107).
+const { fetchLinkPreview, createLinkPreviewCache } = require("./linkPreview.cjs");
 // Secure (WSS) hosting: certificate checks and an https listener (issue #17).
 const { loadCertificate, listenSecure, CertificateError } = require("../../server/src/secureHosting.ts");
 
@@ -603,6 +605,19 @@ ipcMain.handle("app:relaunch", () => {
 ipcMain.handle("window:desktop-wallpaper", (_event, knownPath, knownMtime) =>
   readDesktopWallpaper(knownPath, knownMtime)
 );
+
+// Link cards (#107): pages can't read other sites (CORS), so the main process
+// reads the page's head and hands back its title, description and pictures.
+// The browser's own user agent (without the Electron and app tokens) gets the
+// same tags a visitor's browser would.
+const linkPreview = createLinkPreviewCache((url) =>
+  fetchLinkPreview(url, {
+    fetchImpl: (input, init) => net.fetch(input, init),
+    userAgent: session.defaultSession.getUserAgent().replace(/\s+(Electron|freewrite|@freewrite\/desktop)\/\S+/gi, ""),
+    language: `${app.getLocale()},en;q=0.8`,
+  })
+);
+ipcMain.handle("links:preview", (_event, url) => (typeof url === "string" && url.length <= 2048 ? linkPreview(url) : null));
 
 function contentPlacement(win) {
   const content = win.getContentBounds();

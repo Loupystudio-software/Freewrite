@@ -6,6 +6,7 @@ import { parseGraphFlow, type GraphFlow } from "../features/canvas/flowTypes";
 
 const SNAP_KEY = "fw_snap_to_grid";
 const SHOW_MINIMAP_KEY = "fw_show_minimap";
+const LINK_PREVIEWS_KEY = "fw_link_previews";
 const GRAPH_FLOW_KEY = "fw_graph_flow";
 const TITLE_CENTERED_KEY = "fw_title_centered";
 const TOP_BAR_LABELS_KEY = "fw_top_bar_labels";
@@ -154,6 +155,12 @@ interface SettingsStoreState {
   /** Minimap in the corner of the conversation canvas; toggled from the canvas controls. */
   showMinimap: boolean;
   toggleMinimap: () => void;
+  /**
+   * Bare links to X posts and other websites preview under their line (#107).
+   * Loading one tells that site the link was opened, so it can be turned off.
+   */
+  linkPreviews: boolean;
+  setLinkPreviews: (value: boolean) => void;
   /** Which way conversation graphs read, unless the room's host set one for everyone. */
   graphFlow: GraphFlow;
   setGraphFlow: (value: GraphFlow) => void;
@@ -333,6 +340,11 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     const value = !get().showMinimap;
     write(SHOW_MINIMAP_KEY, String(value));
     set({ showMinimap: value });
+  },
+  linkPreviews: readBool(LINK_PREVIEWS_KEY, true),
+  setLinkPreviews: (value) => {
+    write(LINK_PREVIEWS_KEY, String(value));
+    set({ linkPreviews: value });
   },
   shiftDragSameActor: readBool(SHIFT_DRAG_KEY, false),
   setShiftDragSameActor: (value) => {

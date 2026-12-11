@@ -209,6 +209,18 @@ function LocalTab() {
         </Row>
       </Section>
 
+      <Section title="Links">
+        <Row
+          label="Post and website previews"
+          hint={`Bare links to X posts show the post, and other web pages show a card with their title and picture${
+            window.freewriteDesktop?.getLinkPreview ? "" : " (cards need the desktop app)"
+          }. Loading a preview tells that site you looked at the link. Write <link> to keep one link plain.`}
+          htmlFor="set-link-previews"
+        >
+          <Toggle id="set-link-previews" checked={s.linkPreviews} onChange={s.setLinkPreviews} />
+        </Row>
+      </Section>
+
       <Section title="Sound">
         <Row label="Interface sounds" hint="Short sounds for actions like creating, connecting and saving." htmlFor="set-sound">
           <Toggle id="set-sound" checked={s.soundEnabled} onChange={s.setSoundEnabled} />

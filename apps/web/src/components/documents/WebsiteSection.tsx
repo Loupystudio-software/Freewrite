@@ -12,6 +12,8 @@ import {
 } from "../../features/embeds/websiteEmbed";
 import { useEmbedBlocked } from "../../features/embeds/blockedEmbeds";
 import { MediaPreview } from "./markdownRenderer";
+import { LinkCard } from "./LinkEmbeds";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { RemoteField } from "../presence/RemoteField";
 import type { FieldEditor } from "../../features/presence/presence";
 import { toast } from "../../stores/feedbackStore";
@@ -96,6 +98,7 @@ export function WebsiteBody({
   interactive?: boolean;
   emptyHint: string;
 }) {
+  const linkPreviews = useSettingsStore((s) => s.linkPreviews);
   const { target, blocked } = view;
   const fill = height === undefined;
   const box = fill ? "h-full" : "";
@@ -104,7 +107,7 @@ export function WebsiteBody({
       <div className={`flex flex-col items-center justify-center gap-1.5 px-4 py-10 text-center text-fw-muted ${box}`}>
         <Globe size={22} className="text-sky-400/70" />
         <div className="text-xs">{emptyHint}</div>
-        <div className="text-[10px] text-fw-muted/70">YouTube, Vimeo, Spotify and SoundCloud links show their players.</div>
+        <div className="text-[10px] text-fw-muted/70">YouTube, Vimeo, Spotify, SoundCloud and X post links show their players.</div>
       </div>
     );
   }
@@ -118,6 +121,11 @@ export function WebsiteBody({
         <div className="max-w-sm text-[11px] text-fw-muted">
           This site doesn't allow being shown inside other apps, so it opens in your browser instead.
         </div>
+        {linkPreviews && (
+          <div className="text-left">
+            <LinkCard url={target.url} />
+          </div>
+        )}
         <div className="mt-1 flex items-center gap-2" style={{ pointerEvents: interactive ? undefined : "none" }}>
           <OpenButton url={target.url} big />
           <button
