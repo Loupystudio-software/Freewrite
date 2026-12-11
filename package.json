@@ -16,7 +16,7 @@
     "test:updates": "node ./scripts/test-updates.cjs",
     "test:grid": "node ./scripts/test-grid.cjs",
     "test:discord": "node ./scripts/test-discord.cjs",
-    "test:richtext": "node ./scripts/test-richtext.cjs && node ./scripts/test-markdown-inline.cjs && node ./scripts/test-website-embed.cjs",
+    "test:richtext": "node ./scripts/test-richtext.cjs && node ./scripts/test-markdown-inline.cjs && node ./scripts/test-website-embed.cjs && node ./scripts/test-link-preview.cjs",
     "test:moodboards": "pnpm --filter @freewrite/core build && node ./scripts/test-moodboards.cjs",
     "test:moodboard-files": "pnpm --filter @freewrite/core build && node ./scripts/test-moodboard-files.cjs",
     "test:locations": "pnpm --filter @freewrite/core build && node ./scripts/test-locations-sync.cjs",

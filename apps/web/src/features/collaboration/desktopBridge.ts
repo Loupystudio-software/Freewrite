@@ -107,6 +107,24 @@ export interface FreewriteDesktop {
   onDiscordStatus?: (callback: (status: DiscordStatus) => void) => () => void;
   /** A page framed by a website section refused to be framed (X-Frame-Options / frame-ancestors). */
   onEmbedBlocked?: (callback: (event: { url: string }) => void) => () => void;
+  /** Card data for a web page, read by the main process (#107); null when it has none. */
+  getLinkPreview?: (url: string) => Promise<LinkPreview | null>;
+}
+
+/** What a website's Open Graph / HTML tags say about it (apps/desktop/src/linkPreview.cjs). */
+export interface LinkPreview {
+  url: string;
+  siteName: string;
+  title: string;
+  description: string;
+  /** og:image, or "" */
+  image: string;
+  /** Show the picture big under the text, not as a thumbnail. */
+  largeImage: boolean;
+  /** Favicon, or "" */
+  icon: string;
+  /** theme-color, or "" */
+  color: string;
 }
 
 export interface DiscordStatus {

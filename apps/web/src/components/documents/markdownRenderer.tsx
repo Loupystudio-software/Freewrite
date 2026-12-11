@@ -6,8 +6,12 @@ import {
   lineEmbeds,
   onlyEmbeds,
   tokenizeInline,
+  type EmbedOptions,
   type MediaEmbed,
 } from "../../features/richtext/markdownInline";
+import { useSettingsStore } from "../../stores/settingsStore";
+import { canPreviewWebsites } from "../../features/embeds/linkPreviews";
+import { LinkCard, TweetEmbed } from "./LinkEmbeds";
 
 export interface EntityLinkTarget {
   kind: "actor" | "conv" | "node" | "item" | "var" | "loc" | "rel";
@@ -109,9 +113,10 @@ function renderInline(
     nodes.push(...renderFormattedText(text.slice(lastIndex), `t-${keyCounter++}`));
   }
 
-  // Bare links to pictures and videos show them under the line, like Discord.
+  // Bare links to pictures and videos show them under the line, like Discord;
+  // X posts and website cards too, unless turned off in Settings.
   const tokens = tokenizeInline(matches.length ? text.replace(ENTITY_TOKEN_RE, " ") : text);
-  const embeds = lineEmbeds(tokens);
+  const embeds = lineEmbeds(tokens, embedOptions());
   if (!embeds.length) return nodes;
   const previews = (
     <span key={`embeds-${keyCounter++}`} className="fw-md-embeds mt-1 flex flex-col gap-1.5">
@@ -120,8 +125,14 @@ function renderInline(
       ))}
     </span>
   );
-  if (!matches.length && onlyEmbeds(tokens)) return [previews];
+  if (!matches.length && onlyEmbeds(tokens, embeds)) return [previews];
   return [...nodes, previews];
+}
+
+/** Which link previews this reader allows (Settings > Local > Links). */
+function embedOptions(): EmbedOptions {
+  const on = useSettingsStore.getState().linkPreviews;
+  return { tweets: on, websites: on && canPreviewWebsites() };
 }
 
 function renderFormattedText(text: string, keyPrefix: string): React.ReactNode[] {
@@ -207,6 +218,10 @@ export function MediaPreview({ embed }: { embed: MediaEmbed }) {
   const [playing, setPlaying] = useState(false);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   if (failed) return <MarkdownLink url={embed.url} label={embed.url} bare />;
+  if (embed.kind === "website") return <LinkCard url={embed.url} />;
+  if (embed.kind === "tweet") {
+    return <TweetEmbed url={embed.url} tweetId={embed.tweetId} fallback={<MarkdownLink url={embed.url} label={embed.url} bare />} />;
+  }
   if (embed.kind === "video") {
     // A looping clip (Imgur .gifv) plays like the GIF it stands for.
     return (
@@ -360,6 +375,8 @@ export function MarkdownRenderer({
   onToggleTodo,
   onEntityClick,
 }: MarkdownRendererProps) {
+  // Re-render when link previews are turned on or off.
+  useSettingsStore((s) => s.linkPreviews);
   if (!content.trim()) {
     return (
       <div className="text-xs text-fw-muted/50 italic py-2">

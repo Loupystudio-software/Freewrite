@@ -14,7 +14,7 @@ const { outputText } = ts.transpileModule(source, {
 });
 const mod = { exports: {} };
 new Function("module", "exports", outputText)(mod, mod.exports);
-const { tokenizeInline, lineEmbeds, onlyEmbeds, mediaEmbed, giphyMediaUrl, klipyTitle, safeUrl, toggleTodoLine } = mod.exports;
+const { tokenizeInline, lineEmbeds, onlyEmbeds, mediaEmbed, tweetId, giphyMediaUrl, klipyTitle, safeUrl, toggleTodoLine } = mod.exports;
 
 let passed = 0;
 function test(name, fn) {
@@ -38,6 +38,8 @@ test("[label](url) is a link on the text, never a preview", () => {
   const t = tokenizeInline("see [the doc](https://example.com/a.png) now");
   assert.deepStrictEqual(t[1], { kind: "link", label: "the doc", url: "https://example.com/a.png", bare: false, embed: false });
   assert.strictEqual(lineEmbeds(t).length, 0);
+  assert.strictEqual(lineEmbeds(tokenizeInline("<https://news.example/a>"), { websites: true }).length, 0);
+  assert.strictEqual(lineEmbeds(tokenizeInline("<https://x.com/a/status/123>"), { tweets: true }).length, 0);
 });
 
 test("![alt](url) is an inline picture", () => {
@@ -169,6 +171,48 @@ test("audio links get a player", () => {
   const t = tokenizeInline("https://example.com/theme.mp3");
   assert.strictEqual(onlyEmbeds(t), true);
   assert.strictEqual(lineEmbeds(t)[0].kind, "audio");
+});
+
+test("X / Twitter posts and their mirrors (#107)", () => {
+  const id = "1585341984679469056";
+  for (const u of [
+    `https://x.com/elonmusk/status/${id}`,
+    `https://twitter.com/elonmusk/status/${id}?s=20`,
+    `https://mobile.twitter.com/elonmusk/status/${id}/`,
+    `https://www.x.com/i/status/${id}`,
+    `https://x.com/i/web/status/${id}`,
+    `https://fxtwitter.com/elonmusk/status/${id}`,
+    `https://vxtwitter.com/elonmusk/status/${id}/photo/1`,
+    `https://fixupx.com/elonmusk/statuses/${id}`,
+  ]) {
+    assert.deepStrictEqual(mediaEmbed(u), { kind: "tweet", url: u, tweetId: id }, u);
+  }
+  for (const u of ["https://x.com/elonmusk", "https://x.com/home", "https://x.com/a/status/abc", "https://x.com.evil.example/a/status/1", "https://x.com/a/status/1/likes"]) {
+    assert.strictEqual(mediaEmbed(u), null, u);
+  }
+  assert.strictEqual(tweetId(new URL("https://twitter.com/jack/status/20")), "20");
+});
+
+test("posts and website cards only show when asked for", () => {
+  const t = tokenizeInline("https://x.com/jack/status/20");
+  assert.deepStrictEqual(lineEmbeds(t), []);
+  // With posts off the line keeps its link text.
+  assert.strictEqual(onlyEmbeds(t, lineEmbeds(t)), false);
+  const on = lineEmbeds(t, { tweets: true });
+  assert.deepStrictEqual(on, [{ kind: "tweet", url: "https://x.com/jack/status/20", tweetId: "20" }]);
+  assert.strictEqual(onlyEmbeds(t, on), true);
+
+  const line = tokenizeInline("read https://news.example/a and [this](https://b.example/) https://news.example/a");
+  assert.deepStrictEqual(lineEmbeds(line), []);
+  // Masked [links] stay plain, repeated URLs show once.
+  assert.deepStrictEqual(lineEmbeds(line, { websites: true }), [{ kind: "website", url: "https://news.example/a" }]);
+  // A card keeps the link above it.
+  const alone = tokenizeInline("https://news.example/a");
+  assert.strictEqual(onlyEmbeds(alone, lineEmbeds(alone, { websites: true })), false);
+  // Mail links and media never become cards; at most three cards per line.
+  assert.deepStrictEqual(lineEmbeds(tokenizeInline("mailto:a@b.c https://x.io/a.png"), { websites: true }).map((e) => e.kind), ["image"]);
+  const many = tokenizeInline("https://a.example/ https://b.example/ https://c.example/ https://d.example/");
+  assert.strictEqual(lineEmbeds(many, { websites: true }).length, 3);
 });
 
 console.log(`\n${passed} markdown inline tests passed`);

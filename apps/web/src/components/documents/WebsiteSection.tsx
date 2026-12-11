@@ -11,6 +11,8 @@ import {
 } from "../../features/embeds/websiteEmbed";
 import { useEmbedBlocked } from "../../features/embeds/blockedEmbeds";
 import { MediaPreview } from "./markdownRenderer";
+import { LinkCard } from "./LinkEmbeds";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { RemoteField } from "../presence/RemoteField";
 import type { FieldEditor } from "../../features/presence/presence";
 import { toast } from "../../stores/feedbackStore";
@@ -59,6 +61,7 @@ export function WebsiteSection({ section, canEdit, who, onChange }: WebsiteSecti
   const storedHeight = clampWebsiteHeight(section.metadata?.height);
   const [height, setHeight] = useState(storedHeight);
   const [resizing, setResizing] = useState(false);
+  const linkPreviews = useSettingsStore((s) => s.linkPreviews);
   const focused = useRef(false);
 
   // Follow remote edits unless the field is being typed in here.
@@ -118,7 +121,7 @@ export function WebsiteSection({ section, canEdit, who, onChange }: WebsiteSecti
         <div className="text-xs">
           {canEdit ? "Paste a web address above to show the page here." : "No website set for this section yet."}
         </div>
-        <div className="text-[10px] text-fw-muted/70">YouTube, Vimeo, Spotify and SoundCloud links show their players.</div>
+        <div className="text-[10px] text-fw-muted/70">YouTube, Vimeo, Spotify, SoundCloud and X post links show their players.</div>
       </div>
     );
   } else if (blocked) {
@@ -131,6 +134,11 @@ export function WebsiteSection({ section, canEdit, who, onChange }: WebsiteSecti
         <div className="max-w-sm text-[11px] text-fw-muted">
           This site doesn't allow being shown inside other apps, so it opens in your browser instead.
         </div>
+        {linkPreviews && (
+          <div className="text-left">
+            <LinkCard url={target.url} />
+          </div>
+        )}
         <div className="mt-1 flex items-center gap-2">
           <OpenButton url={target.url} big />
           <button

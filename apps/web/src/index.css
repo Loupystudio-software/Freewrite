@@ -62,6 +62,10 @@ button:not(:disabled):active,
 .fw-modal-backdrop {
   animation: fw-fade-in 160ms ease-out both;
 }
+/* Website link cards (#107) arrive after the page is read: ease them in. */
+.fw-md-card {
+  animation: fw-fade-in 200ms ease-out both;
+}
 .fw-modal-panel {
   animation: fw-modal-in 220ms var(--fw-ease-out) both;
 }

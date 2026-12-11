@@ -45,5 +45,6 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   onDiscordJoinRequest: subscribe("discord:join-request"),
   onDiscordStatus: subscribe("discord:status"),
   onEmbedBlocked: subscribe("embed:blocked"),
+  getLinkPreview: (url) => ipcRenderer.invoke("links:preview", url),
   restartToUpdate: () => ipcRenderer.invoke("update:restart"),
 });
