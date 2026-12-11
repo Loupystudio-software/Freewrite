@@ -7,6 +7,6 @@
 
 The Windows programs are not code signed yet, so Windows SmartScreen may warn before the first start: click **More info**, then **Run anyway**.
 
-`latest.yml` and `latest-linux.yml` let the installed Windows app and the AppImage update themselves in one click (Settings > Local > Updates); you don't need to download them.
+`freewrite.update.exe` is the plain Windows installer that one-click updates run in the background. `latest.yml` and `latest-linux.yml` let the installed Windows app and the AppImage update themselves in one click (Settings > Local > Updates); you don't need to download them.
 
 Collaborators should use the same version: Freewrite warns when you join a server that runs another one.

@@ -2,7 +2,10 @@ name: Build release files
 
 # Shared by nightly.yml and beta.yml: builds the files of one release and
 # uploads them as the "release" artifact of the calling run.
-#   freewrite.setup.exe     Windows installer
+#   freewrite.setup.exe     Windows installer: the skinned Freewrite Setup
+#                           (apps/installer, Tauri) wrapping freewrite.update.exe
+#   freewrite.update.exe    the plain NSIS installer; one-click updates run it
+#                           silently (latest.yml points to it)
 #   freewrite.portable.exe  Windows, no install
 #   freewrite.dmg           macOS installer (universal: Apple Silicon and Intel)
 #   freewrite.AppImage      Linux (x64), runs without installing
@@ -58,12 +61,27 @@ jobs:
         shell: bash
         run: npx electron-builder --win --publish never -c.extraMetadata.version=${{ inputs.semver }}
 
+      # Freewrite Setup embeds freewrite.update.exe and runs it silently; the
+      # unpacked size drives its progress bar.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/installer/src-tauri
+      - name: Build Freewrite Setup
+        shell: pwsh
+        run: |
+          $size = (Get-ChildItem apps/desktop/release/win-unpacked -Recurse -File | Measure-Object -Sum Length).Sum
+          $env:FREEWRITE_PAYLOAD = (Resolve-Path apps/desktop/release/freewrite.update.exe).Path
+          $env:FREEWRITE_PAYLOAD_SIZE = "$size"
+          pnpm --filter @freewrite/installer build
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Collect
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item apps/desktop/release/freewrite.portable.exe out/
-          Copy-Item apps/desktop/release/freewrite.setup.exe out/
+          Copy-Item apps/installer/src-tauri/target/release/freewrite-installer.exe out/freewrite.setup.exe
+          Copy-Item apps/desktop/release/freewrite.update.exe out/
           Copy-Item apps/desktop/release/latest.yml out/
 
       - uses: actions/upload-artifact@v4

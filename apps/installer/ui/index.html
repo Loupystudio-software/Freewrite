@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Freewrite Setup</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<img id="desk" alt="">
+<canvas id="fx"></canvas>
+<div class="stage" id="stage">
+  <div class="skin" id="skin" role="dialog" aria-label="Freewrite Setup">
+    <div class="ring part" style="--d:.15s"></div>
+    <div class="body part hit" style="--from:scaleY(.02)" data-tauri-drag-region>
+      <canvas id="sky"></canvas>
+      <div class="nav" id="nav"></div>
+      <div class="card" id="card"></div>
+      <div class="foot"><button class="gb" id="back">‹ Back</button><button class="gb pri" id="next">Next ›</button><button class="gb" id="cancel">Cancel</button></div>
+    </div>
+    <div class="cdw part hit" style="--d:.35s"><div class="cd"></div></div>
+    <img class="chan part hit" src="assets/chan.webp" alt="" style="--d:.45s" data-tauri-drag-region>
+    <div class="title part hit" style="--d:.2s" data-tauri-drag-region><img id="tlogo" src="assets/spark.webp" alt="" data-tauri-drag-region><span class="w" data-tauri-drag-region>Freewrite</span></div>
+    <div class="orbs part hit" style="--d:.3s"><button class="orb" title="Minimize" id="minb">–</button><button class="orb" title="Close" id="xbtn" style="--c:#ff5f9e">×</button></div>
+    <canvas id="viz" class="part" style="--d:.5s"></canvas>
+    <div class="player part hit" style="--d:.55s">
+      <div class="pt" data-tauri-drag-region><span data-tauri-drag-region>♪ Freewrite OST</span>✦</div>
+      <div class="scr"><span id="track">Now playing: Freewrite installer theme</span></div>
+      <div class="ctl"><button class="pbtn" id="play" title="Pause"></button><div class="vol"><i></i></div><button class="pbtn mute" id="mute"></button></div>
+    </div>
+    <div class="brandtag part hit" style="--d:.6s">Made by <img src="assets/loupy.webp" alt="Loupystudio software"></div>
+  </div>
+</div>
+<canvas id="trail"></canvas>
+<button class="skip" id="skip">Skip intro ▸▸</button>
+<script src="main.js"></script>
+</body>
+</html>

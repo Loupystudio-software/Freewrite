@@ -1,0 +1,17 @@
+{
+  "name": "@freewrite/installer",
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "description": "Freewrite Setup: the skinned Windows installer (Tauri) that wraps the NSIS installer",
+  "scripts": {
+    "build:ui": "node scripts/build-ui.cjs",
+    "preview": "node scripts/build-ui.cjs && node scripts/preview.cjs",
+    "build": "node scripts/build-ui.cjs && tauri build --no-bundle",
+    "dev": "node scripts/build-ui.cjs && tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "esbuild": "^0.21.5"
+  }
+}

@@ -70,7 +70,8 @@
       "artifactName": "freewrite.portable.exe"
     },
     "nsis": {
-      "artifactName": "freewrite.setup.exe",
+      "artifactName": "freewrite.update.exe",
+      "include": "build/installer.nsh",
       "installerIcon": "assets/freewrite.ico",
       "uninstallerIcon": "assets/freewrite.ico",
       "oneClick": false,
