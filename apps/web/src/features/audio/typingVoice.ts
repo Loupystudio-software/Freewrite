@@ -1,7 +1,8 @@
 // Animalese-style typing voice (issue #157): each typed letter "speaks" a tiny
 // syllable, like characters babbling in cozy games. Two sounds:
-// - sample banks (public/voices, AI-voiced kana from moeru-ai/animalese-js, MIT),
-//   played sped up to the voice pitch, loaded only when picked;
+// - sample banks (public/voices): AI-voiced kana from moeru-ai/animalese-js (MIT)
+//   and the original letter recordings of Acedio/animalese.js (CC BY 4.0), played
+//   sped up to the voice pitch, loaded only when picked;
 // - a built-in synth: a buzzy source shaped by two formant filters into vowels,
 //   with a noise burst for consonants. Also the fallback while a bank loads.
 // No audio from any game.
@@ -120,8 +121,18 @@ const LETTER_UNITS: Record<string, string> = {
 };
 const BANK_UNITS = [...new Set(Object.values(LETTER_UNITS))];
 
-/** Kana unit a syllable says, from the key that made it. */
-function unitFor(syl: Syllable): string {
+/**
+ * The bank unit a syllable says, from the key that made it. Letter banks
+ * (classic) have a unit per letter; kana banks get the letter's kana.
+ */
+function unitFor(syl: Syllable, units: Record<string, unknown>): string {
+  if (syl.key && syl.key in units) return syl.key;
+  const kana = kanaFor(syl);
+  // In a letter bank, a kana falls back to its first letter ("pi" -> "p").
+  return kana in units ? kana : kana[0];
+}
+
+function kanaFor(syl: Syllable): string {
   if (syl.key) {
     const unit = LETTER_UNITS[syl.key];
     if (unit) return unit;
@@ -179,7 +190,7 @@ function speakFromBank(syl: Syllable, o: SpeakOptions, level: number): boolean {
     if (o.bank && o.bank !== "synth") void loadVoiceBank(o.bank);
     return false;
   }
-  const unit = bank.units[unitFor(syl)];
+  const unit = bank.units[unitFor(syl, bank.units)];
   const ac = getAudioContext();
   if (!unit || !ac) return false;
   const { dur } = SPEED[o.speed] ?? SPEED.normal;

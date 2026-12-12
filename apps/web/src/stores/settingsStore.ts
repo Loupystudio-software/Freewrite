@@ -114,11 +114,11 @@ export function parseTypingStyle(value: string | null): TypingStyle {
   return value === "voice" ? "voice" : "ticks";
 }
 
-/** Sound of the typing voice: AI-voiced sample banks (public/voices) or the built-in synth. */
-export type VoiceBank = "nova" | "onyx" | "synth";
+/** Sound of the typing voice: sample banks (public/voices) or the built-in synth. */
+export type VoiceBank = "nova" | "onyx" | "classic" | "synth";
 
 export function parseVoiceBank(value: unknown): VoiceBank {
-  return value === "onyx" || value === "synth" ? value : "nova";
+  return value === "onyx" || value === "classic" || value === "synth" ? value : "nova";
 }
 
 export function parseVoiceSpeed(value: string | null): VoiceSpeed {

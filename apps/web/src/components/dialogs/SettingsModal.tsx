@@ -642,7 +642,7 @@ function TypingVoiceRows() {
     <>
       <Row
         label="Voice"
-        hint="Nova and Onyx are AI-generated voices (OpenAI text-to-speech, from the open-source animalese-js project), sped up into a babble. Synth is built in and needs no download."
+        hint="Nova and Onyx are AI-generated voices (OpenAI text-to-speech, from the animalese-js project by moeru-ai). Classic is the letter recording from the original animalese.js by Josh Simmons (CC BY 4.0). Synth is built in and needs no download."
         htmlFor="set-voice-bank"
       >
         <select
@@ -657,6 +657,7 @@ function TypingVoiceRows() {
         >
           <option value="nova">Nova</option>
           <option value="onyx">Onyx</option>
+          <option value="classic">Classic</option>
           <option value="synth">Synth</option>
         </select>
       </Row>
