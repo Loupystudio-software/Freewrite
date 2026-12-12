@@ -193,8 +193,8 @@ export function initActivity(): void {
     if (s.skinOwnPointer !== prev.skinOwnPointer || s.cursorSkin !== prev.cursorSkin) applyOwnPointer();
     if (s.cursorSkin !== prev.cursorSkin) collaborationManager.setLocalUserSkin(s.cursorSkin);
     if (s.cursorTrail !== prev.cursorTrail) collaborationManager.setLocalUserTrail(s.cursorTrail);
-    if (s.typingStyle !== prev.typingStyle || s.voicePitch !== prev.voicePitch)
-      collaborationManager.setLocalUserVoice(s.typingStyle === "voice" ? s.voicePitch : null);
+    if (s.typingStyle !== prev.typingStyle || s.voicePitch !== prev.voicePitch || s.voiceBank !== prev.voiceBank)
+      collaborationManager.setLocalUserVoice(s.typingStyle === "voice" ? s.voicePitch : null, s.voiceBank);
     if (s.streakEffect !== prev.streakEffect && streaking) {
       if (s.streakEffect) document.documentElement.dataset.writingStreak = "";
       else delete document.documentElement.dataset.writingStreak;

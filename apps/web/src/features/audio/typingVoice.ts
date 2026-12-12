@@ -1,9 +1,12 @@
 // Animalese-style typing voice (issue #157): each typed letter "speaks" a tiny
-// syllable, like characters babbling in cozy games. Original WebAudio synth only:
-// a buzzy source shaped by two formant filters into vowels, with a noise burst
-// for consonants. No samples from any game.
+// syllable, like characters babbling in cozy games. Two sounds:
+// - sample banks (public/voices, AI-voiced kana from moeru-ai/animalese-js, MIT),
+//   played sped up to the voice pitch, loaded only when picked;
+// - a built-in synth: a buzzy source shaped by two formant filters into vowels,
+//   with a noise burst for consonants. Also the fallback while a bank loads.
+// No audio from any game.
 
-import { useSettingsStore, type VoiceSpeed } from "../../stores/settingsStore";
+import { useSettingsStore, type VoiceBank, type VoiceSpeed } from "../../stores/settingsStore";
 import { getAudioContext } from "./uiSounds";
 
 type Vowel = "a" | "e" | "i" | "o" | "u";
@@ -50,6 +53,8 @@ export interface Syllable {
   accent?: boolean;
   /** Pitch glides up instead of down, for "?". */
   rise?: boolean;
+  /** The plain letter or digit typed ("backspace", "enter" for those keys), so sample banks can pick a sound. */
+  key?: string;
 }
 
 /** Letter without accents, lower-cased ("É" -> "e"). */
@@ -63,21 +68,21 @@ function plain(ch: string): string {
  * a recognisable melody.
  */
 export function syllableFor(key: string): Syllable | null {
-  if (key === "Backspace" || key === "Delete") return { vowel: "u", onset: null, semitones: -5 };
-  if (key === "Enter") return { vowel: "o", onset: "soft", semitones: -3 };
+  if (key === "Backspace" || key === "Delete") return { vowel: "u", onset: null, semitones: -5, key: "backspace" };
+  if (key === "Enter") return { vowel: "o", onset: "soft", semitones: -3, key: "enter" };
   if (key.length !== 1 || key === " ") return null;
   if (key === "?") return { vowel: "e", onset: null, semitones: 2, rise: true };
   if (key === "!") return { vowel: "a", onset: null, semitones: 3, accent: true };
   const ch = plain(key);
   const accent = key !== key.toLowerCase();
-  if (/[0-9]/.test(ch)) return { vowel: "i", onset: "stop", hiss: 3000, semitones: Number(ch) - 4 };
+  if (/[0-9]/.test(ch)) return { vowel: "i", onset: "stop", hiss: 3000, semitones: Number(ch) - 4, key: ch };
   if (VOWELS.includes(ch as Vowel)) {
-    return { vowel: ch as Vowel, onset: null, semitones: VOWELS.indexOf(ch as Vowel) - 2, accent };
+    return { vowel: ch as Vowel, onset: null, semitones: VOWELS.indexOf(ch as Vowel) - 2, accent, key: ch };
   }
   const c = CONSONANTS[ch];
   if (c) {
     const semis = ((ch.charCodeAt(0) * 7) % 7) - 3;
-    return { vowel: c[1], onset: c[0], hiss: c[2], semitones: semis, accent };
+    return { vowel: c[1], onset: c[0], hiss: c[2], semitones: semis, accent, key: ch };
   }
   const code = key.codePointAt(0) ?? 0;
   // Letters from other scripts still babble: pick a vowel and pitch from the code point.
@@ -98,11 +103,113 @@ function noise(ac: AudioContext): AudioBuffer {
 export interface SpeakOptions {
   /** Voice pitch in semitones from the default (-12 to 12). */
   pitch: number;
+  /** Sample bank to speak with; the synth when absent or not loaded yet. */
+  bank?: VoiceBank;
   speed: VoiceSpeed;
   /** 0 to 1, multiplied with the master volume. */
   volume: number;
   /** Start offset in seconds. */
   at?: number;
+}
+
+/** Kana unit each letter says in a sample bank: roughly the letter's own sound. */
+const LETTER_UNITS: Record<string, string> = {
+  a: "a", b: "ba", c: "chi", d: "da", e: "e", f: "fu", g: "ga", h: "ha", i: "i", j: "ja",
+  k: "ke", l: "ra", m: "ma", n: "na", o: "o", p: "pa", q: "ku", r: "ri", s: "sa", t: "ta",
+  u: "u", v: "bu", w: "wa", x: "ze", y: "ya", z: "zu",
+};
+const BANK_UNITS = [...new Set(Object.values(LETTER_UNITS))];
+
+/** Kana unit a syllable says, from the key that made it. */
+function unitFor(syl: Syllable): string {
+  if (syl.key) {
+    const unit = LETTER_UNITS[syl.key];
+    if (unit) return unit;
+    if (/^[0-9]$/.test(syl.key)) return "pi";
+    if (syl.key === "backspace") return "n";
+    if (syl.key === "enter") return "ho";
+  }
+  return syl.onset ? BANK_UNITS[Math.abs(syl.semitones * 7 + syl.vowel.charCodeAt(0)) % BANK_UNITS.length] : syl.vowel;
+}
+
+/** Pitch (Hz) the banks are played at before the pitch setting, like a cheerful villager. */
+const BANK_BASE_HZ = 400;
+
+interface LoadedBank {
+  buffer: AudioBuffer;
+  referenceHz: number;
+  /** Unit name -> [start, length] in seconds within the sprite. */
+  units: Record<string, [number, number]>;
+}
+
+const banks = new Map<VoiceBank, Promise<LoadedBank | null>>();
+const ready = new Map<VoiceBank, LoadedBank>();
+
+/** Loads a bank's sprite and index once; resolves null if it can't be loaded. */
+export function loadVoiceBank(id: VoiceBank): Promise<LoadedBank | null> {
+  if (id === "synth") return Promise.resolve(null);
+  let p = banks.get(id);
+  if (!p) {
+    p = (async () => {
+      try {
+        const ac = getAudioContext();
+        if (!ac) return null;
+        const [index, audio] = await Promise.all([
+          fetch(`./voices/${id}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText)))),
+          fetch(`./voices/${id}.ogg`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText)))),
+        ]);
+        const buffer = await ac.decodeAudioData(audio);
+        const bank: LoadedBank = { buffer, referenceHz: Number(index.referenceHz) || 175, units: index.units };
+        ready.set(id, bank);
+        return bank;
+      } catch {
+        banks.delete(id); // try again next time
+        return null;
+      }
+    })();
+    banks.set(id, p);
+  }
+  return p;
+}
+
+/** Plays one bank unit sped up to the syllable's pitch. False when the bank isn't ready. */
+function speakFromBank(syl: Syllable, o: SpeakOptions, level: number): boolean {
+  const bank = o.bank && o.bank !== "synth" ? ready.get(o.bank) : undefined;
+  if (!bank) {
+    if (o.bank && o.bank !== "synth") void loadVoiceBank(o.bank);
+    return false;
+  }
+  const unit = bank.units[unitFor(syl)];
+  const ac = getAudioContext();
+  if (!unit || !ac) return false;
+  const { dur } = SPEED[o.speed] ?? SPEED.normal;
+  const jitter = (Math.random() - 0.5) * 0.6;
+  const hz = BANK_BASE_HZ * Math.pow(2, (o.pitch + syl.semitones * 0.7 + jitter + (syl.accent ? 1.5 : 0)) / 12);
+  const rate = hz / bank.referenceHz;
+  const [start, length] = unit;
+  // Clip long units so fast typing stays a babble; the last part fades out.
+  const heard = Math.min(length / rate, dur * 1.7);
+  const t0 = ac.currentTime + (o.at ?? 0);
+  const src = ac.createBufferSource();
+  src.buffer = bank.buffer;
+  src.playbackRate.setValueAtTime(rate, t0);
+  // A short fall at the end of each unit, like the real thing; questions rise instead.
+  src.playbackRate.linearRampToValueAtTime(rate * Math.pow(2, (syl.rise ? 4 : -1.2) / 12), t0 + heard);
+  const g = ac.createGain();
+  // The banks are recorded loud: keep them level with the synth.
+  const peak = level * 0.55;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(peak, t0 + 0.004);
+  g.gain.setValueAtTime(peak, Math.max(t0 + 0.005, t0 + heard - 0.02));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + heard);
+  src.connect(g).connect(ac.destination);
+  src.start(t0, start, Math.min(length, heard * rate * 1.2));
+  src.stop(t0 + heard + 0.01);
+  src.onended = () => {
+    src.disconnect();
+    g.disconnect();
+  };
+  return true;
 }
 
 /**
@@ -114,6 +221,7 @@ export function speakSyllable(syl: Syllable, o: SpeakOptions): void {
   if (!settings.soundEnabled) return;
   const level = settings.soundVolume * settings.soundVolume * o.volume * (syl.accent ? 1.25 : 1);
   if (level <= 0) return;
+  if (speakFromBank(syl, o, level)) return;
   const ac = getAudioContext();
   if (!ac) return;
   const { dur: baseDur } = SPEED[o.speed] ?? SPEED.normal;
@@ -178,6 +286,23 @@ export function speakSyllable(syl: Syllable, o: SpeakOptions): void {
 
 let lastSpoken = 0;
 
+/** Starts loading the picked bank as soon as the voice is on, so the first keys aren't synth. */
+export function initTypingVoice(): void {
+  const warm = () => {
+    const s = useSettingsStore.getState();
+    if (s.typingSounds && s.typingStyle === "voice" && s.voiceBank !== "synth") {
+      // Wait for a user gesture: the audio context can't start before one.
+      const go = () => void loadVoiceBank(useSettingsStore.getState().voiceBank);
+      window.addEventListener("keydown", go, { once: true, capture: true });
+      window.addEventListener("pointerdown", go, { once: true, capture: true });
+    }
+  };
+  warm();
+  useSettingsStore.subscribe((s, prev) => {
+    if (s.voiceBank !== prev.voiceBank || s.typingStyle !== prev.typingStyle || s.typingSounds !== prev.typingSounds) warm();
+  });
+}
+
 /** Speaks a typed key with the local voice settings, skipping keys typed faster than the voice can talk. */
 export function speakKey(key: string): boolean {
   const syl = syllableFor(key);
@@ -187,7 +312,7 @@ export function speakKey(key: string): boolean {
   const gap = (SPEED[s.voiceSpeed] ?? SPEED.normal).gap;
   if (now - lastSpoken < gap) return true;
   lastSpoken = now;
-  speakSyllable(syl, { pitch: s.voicePitch, speed: s.voiceSpeed, volume: s.voiceVolume });
+  speakSyllable(syl, { pitch: s.voicePitch, speed: s.voiceSpeed, volume: s.voiceVolume, bank: s.voiceBank });
   return true;
 }
 
@@ -211,15 +336,17 @@ export function speakLine(text: string, o: Omit<SpeakOptions, "at">): void {
 /** Preview of the local voice settings. */
 export function previewVoice(): void {
   const s = useSettingsStore.getState();
-  speakLine(SAMPLE, { pitch: s.voicePitch, speed: s.voiceSpeed, volume: s.voiceVolume });
+  const o = { pitch: s.voicePitch, speed: s.voiceSpeed, volume: s.voiceVolume, bank: s.voiceBank };
+  // A bank still loading would start the preview in the synth: wait for it first.
+  void loadVoiceBank(s.voiceBank).then(() => speakLine(SAMPLE, o));
 }
 
 const BABBLE = "abcdefghiklmnoprstuvwy";
 
 /** A few random syllables in a collaborator's voice (hover-typing in the sidebar). */
-export function babble(pitch: number, gain: number, count = 4): void {
+export function babble(pitch: number, gain: number, count = 4, bank?: VoiceBank): void {
   const s = useSettingsStore.getState();
   let line = "";
   for (let i = 0; i < count; i++) line += BABBLE[Math.floor(Math.random() * BABBLE.length)];
-  speakLine(line, { pitch, speed: s.voiceSpeed, volume: s.voiceVolume * gain * s.remoteSoundVolume });
+  speakLine(line, { pitch, bank, speed: s.voiceSpeed, volume: s.voiceVolume * gain * s.remoteSoundVolume });
 }

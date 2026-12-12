@@ -92,6 +92,8 @@ export interface Collaborator {
   trail?: string;
   /** Typing voice pitch in semitones (#157), when they type with the voice. */
   voice?: number;
+  /** Their typing voice sound: "nova", "onyx" (sample banks) or "synth". */
+  voiceBank?: string;
   /** Holding the mouse button down while moving. */
   dragging?: boolean;
   /** Has been writing steadily for a while. */
@@ -267,11 +269,13 @@ class CollaborationManager {
       localStorage.getItem("fw_typing_style") === "voice"
         ? Math.max(-12, Math.min(12, Number(localStorage.getItem("fw_voice_pitch")) || 0))
         : (null as number | null),
+    voiceBank: localStorage.getItem("fw_voice_bank") || "nova",
   };
 
   /** Changes the typing voice collaborators hear for you (null: key ticks). */
-  public setLocalUserVoice(pitch: number | null) {
+  public setLocalUserVoice(pitch: number | null, bank: string) {
     this.localUser.voice = pitch;
+    this.localUser.voiceBank = bank;
     if (this.provider) {
       this.provider.awareness?.setLocalStateField("user", this.localUser);
     }
@@ -988,7 +992,7 @@ class CollaborationManager {
       if (clientID === localClientId) return;
 
       const user = state.user as
-        | { id?: string; name?: string; color?: string; skin?: string; trail?: string; voice?: number | null }
+        | { id?: string; name?: string; color?: string; skin?: string; trail?: string; voice?: number | null; voiceBank?: string }
         | undefined;
       if (user) {
         collabs.push({
@@ -1008,6 +1012,7 @@ class CollaborationManager {
             typeof user.voice === "number" && Number.isFinite(user.voice)
               ? Math.max(-12, Math.min(12, user.voice))
               : undefined,
+          voiceBank: typeof user.voiceBank === "string" ? user.voiceBank : undefined,
           dragging: state.dragging === true,
           streak: state.streak === true,
           ink: state.ink && typeof state.ink.boardId === "string" && Array.isArray(state.ink.strokes) ? state.ink : null,

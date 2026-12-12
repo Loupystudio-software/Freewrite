@@ -26,6 +26,7 @@ import {
   parseGridParallax,
   parseTypingStyle,
   parseVoiceSpeed,
+  parseVoiceBank,
 } from "../../stores/settingsStore";
 import { previewVoice } from "../../features/audio/typingVoice";
 import { clearWallpaper, setWallpaperFile, useBackdropStore } from "../../features/backdrop/backdrop";
@@ -639,6 +640,26 @@ function TypingVoiceRows() {
   const pitchLabel = s.voicePitch === 0 ? "0" : s.voicePitch > 0 ? `+${s.voicePitch}` : String(s.voicePitch);
   return (
     <>
+      <Row
+        label="Voice"
+        hint="Nova and Onyx are AI-generated voices (OpenAI text-to-speech, from the open-source animalese-js project), sped up into a babble. Synth is built in and needs no download."
+        htmlFor="set-voice-bank"
+      >
+        <select
+          id="set-voice-bank"
+          value={s.voiceBank}
+          disabled={!s.soundEnabled}
+          onChange={(e) => {
+            s.setVoiceBank(parseVoiceBank(e.target.value));
+            setTimeout(previewVoice, 0);
+          }}
+          className={selectClass}
+        >
+          <option value="nova">Nova</option>
+          <option value="onyx">Onyx</option>
+          <option value="synth">Synth</option>
+        </select>
+      </Row>
       <Row
         label="Voice pitch"
         hint="Collaborators hear your voice at this pitch when they hover the file you're typing in."

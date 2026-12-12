@@ -31,6 +31,7 @@ const TYPING_SOUNDS_KEY = "fw_typing_sounds";
 export const TYPING_STYLE_KEY = "fw_typing_style";
 export const VOICE_PITCH_KEY = "fw_voice_pitch";
 const VOICE_SPEED_KEY = "fw_voice_speed";
+export const VOICE_BANK_KEY = "fw_voice_bank";
 const VOICE_VOLUME_KEY = "fw_voice_volume";
 const MOTION_SOUNDS_KEY = "fw_motion_sounds";
 const HOVER_TYPING_KEY = "fw_hover_typing_sound";
@@ -111,6 +112,13 @@ export type VoiceSpeed = "calm" | "normal" | "chatty";
 
 export function parseTypingStyle(value: string | null): TypingStyle {
   return value === "voice" ? "voice" : "ticks";
+}
+
+/** Sound of the typing voice: AI-voiced sample banks (public/voices) or the built-in synth. */
+export type VoiceBank = "nova" | "onyx" | "synth";
+
+export function parseVoiceBank(value: unknown): VoiceBank {
+  return value === "onyx" || value === "synth" ? value : "nova";
 }
 
 export function parseVoiceSpeed(value: string | null): VoiceSpeed {
@@ -223,6 +231,8 @@ interface SettingsStoreState {
   /** Typing voice pitch in semitones (-12 to 12). Collaborators hear it too. */
   voicePitch: number;
   setVoicePitch: (value: number) => void;
+  voiceBank: VoiceBank;
+  setVoiceBank: (value: VoiceBank) => void;
   voiceSpeed: VoiceSpeed;
   setVoiceSpeed: (value: VoiceSpeed) => void;
   /** Typing voice loudness, 0 to 1, on top of the master volume. */
@@ -448,6 +458,11 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     const v = parseVoicePitch(String(value));
     write(VOICE_PITCH_KEY, String(v));
     set({ voicePitch: v });
+  },
+  voiceBank: parseVoiceBank(read(VOICE_BANK_KEY)),
+  setVoiceBank: (value) => {
+    write(VOICE_BANK_KEY, value);
+    set({ voiceBank: value });
   },
   voiceSpeed: parseVoiceSpeed(read(VOICE_SPEED_KEY)),
   setVoiceSpeed: (value) => {

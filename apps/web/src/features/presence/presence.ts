@@ -7,7 +7,7 @@ import {
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { useLocationStore } from "../../stores/locationStore";
-import { useSettingsStore } from "../../stores/settingsStore";
+import { parseVoiceBank, useSettingsStore } from "../../stores/settingsStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { useRelationshipStore } from "../../stores/relationshipStore";
 import { DRAW_TICK_MS, playUiSound } from "../audio/uiSounds";
@@ -531,7 +531,7 @@ export function useHoverTypingSound(): (fileId: string | null) => void {
       hover.stop();
       // Someone typing with the voice (#157) babbles in their own pitch.
       if (c.voice !== undefined) {
-        babble(c.voice, HOVER_TYPE_GAIN, 5);
+        babble(c.voice, HOVER_TYPE_GAIN, 5, parseVoiceBank(c.voiceBank));
         return;
       }
       // Uneven gaps, like real keystrokes.
