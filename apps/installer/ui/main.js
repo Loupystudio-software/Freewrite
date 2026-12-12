@@ -85,29 +85,57 @@ function audio() {
   music.connect(an); an.connect(master);
   return ac;
 }
-function tone(f, t, d, gn, to, type = "sine") {
-  const o = ac.createOscillator(), v = ac.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t);
-  if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
-  v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(gn, t + 0.005); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(v).connect(master); o.start(t); o.stop(t + d + 0.02);
+// UI sounds: soft CC0 samples (Kenney "Interface Sounds", Pixel Level Beginner pops), see assets/CREDITS.md.
+const SFX_FILES = ["click", "next", "back", "tick", "burst", "done", "error", "sparkle", "pop-1", "pop-2", "pop-3", "pop-4"];
+const buffers = {};
+let sfxLoading = null;
+function loadSfx() {
+  sfxLoading ||= Promise.all(SFX_FILES.map((n) => fetch(`assets/sfx/${n}.ogg`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((d) => (buffers[n] = d)).catch(() => {})));
+  return sfxLoading;
 }
-const sfx = (f) => () => { if (audio()) f(ac.currentTime); };
+/** Plays a sample with a tiny random pitch wobble so repeated clicks feel alive. */
+function play(name, { gain = 0.5, rate = 1, delay = 0 } = {}) {
+  if (!audio()) return;
+  const b = buffers[name];
+  if (!b) { loadSfx().then(() => buffers[name] && play(name, { gain, rate, delay })); return; }
+  const src = ac.createBufferSource(), v = ac.createGain();
+  src.buffer = b; src.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
+  v.gain.value = gain;
+  src.connect(v).connect(master); src.start(ac.currentTime + delay);
+}
 const ui = {
-  click: sfx((t) => tone(1800, t, 0.03, 0.03, 1200, "square")),
-  page: sfx((t) => { tone(520, t, 0.08, 0.06, 880, "triangle"); tone(1320, t + 0.05, 0.1, 0.03); }),
-  back: sfx((t) => tone(700, t, 0.09, 0.05, 420, "triangle")),
-  sparkle: sfx((t) => [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, t + i * 0.05, 0.25, 0.03))),
-  boom: sfx((t) => { tone(160, t, 0.5, 0.25, 40); tone(2400, t, 0.6, 0.02, 500, "triangle"); }),
-  pop: (i) => { if (audio()) tone(600 + i * 80, ac.currentTime, 0.08, 0.04, 1100 + i * 90); },
-  finish: sfx((t) => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { tone(f, t + i * 0.09, 0.22, 0.04, 0, "triangle"); tone(f * 2, t + i * 0.09, 0.3, 0.02); })),
-  error: sfx((t) => { tone(330, t, 0.15, 0.06, 0, "triangle"); tone(220, t + 0.12, 0.25, 0.06, 0, "triangle"); }),
+  click: () => play("click", { gain: 0.45 }),
+  tick: () => play("tick", { gain: 0.2 }),
+  page: () => play("next", { gain: 0.55 }),
+  back: () => play("back", { gain: 0.55, rate: 0.9 }),
+  sparkle: () => play("sparkle", { gain: 0.4 }),
+  boom: () => play("burst", { gain: 0.6 }),
+  pop: (i) => play(`pop-${(i % 4) + 1}`, { gain: 0.4, rate: [1, 1.12, 1.26, 1.5, 1.68][i % 5] }),
+  finish: () => play("done", { gain: 0.6 }),
+  error: () => play("error", { gain: 0.55 }),
 };
+
+// Splash jingle; the theme starts once it has finished.
+const jingle = new Audio("assets/freewrite-jingle.ogg");
+jingle.preload = "auto";
+let jingleNode = null, jinglePlaying = false;
+function playJingle() {
+  if (!audio()) return false;
+  ac.resume();
+  if (!jingleNode) {
+    try { jingleNode = ac.createMediaElementSource(jingle); const g = ac.createGain(); g.gain.value = 0.5; jingleNode.connect(g).connect(an); } catch {}
+  }
+  jinglePlaying = true;
+  jingle.onended = () => { jinglePlaying = false; startMusic(); };
+  jingle.play().catch(() => { jinglePlaying = false; });
+  return true;
+}
 function startMusic() {
   if (!audio()) return;
   ac.resume();
+  loadSfx();
   if (!songNode) { try { songNode = ac.createMediaElementSource(song); songNode.connect(music); } catch {} }
-  if (paused) return;
+  if (paused || jinglePlaying) return;
   song.play().catch(() => {}); setPlay();
 }
 /** Pause is the only music control; it is remembered for next time (settings.muted). */
@@ -120,7 +148,7 @@ function setPlay() {
 }
 $("play").onclick = () => {
   paused = !paused;
-  if (paused) song.pause(); else startMusic();
+  if (paused) { song.pause(); if (jinglePlaying) { jingle.pause(); jinglePlaying = false; } } else startMusic();
   settings.muted = paused; saveSettings(); setPlay(); ui.click();
 };
 
@@ -380,7 +408,7 @@ listen("install-progress", ({ payload }) => {
     installState.log.push(payload.file);
     const l = $("log");
     l.innerHTML = installState.log.slice(-6).map((f) => `&gt; ${esc(f)}`).join("<br>");
-    if (installState.log.length % 3 === 0) ui.click();
+    if (installState.log.length % 3 === 0) ui.tick();
   }
 });
 listen("install-done", ({ payload }) => {
@@ -578,7 +606,8 @@ async function start() {
   }
   sizeFx();
   fitTrail();
-  mode = "splash"; t0 = performance.now(); ui.sparkle();
+  mode = "splash"; t0 = performance.now();
+  if (paused || !playJingle()) ui.sparkle();
   shock.push({ x: fx.clientWidth / 2, y: fx.clientHeight / 2, r: Math.min(fx.clientWidth, fx.clientHeight) * 0.6, t: performance.now() + 150, c: "#fff" });
   await later(2400);
   mode = "intro"; t0 = performance.now();
