@@ -23,6 +23,7 @@ import {
   type BackdropMode,
   type GlassQuality,
   parseTopBarLabels,
+  parseGridParallax,
 } from "../../stores/settingsStore";
 import { clearWallpaper, setWallpaperFile, useBackdropStore } from "../../features/backdrop/backdrop";
 import { toast } from "../../stores/feedbackStore";
@@ -470,6 +471,22 @@ function WindowSettings() {
           <option value="auto">Auto</option>
           <option value="small">Small</option>
           <option value="full">Full</option>
+        </select>
+      </Row>
+      <Row
+        label="Grid parallax"
+        hint="The canvas grid shifts a little as you move the mouse, for a sense of depth. Only the grid moves, so snapping is unchanged. Only you see it, and it's off under reduced motion."
+        htmlFor="set-grid-parallax"
+      >
+        <select
+          id="set-grid-parallax"
+          value={s.gridParallax}
+          onChange={(e) => s.setGridParallax(parseGridParallax(e.target.value))}
+          className={selectClass}
+        >
+          <option value="off">Off</option>
+          <option value="subtle">Subtle</option>
+          <option value="strong">Strong</option>
         </select>
       </Row>
       <div className="px-3 py-2.5">

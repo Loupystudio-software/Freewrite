@@ -65,6 +65,7 @@ function CenterView({
             linear-gradient(to bottom, var(--fw-empty-grid) 1px, transparent 1px)
           `,
           backgroundSize: "24px 24px",
+          backgroundPosition: "var(--fw-parallax-x, 0px) var(--fw-parallax-y, 0px)",
           backgroundColor: "rgb(var(--fw-surface))",
         }}
       >
@@ -113,6 +114,7 @@ function CenterView({
             linear-gradient(to bottom, var(--fw-empty-grid) 1px, transparent 1px)
           `,
           backgroundSize: "24px 24px",
+          backgroundPosition: "var(--fw-parallax-x, 0px) var(--fw-parallax-y, 0px)",
           backgroundColor: "rgb(var(--fw-surface))",
         }}
       >
