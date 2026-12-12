@@ -730,7 +730,8 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
             backgroundSize: showGrid
               ? `${GRID_SIZE * zoom}px ${GRID_SIZE * zoom}px`
               : undefined,
-            backgroundPosition: `${pan.x}px ${pan.y}px`,
+            // Grid parallax (#164) only moves the grid, never the map content.
+            backgroundPosition: `calc(${pan.x}px + var(--fw-parallax-x, 0px)) calc(${pan.y}px + var(--fw-parallax-y, 0px))`,
             cursor: activeTool === "select" ? "default" : "crosshair",
           }}
         >

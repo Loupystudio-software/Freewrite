@@ -16,6 +16,7 @@ const GLASS_QUALITY_KEY = "fw_glass_quality";
 const BACKDROP_TINT_KEY = "fw_backdrop_tint";
 const WALLPAPER_BLUR_KEY = "fw_wallpaper_blur";
 const IDLE_ANIMATIONS_KEY = "fw_idle_animations";
+const GRID_PARALLAX_KEY = "fw_grid_parallax";
 const UPDATE_CHANNEL_KEY = "fw_update_channel";
 const SHIFT_DRAG_KEY = "fw_shift_drag_same_actor";
 const INLINE_FIELD_KEY = "fw_inline_dialogue_field";
@@ -98,6 +99,13 @@ export const CANVAS_GRID_SIZE = 20;
 export const DEFAULT_HOST_PORT = 1234;
 
 export type TopBarLabels = "auto" | "small" | "full";
+
+/** Canvas grid parallax (issue #164): how far the grid follows the local pointer. */
+export type GridParallax = "off" | "subtle" | "strong";
+
+export function parseGridParallax(value: string | null): GridParallax {
+  return value === "subtle" || value === "strong" ? value : "off";
+}
 
 export function parseTopBarLabels(value: string | null): TopBarLabels {
   return value === "small" || value === "full" ? value : "auto";
@@ -223,6 +231,9 @@ interface SettingsStoreState {
   wallpaperBlur: number;
   setWallpaperBlur: (value: number) => void;
   /** A small animation (sleepy Z's) after 5 minutes without input. */
+  /** Background grid shifts a little with the local pointer (#164). Never synced. */
+  gridParallax: GridParallax;
+  setGridParallax: (value: GridParallax) => void;
   idleAnimations: boolean;
   setIdleAnimations: (value: boolean) => void;
 
@@ -456,6 +467,11 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     const v = Math.min(40, Math.max(0, Math.round(value)));
     write(WALLPAPER_BLUR_KEY, String(v));
     set({ wallpaperBlur: v });
+  },
+  gridParallax: parseGridParallax(read(GRID_PARALLAX_KEY)),
+  setGridParallax: (value) => {
+    write(GRID_PARALLAX_KEY, value);
+    set({ gridParallax: value });
   },
   idleAnimations: readBool(IDLE_ANIMATIONS_KEY, true),
   setIdleAnimations: (value) => {

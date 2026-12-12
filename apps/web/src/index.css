@@ -191,6 +191,22 @@ button:not(:disabled):active,
   filter: drop-shadow(0 0 3px rgba(79, 142, 247, 0.8));
 }
 
+/*
+ * Grid parallax (issue #164, features/parallax/parallax.ts): React Flow's dot
+ * pattern is in user space, so translating its rect moves the dots with it. The
+ * rect is grown past the edges so no bare strip shows; its x/y don't move the
+ * pattern. The svg's own background color stays put. Only set while the setting
+ * is on, so the default canvas is untouched.
+ */
+:root[data-grid-parallax] .react-flow__background > rect {
+  x: -32px;
+  y: -32px;
+  width: calc(100% + 64px);
+  height: calc(100% + 64px);
+  transform: translate(var(--fw-parallax-x, 0px), var(--fw-parallax-y, 0px));
+  will-change: transform;
+}
+
 /* Point-and-click Lua editor: new rows slide in, the result glows on change. */
 @keyframes fw-lua-row-in {
   from { opacity: 0; transform: translateY(-4px); }
