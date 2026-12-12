@@ -13,6 +13,7 @@ import {
   warmSoundPack,
   type SoundPack,
 } from "./soundPacks";
+import { speakKey } from "./typingVoice";
 
 export type UiSoundName =
   | "click"
@@ -41,6 +42,11 @@ export type UiSoundName =
   | "draw";
 
 let ctx: AudioContext | null = null;
+
+/** The shared audio context (created and resumed on demand), or null without WebAudio. */
+export function getAudioContext(): AudioContext | null {
+  return getContext();
+}
 
 function getContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -413,7 +419,7 @@ export function initClickSounds(): void {
 
 const TEXT_INPUT = 'textarea, [contenteditable=""], [contenteditable="true"], input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"]';
 
-/** Optional soft key ticks while typing in text fields. */
+/** Optional soft key ticks, or the babbling voice, while typing in text fields. */
 export function initTypingSounds(): void {
   document.addEventListener(
     "keydown",
@@ -422,6 +428,11 @@ export function initTypingSounds(): void {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const target = e.target as Element | null;
       if (!target?.closest?.(TEXT_INPUT) || target.closest('[data-sound="off"]')) return;
+      // The typing voice (#157) speaks letters; keys it leaves silent stay silent.
+      if (useSettingsStore.getState().typingStyle === "voice") {
+        speakKey(e.key);
+        return;
+      }
       if (e.key === "Enter") playUiSound("typeEnter");
       else if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete") playUiSound("type");
     },

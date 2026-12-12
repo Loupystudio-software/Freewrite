@@ -11,6 +11,7 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { useRelationshipStore } from "../../stores/relationshipStore";
 import { DRAW_TICK_MS, playUiSound } from "../audio/uiSounds";
+import { babble } from "../audio/typingVoice";
 
 // Presence: where each collaborator is (workspace), where their pointer is,
 // and what they just did. All of it travels over Yjs awareness, never the doc.
@@ -523,11 +524,16 @@ export function useHoverTypingSound(): (fileId: string | null) => void {
     },
   }));
   useEffect(() => {
-    const off = onRemoteAction((_c, a) => {
+    const off = onRemoteAction((c, a) => {
       if (a.kind !== "type" || !hover.fileId) return;
       if (!useSettingsStore.getState().hoverTypingSound) return;
       if (a.workspace.slice(a.workspace.indexOf(":") + 1) !== hover.fileId) return;
       hover.stop();
+      // Someone typing with the voice (#157) babbles in their own pitch.
+      if (c.voice !== undefined) {
+        babble(c.voice, HOVER_TYPE_GAIN, 5);
+        return;
+      }
       // Uneven gaps, like real keystrokes.
       for (let i = 0; i < HOVER_PATTER_KEYS; i++) {
         const at = (i / HOVER_PATTER_KEYS) * HOVER_PATTER_MS + Math.random() * 120;
