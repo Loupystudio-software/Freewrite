@@ -4,7 +4,10 @@ The skinned Windows installer (`freewrite.setup.exe`, issue #156): a logo
 splash over the desktop, an intro over the blurred desktop with the app's
 cursor skins, then a Winamp-style skin with Freewrite-chan, a soundtrack
 player and an audio line. Each run picks one of the app themes at random
-(Freewrite, Frutiger Aero, 2010s Gradients, PC-98).
+(Freewrite, Frutiger Aero, 2010s Gradients, PC-98) and one of the background
+pictures (`ui/assets/bg-*.webp`), which the theme recolors. The splash plays
+the Freewrite jingle and the theme starts when it ends; button sounds are CC0
+samples in `ui/assets/sfx/` (credits in `ui/assets/CREDITS.md`).
 
 It is a small [Tauri 2](https://tauri.app) app. `ui/` is the page, `src-tauri/`
 the native side, which:
