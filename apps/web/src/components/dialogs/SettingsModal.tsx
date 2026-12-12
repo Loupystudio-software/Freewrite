@@ -24,7 +24,11 @@ import {
   type GlassQuality,
   parseTopBarLabels,
   parseGridParallax,
+  parseTypingStyle,
+  parseVoiceSpeed,
+  parseVoiceBank,
 } from "../../stores/settingsStore";
+import { previewVoice } from "../../features/audio/typingVoice";
 import { clearWallpaper, setWallpaperFile, useBackdropStore } from "../../features/backdrop/backdrop";
 import { toast } from "../../stores/feedbackStore";
 import { saveHideTitleBar, useWindowChrome } from "../../features/window/windowChrome";
@@ -257,7 +261,27 @@ function LocalTab() {
             onChange={s.setClickSounds}
           />
         </Row>
-        <Row label="Typing" hint="A soft key tick while typing in text fields." htmlFor="set-typing">
+        <Row
+          label="Typing"
+          hint="A sound while typing in text fields: soft key ticks, or a babbling voice that speaks each letter."
+          htmlFor="set-typing"
+        >
+          {s.typingSounds && (
+            <select
+              aria-label="Typing sound"
+              value={s.typingStyle}
+              disabled={!s.soundEnabled}
+              onChange={(e) => {
+                const style = parseTypingStyle(e.target.value);
+                s.setTypingStyle(style);
+                if (style === "voice") previewVoice();
+              }}
+              className={selectClass}
+            >
+              <option value="ticks">Key ticks</option>
+              <option value="voice">Voice</option>
+            </select>
+          )}
           <Toggle
             id="set-typing"
             checked={s.typingSounds}
@@ -265,6 +289,7 @@ function LocalTab() {
             onChange={s.setTypingSounds}
           />
         </Row>
+        {s.typingSounds && s.typingStyle === "voice" && <TypingVoiceRows />}
         <Row
           label="Drag, scroll and menus"
           hint="Soft sounds when you pick up or drop something, scroll, draw with the pen, or choose from a dropdown."
@@ -606,6 +631,101 @@ function WindowSettings() {
         </Row>
       )}
     </Section>
+  );
+}
+
+/** Pitch, speed and volume of the typing voice (#157), shown when it is picked. */
+function TypingVoiceRows() {
+  const s = useSettingsStore();
+  const pitchLabel = s.voicePitch === 0 ? "0" : s.voicePitch > 0 ? `+${s.voicePitch}` : String(s.voicePitch);
+  return (
+    <>
+      <Row
+        label="Voice"
+        hint="Nova and Onyx are AI-generated voices (OpenAI text-to-speech, from the animalese-js project by moeru-ai). Classic is the letter recording from the original animalese.js by Josh Simmons (CC BY 4.0). Synth is built in and needs no download."
+        htmlFor="set-voice-bank"
+      >
+        <select
+          id="set-voice-bank"
+          value={s.voiceBank}
+          disabled={!s.soundEnabled}
+          onChange={(e) => {
+            s.setVoiceBank(parseVoiceBank(e.target.value));
+            setTimeout(previewVoice, 0);
+          }}
+          className={selectClass}
+        >
+          <option value="nova">Nova</option>
+          <option value="onyx">Onyx</option>
+          <option value="classic">Classic</option>
+          <option value="synth">Synth</option>
+        </select>
+      </Row>
+      <Row
+        label="Voice pitch"
+        hint="Collaborators hear your voice at this pitch when they hover the file you're typing in."
+        htmlFor="set-voice-pitch"
+      >
+        <input
+          id="set-voice-pitch"
+          type="range"
+          min={-12}
+          max={12}
+          step={1}
+          disabled={!s.soundEnabled}
+          value={s.voicePitch}
+          onChange={(e) => s.setVoicePitch(Number(e.target.value))}
+          onPointerUp={() => previewVoice()}
+          onKeyUp={() => previewVoice()}
+          className="w-28 accent-fw-accent disabled:opacity-40"
+        />
+        <span className="w-8 text-right text-[10px] font-mono text-fw-muted">{pitchLabel}</span>
+      </Row>
+      <Row
+        label="Voice speed"
+        hint="Letters typed faster than the voice can talk are skipped, so fast typing stays a soft babble."
+        htmlFor="set-voice-speed"
+      >
+        <select
+          id="set-voice-speed"
+          value={s.voiceSpeed}
+          disabled={!s.soundEnabled}
+          onChange={(e) => {
+            s.setVoiceSpeed(parseVoiceSpeed(e.target.value));
+            setTimeout(previewVoice, 0);
+          }}
+          className={selectClass}
+        >
+          <option value="calm">Calm</option>
+          <option value="normal">Normal</option>
+          <option value="chatty">Chatty</option>
+        </select>
+      </Row>
+      <Row label="Voice volume" htmlFor="set-voice-volume">
+        <button
+          data-sound="off"
+          disabled={!s.soundEnabled}
+          onClick={() => previewVoice()}
+          className="px-2 py-1 rounded border border-fw-border text-xs text-fw-muted hover:text-fw-text hover:border-fw-text transition-colors disabled:opacity-40"
+        >
+          Hear it
+        </button>
+        <input
+          id="set-voice-volume"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          disabled={!s.soundEnabled}
+          value={Math.round(s.voiceVolume * 100)}
+          onChange={(e) => s.setVoiceVolume(Number(e.target.value) / 100)}
+          onPointerUp={() => previewVoice()}
+          onKeyUp={() => previewVoice()}
+          className="w-28 accent-fw-accent disabled:opacity-40"
+        />
+        <span className="w-8 text-right text-[10px] font-mono text-fw-muted">{Math.round(s.voiceVolume * 100)}%</span>
+      </Row>
+    </>
   );
 }
 

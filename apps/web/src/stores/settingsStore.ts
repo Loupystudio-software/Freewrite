@@ -28,6 +28,11 @@ const UI_THEME_KEY = "fw_ui_theme";
 const SOUND_THEME_KEY = "fw_sound_theme";
 const REMOTE_VOLUME_KEY = "fw_remote_sound_volume";
 const TYPING_SOUNDS_KEY = "fw_typing_sounds";
+export const TYPING_STYLE_KEY = "fw_typing_style";
+export const VOICE_PITCH_KEY = "fw_voice_pitch";
+const VOICE_SPEED_KEY = "fw_voice_speed";
+export const VOICE_BANK_KEY = "fw_voice_bank";
+const VOICE_VOLUME_KEY = "fw_voice_volume";
 const MOTION_SOUNDS_KEY = "fw_motion_sounds";
 const HOVER_TYPING_KEY = "fw_hover_typing_sound";
 const COLLAB_ALERTS_KEY = "fw_collab_alerts";
@@ -101,6 +106,31 @@ export const DEFAULT_HOST_PORT = 1234;
 export type TopBarLabels = "auto" | "small" | "full";
 
 /** Canvas grid parallax (issue #164): how far the grid follows the local pointer. */
+/** Typing sound (issue #157): soft key ticks, or an animalese-style babbling voice. */
+export type TypingStyle = "ticks" | "voice";
+export type VoiceSpeed = "calm" | "normal" | "chatty";
+
+export function parseTypingStyle(value: string | null): TypingStyle {
+  return value === "voice" ? "voice" : "ticks";
+}
+
+/** Sound of the typing voice: sample banks (public/voices) or the built-in synth. */
+export type VoiceBank = "nova" | "onyx" | "classic" | "synth";
+
+export function parseVoiceBank(value: unknown): VoiceBank {
+  return value === "onyx" || value === "classic" || value === "synth" ? value : "nova";
+}
+
+export function parseVoiceSpeed(value: string | null): VoiceSpeed {
+  return value === "calm" || value === "chatty" ? value : "normal";
+}
+
+/** Voice pitch in semitones, -12 to 12. */
+export function parseVoicePitch(value: string | null): number {
+  const n = value === null ? NaN : Math.round(Number(value));
+  return Number.isFinite(n) ? Math.max(-12, Math.min(12, n)) : 0;
+}
+
 export type GridParallax = "off" | "subtle" | "strong";
 
 export function parseGridParallax(value: string | null): GridParallax {
@@ -196,6 +226,18 @@ interface SettingsStoreState {
   setRemoteSoundVolume: (value: number) => void;
   typingSounds: boolean;
   setTypingSounds: (value: boolean) => void;
+  typingStyle: TypingStyle;
+  setTypingStyle: (value: TypingStyle) => void;
+  /** Typing voice pitch in semitones (-12 to 12). Collaborators hear it too. */
+  voicePitch: number;
+  setVoicePitch: (value: number) => void;
+  voiceBank: VoiceBank;
+  setVoiceBank: (value: VoiceBank) => void;
+  voiceSpeed: VoiceSpeed;
+  setVoiceSpeed: (value: VoiceSpeed) => void;
+  /** Typing voice loudness, 0 to 1, on top of the master volume. */
+  voiceVolume: number;
+  setVoiceVolume: (value: number) => void;
   /** Sounds for dragging, scrolling and picking from dropdown menus. */
   motionSounds: boolean;
   setMotionSounds: (value: boolean) => void;
@@ -405,6 +447,33 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setTypingSounds: (value) => {
     write(TYPING_SOUNDS_KEY, String(value));
     set({ typingSounds: value });
+  },
+  typingStyle: parseTypingStyle(read(TYPING_STYLE_KEY)),
+  setTypingStyle: (value) => {
+    write(TYPING_STYLE_KEY, value);
+    set({ typingStyle: value });
+  },
+  voicePitch: parseVoicePitch(read(VOICE_PITCH_KEY)),
+  setVoicePitch: (value) => {
+    const v = parseVoicePitch(String(value));
+    write(VOICE_PITCH_KEY, String(v));
+    set({ voicePitch: v });
+  },
+  voiceBank: parseVoiceBank(read(VOICE_BANK_KEY)),
+  setVoiceBank: (value) => {
+    write(VOICE_BANK_KEY, value);
+    set({ voiceBank: value });
+  },
+  voiceSpeed: parseVoiceSpeed(read(VOICE_SPEED_KEY)),
+  setVoiceSpeed: (value) => {
+    write(VOICE_SPEED_KEY, value);
+    set({ voiceSpeed: value });
+  },
+  voiceVolume: readFraction(VOICE_VOLUME_KEY, 0.7),
+  setVoiceVolume: (value) => {
+    const v = Math.min(1, Math.max(0, value));
+    write(VOICE_VOLUME_KEY, String(v));
+    set({ voiceVolume: v });
   },
 
   motionSounds: readBool(MOTION_SOUNDS_KEY, true),

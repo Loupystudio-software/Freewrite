@@ -90,6 +90,10 @@ export interface Collaborator {
   skin?: string;
   /** Cursor trail choice, resolved with resolveTrail() (features/cursors/cursorTrails.ts). */
   trail?: string;
+  /** Typing voice pitch in semitones (#157), when they type with the voice. */
+  voice?: number;
+  /** Their typing voice sound: "nova", "onyx" (sample banks) or "synth". */
+  voiceBank?: string;
   /** Holding the mouse button down while moving. */
   dragging?: boolean;
   /** Has been writing steadily for a while. */
@@ -260,7 +264,22 @@ class CollaborationManager {
     skin: localStorage.getItem("fw_cursor_skin") || "modern",
     /** Trail choice (features/cursors/cursorTrails.ts): "auto", "none" or a kind. */
     trail: localStorage.getItem("fw_cursor_trail") || "auto",
+    /** Typing voice pitch (semitones) when typing with the voice (#157), else null. */
+    voice:
+      localStorage.getItem("fw_typing_style") === "voice"
+        ? Math.max(-12, Math.min(12, Number(localStorage.getItem("fw_voice_pitch")) || 0))
+        : (null as number | null),
+    voiceBank: localStorage.getItem("fw_voice_bank") || "nova",
   };
+
+  /** Changes the typing voice collaborators hear for you (null: key ticks). */
+  public setLocalUserVoice(pitch: number | null, bank: string) {
+    this.localUser.voice = pitch;
+    this.localUser.voiceBank = bank;
+    if (this.provider) {
+      this.provider.awareness?.setLocalStateField("user", this.localUser);
+    }
+  }
 
   /** Changes the cursor trail collaborators see behind your pointer. */
   public setLocalUserTrail(trail: string) {
@@ -973,7 +992,7 @@ class CollaborationManager {
       if (clientID === localClientId) return;
 
       const user = state.user as
-        | { id?: string; name?: string; color?: string; skin?: string; trail?: string }
+        | { id?: string; name?: string; color?: string; skin?: string; trail?: string; voice?: number | null; voiceBank?: string }
         | undefined;
       if (user) {
         collabs.push({
@@ -989,6 +1008,11 @@ class CollaborationManager {
           action: state.action ?? null,
           skin: typeof user.skin === "string" ? user.skin : undefined,
           trail: typeof user.trail === "string" ? user.trail : undefined,
+          voice:
+            typeof user.voice === "number" && Number.isFinite(user.voice)
+              ? Math.max(-12, Math.min(12, user.voice))
+              : undefined,
+          voiceBank: typeof user.voiceBank === "string" ? user.voiceBank : undefined,
           dragging: state.dragging === true,
           streak: state.streak === true,
           ink: state.ink && typeof state.ink.boardId === "string" && Array.isArray(state.ink.strokes) ? state.ink : null,
