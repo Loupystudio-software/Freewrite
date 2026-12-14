@@ -51,10 +51,11 @@ To try the tool, simply click [here](https://loupystudio-software.github.io/Free
 - If you have any other issue, join our Discord to discuss it, or open an issue on the github repo.
 
 - Desktop apps are on the [Releases](https://github.com/Loupystudio-software/Freewrite/releases) page: `freewrite.setup.exe` or `freewrite.portable.exe` for Windows, `freewrite.dmg` for macOS and `freewrite.AppImage` for Linux. A nightly build comes out every morning at 9:00 (Paris time).
+- Freewrite builds are not code signed, so Windows SmartScreen and macOS Gatekeeper ask you to confirm the first start: see the notes on each release.
 
-## Code signing
+## Clean-Room
 
-Freewrite builds are not code signed, so Windows SmartScreen and macOS Gatekeeper ask you to confirm the first start: see the notes on each release.
+This software is a clean-room implementation of features you may recognize from other similar tools. We use no code from any other such software, and the only one we will ever mention is the DS4U, which we only base our implementation through file data structure analysis, not code. We are not affiliated with Pixel Crushers or their assets in any way, shape or form (although we do love their tools, which you should definitely check out <3). Elements we based ourselves on include research papers, documentations, open file formats (JSON data structure, etc) and such. Design & structure is original & built around our team's own workflow when making games, but we hope it'll fit others as well (if not, there are a lot of other really good alternatives out there for you to try).
 
 ## Versions
 
@@ -85,7 +86,7 @@ Desktop builds: `pnpm build && pnpm --filter @freewrite/desktop pack:win` (or `p
 ## Want to help?
 
 You are free to post issues you may find, or ideas you may have in the issue tracker.
-You are free to tackle any open issue and provide a PR. If it suits the direction of the tool, we'll be more than happy to integrate the changes in the next build!
+You are free to tackle any open issue and provide a PR. If it suits the direction of the tool, we'll be more than happy to integrate the changes in the next build! Make sure to only include code you are allowed to use in your push requests, thank you.
 
 Before your first PR, read [CONTRIBUTING.md](CONTRIBUTING.md): each commit needs a DCO sign-off (`git commit -s`), and you sign the [Contributor License Agreement](CLA.md) once, by commenting on your PR.
 
