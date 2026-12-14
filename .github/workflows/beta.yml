@@ -13,8 +13,9 @@ name: Weekly beta
 #
 # GitHub cron is in UTC: Monday 00:00 in Paris is Sunday 22:00 UTC in summer
 # and 23:00 UTC in winter, so there are two schedules and the "version" job
-# keeps the one that matches. Run it by hand from the Actions tab to release
-# one now. Leave the version empty to work it out as the schedule does: the
+# keeps the one that matches. A scheduled run publishes nothing when main has
+# no new commits since the previous release that is not a nightly. Run it by hand from the Actions tab to release
+# one now (even with no changes). Leave the version empty to work it out as the schedule does: the
 # week of 12 hours ago, so a run on Monday morning still names last week.
 
 on:
@@ -44,7 +45,7 @@ jobs:
   version:
     runs-on: ubuntu-latest
     outputs:
-      skip: ${{ steps.gate.outputs.skip }}
+      skip: ${{ steps.gate.outputs.skip == 'true' || steps.changed.outputs.skip == 'true' }}
       version: ${{ steps.version.outputs.version }}
       semver: ${{ steps.version.outputs.semver }}
       tag: ${{ steps.version.outputs.tag }}
@@ -78,6 +79,19 @@ jobs:
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null || git rev-parse -q --verify "refs/tags/${tag#v}" >/dev/null; then
             echo "::error::$tag already exists"; exit 1
           fi
+
+      - name: Skip when nothing changed since the last release that is not a nightly
+        id: changed
+        if: steps.gate.outputs.skip != 'true' && github.event_name == 'schedule'
+        env:
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          skip=false
+          if [ -n "$PREVIOUS" ] && [ "$(git rev-list --count "$PREVIOUS..HEAD")" = "0" ]; then
+            echo "::notice::No new commits since $PREVIOUS; no beta this week."
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
