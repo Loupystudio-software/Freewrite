@@ -11,7 +11,9 @@ name: Nightly build
 # Runs every morning at 09:00 Paris time. GitHub cron is in UTC and Paris moves
 # between UTC+1 (winter) and UTC+2 (summer), so there are two schedules and the
 # "version" job keeps only the one that matches 09:00 in Paris today.
-# Run it by hand from the Actions tab (Run workflow) to release one right away.
+# A scheduled run publishes nothing when main has no new commits since the last
+# nightly. Run it by hand from the Actions tab (Run workflow) to release one
+# right away, even with no changes.
 # Then pushes the files to the itch.io nightly channels (itch.yml; skipped until
 # the BUTLER_API_KEY secret and ITCH_GAME variable are set).
 # Pull requests that touch the packaging run the builds as a check, without
@@ -46,7 +48,7 @@ jobs:
   version:
     runs-on: ubuntu-latest
     outputs:
-      skip: ${{ steps.gate.outputs.skip }}
+      skip: ${{ steps.gate.outputs.skip == 'true' || steps.changed.outputs.skip == 'true' }}
       version: ${{ steps.version.outputs.version }}
       semver: ${{ steps.version.outputs.semver }}
       tag: ${{ steps.version.outputs.tag }}
@@ -74,6 +76,19 @@ jobs:
         if: steps.gate.outputs.skip != 'true'
         run: |
           node scripts/release.cjs nightly | tee -a "$GITHUB_OUTPUT"
+
+      - name: Skip when nothing changed since the last nightly
+        id: changed
+        if: steps.gate.outputs.skip != 'true' && github.event_name == 'schedule'
+        env:
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          skip=false
+          if [ -n "$PREVIOUS" ] && [ "$(git rev-list --count "$PREVIOUS..HEAD")" = "0" ]; then
+            echo "::notice::No new commits since $PREVIOUS; no release today."
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
