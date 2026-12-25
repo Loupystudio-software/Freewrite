@@ -1548,6 +1548,22 @@ fieldset:disabled :is(input, textarea, select) {
 .fw-welcome[data-focus] .fw-quick-notes { width: 46rem; }
 .fw-welcome[data-focus] .fw-quick-notes-body { height: min(22rem, 42vh); }
 
+/* Quick notes as a moodboard (#180): a bit larger than the notepad, sized in
+   Settings > Local. Its tools show while the pointer or the focus is on it. */
+.fw-quick-notes[data-kind="moodboard"] { --qb-w: 36rem; --qb-h: min(18rem, 36vh); width: var(--qb-w); }
+.fw-quick-notes[data-kind="moodboard"][data-size="small"] { --qb-w: 30rem; --qb-h: min(13rem, 30vh); }
+.fw-quick-notes[data-kind="moodboard"][data-size="large"] { --qb-w: 46rem; --qb-h: min(26rem, 44vh); }
+.fw-welcome[data-focus] .fw-quick-notes[data-kind="moodboard"] { --qb-w: 50rem; --qb-h: min(28rem, 52vh); width: var(--qb-w); }
+.fw-welcome[data-focus] .fw-quick-notes[data-kind="moodboard"][data-size="small"] { --qb-w: 40rem; --qb-h: min(20rem, 42vh); }
+.fw-welcome[data-focus] .fw-quick-notes[data-kind="moodboard"][data-size="large"] { --qb-w: 68rem; --qb-h: min(42rem, 66vh); }
+.fw-quick-board { height: var(--qb-h); }
+/* Under the tool menu, which fills most of the small board's width. */
+.fw-quick-board .fw-mb-style-panel { top: 46px; }
+@media (hover: hover) {
+  .fw-quick-board :is(.fw-editor-toolbar-host, .fw-canvas-controls) { transition: opacity 160ms ease; }
+  .fw-quick-board:not(:hover, :focus-within) :is(.fw-editor-toolbar-host, .fw-canvas-controls) { opacity: 0; }
+}
+
 .fw-welcome[data-focus] .fw-mascot-lean {
   right: -1%;
   height: 100%;

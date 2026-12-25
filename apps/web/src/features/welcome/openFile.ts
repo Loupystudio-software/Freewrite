@@ -5,6 +5,7 @@ import { useProjectStore } from "../../stores/projectStore";
 import { toast } from "../../stores/feedbackStore";
 import { playUiSound } from "../audio/uiSounds";
 import { openProjectFile } from "../storage/fileSystemAccess";
+import { flushQuickNotes } from "./quickNotes";
 import { recordProject, recordRecent, readRecent, type RecentFile } from "./recentFiles";
 
 export function isOpenableFileName(name: string): boolean {
@@ -60,6 +61,7 @@ function reportFailure(e: unknown): void {
 /** The open-file picker, then load. */
 export async function pickAndOpenFile(): Promise<void> {
   try {
+    void flushQuickNotes(); // Done long before a file is picked.
     const { raw, handle, name } = await openProjectFile();
     loadFileContents(raw, name, handle);
   } catch (e) {
@@ -70,6 +72,7 @@ export async function pickAndOpenFile(): Promise<void> {
 /** Reopens a recent or pinned file (call from a click: it may ask for access). */
 export async function openRecentFile(entry: RecentFile): Promise<boolean> {
   try {
+    await flushQuickNotes(); // It may be this very file.
     const { raw, handle, fromSnapshot } = await readRecent(entry);
     loadFileContents(raw, entry.fileName, handle);
     playUiSound("open");
@@ -115,7 +118,10 @@ export async function openDroppedFile(dropped: ReturnType<typeof takeDroppedFile
     handle = null; // Opens fine without one; it just won't save in place.
   }
   try {
-    loadFileContents(await file.text(), file.name, handle);
+    await flushQuickNotes();
+    // Read through the handle: a File taken before a save can't be read after it.
+    const current = handle ? await handle.getFile() : file;
+    loadFileContents(await current.text(), file.name, handle);
     playUiSound("open");
     return true;
   } catch (e) {

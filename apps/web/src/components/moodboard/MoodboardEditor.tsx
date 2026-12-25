@@ -32,11 +32,13 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useMoodboardStore, nextZ, getMoodboard, type MoodboardTool } from "../../stores/moodboardStore";
+import { useMoodboardStore, nextZ, projectBoardOps, type MoodboardTool } from "../../stores/moodboardStore";
 import { ReadOnlyContext, useCanEditFile, useCanvasLock, useLockedFiles } from "../../features/collaboration/roles";
 import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
-import { BoardContext, moodboardNodeTypes, type BoardContextValue } from "./MoodboardNodes";
+import { BoardContext, BoardProjectContext, moodboardNodeTypes, type BoardContextValue } from "./MoodboardNodes";
 import { LinkStylePopover, moodboardEdgeTypes } from "./MoodboardLinkEdge";
+import type { BoardOps } from "../../features/drawing/boardParts";
+import { EditorToolbar } from "../toolbar/EditorToolbar";
 import { DrawLayer, type NewStroke } from "../drawing/DrawLayer";
 import { strokeBox } from "../drawing/StrokeSvg";
 import { ColorSwatches, SizePicker } from "../drawing/StylePanel";
@@ -63,6 +65,9 @@ const WEBSITE_SIZE = { width: 640, height: 420 };
 const nodeTypes = { ...moodboardNodeTypes, frame: FrameNodeComponent };
 const NOTE_SIZE = { width: 200, height: 160 };
 const MEDIA_SIDE = 360;
+const FIT = { padding: 0.3, maxZoom: 1 };
+/** In pixels: clear of the tool menu at the top, and of captions at the bottom. */
+const COMPACT_FIT = { padding: { top: 44, right: 16, bottom: 24, left: 16 }, maxZoom: 1 };
 
 /** Moodboard tools in the shared tool menu (#165), ids shared with other editors where the tool is the same. */
 interface ToolDef {
@@ -149,15 +154,29 @@ function frameNodes(board: Moodboard, sel: Set<string>): Node[] {
   });
 }
 
-function Inner({ board }: { board: Moodboard }) {
-  const canEditFile = useCanEditFile(board.id);
+interface InnerProps {
+  board: Moodboard;
+  /** Where edits go. Must keep its identity between renders. */
+  ops: BoardOps;
+  /**
+   * The small board of the welcome screen's quick notes (#180): it isn't part
+   * of the open project or a session, brings its own tool menu, and only takes
+   * keys and pastes while the pointer or the focus is on it.
+   */
+  compact?: boolean;
+}
+
+function Inner({ board, ops, compact = false }: InnerProps) {
+  const roleCanEdit = useCanEditFile(board.id);
+  const canEditFile = compact || roleCanEdit;
   // The lock freezes the board for everyone; managers and the host toggle it.
   const canvasLock = useCanvasLock(board.id);
-  const viewLocked = canvasLock.locked;
+  const viewLocked = !compact && canvasLock.locked;
   const editable = canEditFile && !viewLocked;
   const locked = useLockedFiles().has(board.id);
-  const { tool, setTool, drawStyle, setDrawStyle, put, patch, remove, updateMoodboard } = useMoodboardStore(
-    useShallow((s) => ({ tool: s.tool, setTool: s.setTool, drawStyle: s.drawStyle, setDrawStyle: s.setDrawStyle, put: s.put, patch: s.patch, remove: s.remove, updateMoodboard: s.updateMoodboard }))
+  const { getBoard, put, patch, remove } = ops;
+  const { tool, setTool, drawStyle, setDrawStyle, updateMoodboard } = useMoodboardStore(
+    useShallow((s) => ({ tool: s.tool, setTool: s.setTool, drawStyle: s.drawStyle, setDrawStyle: s.setDrawStyle, updateMoodboard: s.updateMoodboard }))
   );
   const showMinimap = useSettingsStore((s) => s.showMinimap);
   const toggleMinimap = useSettingsStore((s) => s.toggleMinimap);
@@ -168,12 +187,19 @@ function Inner({ board }: { board: Moodboard }) {
     : tool === "hand" || (tempPen && tool === "draw")
     ? tool
     : "select";
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, fitView } = useReactFlow();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const workspace = `mood:${board.id}`;
   const [editRequest, setEditRequest] = useState<string | null>(null);
   const [videoAt, setVideoAt] = useState<{ x: number; y: number } | null>(null);
   const [websiteAt, setWebsiteAt] = useState<{ x: number; y: number } | null>(null);
+  const hovered = useRef(false);
+  /** Whether window-wide keys and pastes are meant for this board. */
+  const hasAttention = useCallback(() => {
+    const el = wrapperRef.current;
+    if (!el?.isConnected) return false;
+    return !compact || hovered.current || el.contains(document.activeElement);
+  }, [compact]);
   const imageInput = useRef<HTMLInputElement>(null);
   const imageAt = useRef<{ x: number; y: number } | null>(null);
   const entering = useRef<Set<string>>(new Set());
@@ -243,7 +269,7 @@ function Inner({ board }: { board: Moodboard }) {
       dragging.current = true;
       carried.current = null;
       playUiSound("drag");
-      const current = getMoodboard(board.id) ?? board;
+      const current = getBoard(board.id) ?? board;
       const frames = (current.frames ?? []).filter((f) => dragged.some((d) => d.id === f.id));
       if (!frames.length) return;
       const draggedIds = new Set(dragged.map((d) => d.id));
@@ -258,7 +284,7 @@ function Inner({ board }: { board: Moodboard }) {
       }
       if (start.size) carried.current = { anchorId: node.id, anchor: { ...node.position }, start };
     },
-    [board, nodes]
+    [board, getBoard, nodes]
   );
 
   const onNodeDrag = useCallback((_e: unknown, node: Node) => {
@@ -287,7 +313,7 @@ function Inner({ board }: { board: Moodboard }) {
         const dy = anchor.position.y - c.anchor.y;
         for (const [id, from] of c.start) moved.set(id, { x: from.x + dx, y: from.y + dy });
       }
-      const current = getMoodboard(board.id) ?? board;
+      const current = getBoard(board.id) ?? board;
       const itemPatches: Record<string, Partial<MoodboardItem>> = {};
       const strokePatches: Record<string, Partial<MoodboardStroke>> = {};
       const framePatches: Record<string, Partial<MoodboardFrame>> = {};
@@ -310,7 +336,7 @@ function Inner({ board }: { board: Moodboard }) {
       patch(board.id, "frames", framePatches);
       playUiSound("drop");
     },
-    [board, patch]
+    [board, getBoard, patch]
   );
 
   const onNodesDelete = useCallback(
@@ -339,7 +365,7 @@ function Inner({ board }: { board: Moodboard }) {
   // --- Creating things --------------------------------------------------------
   const addItem = useCallback(
     (type: MoodboardItemType, at: { x: number; y: number }, opts: Partial<MoodboardItem> = {}) => {
-      const current = getMoodboard(board.id) ?? board;
+      const current = getBoard(board.id) ?? board;
       const size = opts.size ?? NOTE_SIZE;
       const item: MoodboardItem = {
         id: uuidv4(),
@@ -359,7 +385,7 @@ function Inner({ board }: { board: Moodboard }) {
       playUiSound("create");
       return item.id;
     },
-    [board, put]
+    [board, getBoard, put]
   );
 
   const viewCenter = useCallback(() => {
@@ -484,10 +510,10 @@ function Inner({ board }: { board: Moodboard }) {
   // --- Drawing ----------------------------------------------------------------
   const commitStroke = useCallback(
     (s: NewStroke) => {
-      const current = getMoodboard(board.id) ?? board;
+      const current = getBoard(board.id) ?? board;
       put(board.id, "strokes", [{ id: uuidv4(), ...s, z: nextZ(current) }]);
     },
-    [board, put]
+    [board, getBoard, put]
   );
   const eraseStrokes = useCallback((ids: string[]) => remove(board.id, "strokes", ids), [board.id, remove]);
   const sortedStrokes = useMemo(() => [...board.strokes].sort((a, b) => a.z - b.z), [board.strokes]);
@@ -603,12 +629,12 @@ function Inner({ board }: { board: Moodboard }) {
     if (!editable) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "g" || e.shiftKey || e.altKey) return;
-      if (typingInField(e.target) || !wrapperRef.current?.isConnected) return;
+      if (typingInField(e.target) || !hasAttention()) return;
       if (groupSelection()) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editable, groupSelection]);
+  }, [editable, groupSelection, hasAttention]);
 
   const frameHost: FrameHost = useMemo(
     () => ({ update: (id, p) => patch(board.id, "frames", { [id]: p }), noun: "item" }),
@@ -642,7 +668,7 @@ function Inner({ board }: { board: Moodboard }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typingInField(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!wrapperRef.current?.isConnected) return;
+      if (!hasAttention()) return;
       const k = e.key.toLowerCase();
       const map: Record<string, MoodboardTool> = { v: "select", h: "hand", d: "draw", e: "eraser", a: "link", n: "note", i: "image", m: "video", w: "website" };
       let next = map[k];
@@ -669,7 +695,7 @@ function Inner({ board }: { board: Moodboard }) {
       }
       // [ and ] send the selection back or bring it forward.
       if ((e.key === "[" || e.key === "]") && editable) {
-        const current = getMoodboard(board.id);
+        const current = getBoard(board.id);
         if (!current) return;
         const sel = selectedRef.current;
         const zs = [...current.items.map((i) => i.z), ...current.strokes.map((s) => s.z)];
@@ -682,13 +708,13 @@ function Inner({ board }: { board: Moodboard }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [board.id, editable, tempPen, patch, setTool, viewCenter]);
+  }, [board.id, editable, tempPen, getBoard, patch, setTool, viewCenter, hasAttention]);
 
   // Paste pictures, video links, or text as a note.
   useEffect(() => {
     if (!editable) return;
     const onPaste = (e: ClipboardEvent) => {
-      if (typingInField(e.target) || !wrapperRef.current?.isConnected) return;
+      if (typingInField(e.target) || !hasAttention()) return;
       const data = e.clipboardData;
       if (!data) return;
       const files = Array.from(data.files).filter((f) => /^(image|video)\//.test(f.type));
@@ -707,7 +733,7 @@ function Inner({ board }: { board: Moodboard }) {
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [editable, addFiles, addUrl, addNote, viewCenter]);
+  }, [editable, addFiles, addUrl, addNote, viewCenter, hasAttention]);
 
   // --- Style panel: pen style, or the color of what is selected ---------------
   const selectedItems = board.items.filter((i) => nodes.find((n) => n.id === i.id)?.selected);
@@ -730,18 +756,38 @@ function Inner({ board }: { board: Moodboard }) {
   const ctx: BoardContextValue = useMemo(
     () => ({
       boardId: board.id,
+      ops,
       readOnly: !editable,
       linking: activeTool === "link",
       editRequest,
       clearEditRequest: () => setEditRequest(null),
     }),
-    [board.id, editable, activeTool, editRequest]
+    [board.id, ops, editable, activeTool, editRequest]
   );
 
   const empty = board.items.length === 0 && board.strokes.length === 0;
   // Fit only a board that opens with content: on an empty one, React Flow
   // would zoom onto the first stroke as it is drawn.
   const [fitOnOpen] = useState(!empty);
+  const fitOptions = compact ? COMPACT_FIT : FIT;
+  // The small board changes size with the settings and Focus: keep it framed.
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!compact || !el) return;
+    let first = true;
+    const observer = new ResizeObserver(() => {
+      if (first) first = false;
+      else if (fitOnOpen) void fitView(COMPACT_FIT);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [compact, fitOnOpen, fitView]);
+  // A pen left on would still be on in the next board that opens.
+  useEffect(() => {
+    if (!compact) return;
+    setTool("select");
+    return () => setTool("select");
+  }, [compact, setTool]);
 
   // --- Shared tool menu (#165) ------------------------------------------------
   const chooseTool = (t: MoodboardTool) => {
@@ -789,7 +835,7 @@ function Inner({ board }: { board: Moodboard }) {
       });
     }
   }
-  useEditorToolbar(toolGroups, { top: canEditFile ? 12 : 44 });
+  useEditorToolbar(toolGroups, { top: compact ? 6 : canEditFile ? 12 : 44 });
 
   return (
     <BoardContext.Provider value={ctx}>
@@ -798,8 +844,14 @@ function Inner({ board }: { board: Moodboard }) {
       <div
         ref={wrapperRef}
         className={`fw-moodboard fw-mb-tool-${activeTool} w-full h-full relative`}
-        onPointerMove={(e) => reportCursor(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }))}
-        onPointerLeave={() => reportCursor(workspace, null)}
+        onPointerEnter={() => (hovered.current = true)}
+        onPointerMove={(e) => {
+          if (!compact) reportCursor(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+        }}
+        onPointerLeave={() => {
+          hovered.current = false;
+          if (!compact) reportCursor(workspace, null);
+        }}
         onPointerDownCapture={(e) => {
           // While a button is held (drag, resize, selection box), pages and
           // players can't take the pointer: a node selected by this very press
@@ -817,20 +869,34 @@ function Inner({ board }: { board: Moodboard }) {
           window.addEventListener("pointerup", done, true);
           window.addEventListener("pointercancel", done, true);
         }}
-        onPointerDown={(e) =>
-          reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }), e.button === 2 ? "context" : "click")
-        }
+        onPointerDown={(e) => {
+          if (!compact) reportAction(workspace, screenToFlowPosition({ x: e.clientX, y: e.clientY }), e.button === 2 ? "context" : "click");
+        }}
         onDoubleClick={(e) => {
           // Double-click on empty canvas: a new note there (tldraw makes text).
           if (!editable || activeTool !== "select") return;
           if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return;
           addNote(screenToFlowPosition({ x: e.clientX, y: e.clientY }));
         }}
+        // The welcome screen around a small board has its own "drop to open".
+        onDragEnter={(e) => {
+          if (compact) e.stopPropagation();
+        }}
+        onDragLeave={(e) => {
+          if (compact) e.stopPropagation();
+        }}
         onDragOver={(e) => {
           if (editable && e.dataTransfer.types.includes("Files")) e.preventDefault();
+          if (compact) e.stopPropagation();
         }}
         onDrop={(e) => {
           if (!editable) return;
+          if (compact) {
+            // Anything that isn't a picture or a video (a project file) is for it.
+            const dropped = Array.from(e.dataTransfer.files);
+            if (dropped.length && !dropped.some((f) => /^(image|video)\//.test(f.type))) return;
+            e.stopPropagation();
+          }
           e.preventDefault();
           const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
           const files = Array.from(e.dataTransfer.files);
@@ -842,7 +908,11 @@ function Inner({ board }: { board: Moodboard }) {
         }}
       >
         {!canEditFile && <ReadOnlyBadge locked={locked} />}
-        <BoardTitle board={board} editable={canEditFile} belowTools={toolGroups.length > 0} onRename={(title) => updateMoodboard(board.id, { title })} />
+        {compact ? (
+          <EditorToolbar />
+        ) : (
+          <BoardTitle board={board} editable={canEditFile} belowTools={toolGroups.length > 0} onRename={(title) => updateMoodboard(board.id, { title })} />
+        )}
 
         <ReactFlow
           nodes={nodes}
@@ -870,26 +940,30 @@ function Inner({ board }: { board: Moodboard }) {
           minZoom={0.1}
           maxZoom={6}
           fitView={fitOnOpen}
-          fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
+          fitViewOptions={fitOptions}
           proOptions={{ hideAttribution: true }}
           className="bg-fw-canvas"
           connectionLineStyle={{ stroke: "rgb(var(--fw-accent-hover))", strokeWidth: 2.5, strokeDasharray: "6 5" }}
         >
           <Background variant={BackgroundVariant.Dots} gap={CANVAS_GRID_SIZE} size={1.2} color="rgb(var(--fw-canvas-dot))" bgColor="var(--fw-canvas-bg)" />
-          <Controls className="fw-canvas-controls !bg-fw-panel !border-fw-border !fill-fw-text !shadow-md" showInteractive={false}>
-            {/* Placed between zoom out and fit view, and the lock last, by CSS order (index.css). */}
-            <ControlButton
-              onClick={toggleMinimap}
-              className="fw-minimap-toggle"
-              title={showMinimap ? "Hide minimap" : "Show minimap"}
-              aria-label={showMinimap ? "Hide minimap" : "Show minimap"}
-              aria-pressed={showMinimap}
-            >
-              <MinimapIcon hidden={!showMinimap} />
-            </ControlButton>
-            <CanvasLockButton lock={canvasLock} what="moodboard" />
+          <Controls className="fw-canvas-controls !bg-fw-panel !border-fw-border !fill-fw-text !shadow-md" showInteractive={false} showZoom={!compact} fitViewOptions={fitOptions}>
+            {!compact && (
+              <>
+                {/* Placed between zoom out and fit view, and the lock last, by CSS order (index.css). */}
+                <ControlButton
+                  onClick={toggleMinimap}
+                  className="fw-minimap-toggle"
+                  title={showMinimap ? "Hide minimap" : "Show minimap"}
+                  aria-label={showMinimap ? "Hide minimap" : "Show minimap"}
+                  aria-pressed={showMinimap}
+                >
+                  <MinimapIcon hidden={!showMinimap} />
+                </ControlButton>
+                <CanvasLockButton lock={canvasLock} what="moodboard" />
+              </>
+            )}
           </Controls>
-          {showMinimap && (
+          {showMinimap && !compact && (
             <MiniMap
               nodeColor={minimapColor}
               className="!bg-fw-panel !border-fw-border"
@@ -910,7 +984,7 @@ function Inner({ board }: { board: Moodboard }) {
                 }}
               />
             )}
-            <BoardPresence workspace={workspace} />
+            {!compact && <BoardPresence workspace={workspace} />}
           </ViewportPortal>
           <TempInkLayer boardId={board.id} zIndex={6} />
           <DrawLayer
@@ -939,14 +1013,14 @@ function Inner({ board }: { board: Moodboard }) {
           </div>
         )}
 
-        <SelectedLinkPanel board={board} selectedId={edges.find((e) => e.selected)?.id ?? null} />
+        <SelectedLinkPanel board={board} selectedId={edges.find((e) => e.selected)?.id ?? null} within={compact ? wrapperRef : undefined} />
 
         {editable && selectedFrame && !showStyle && (
           <FrameStylePanel frame={selectedFrame} onChange={(p) => frameHost.update(selectedFrame.id, p)} />
         )}
 
         {showStyle && (
-          <div className="fw-pop-in fw-draw-ignore absolute top-3 right-3 z-10 w-44 rounded-lg border border-fw-border bg-fw-panel/95 backdrop-blur p-2 shadow-lg space-y-2" style={{ transformOrigin: "top right" }}>
+          <div className="fw-mb-style-panel fw-pop-in fw-draw-ignore absolute top-3 right-3 z-10 w-44 rounded-lg border border-fw-border bg-fw-panel/95 backdrop-blur p-2 shadow-lg space-y-2" style={{ transformOrigin: "top right" }}>
             <ColorSwatches value={styleColor} onChange={applyColor} />
             {(drawMode || selectedStrokes.length > 0) && (
               <SizePicker value={drawMode ? drawStyle.size : selectedStrokes[0]?.size ?? drawStyle.size} onChange={applySize} />
@@ -999,8 +1073,16 @@ function Inner({ board }: { board: Moodboard }) {
   );
 }
 
+/** Height of LinkStylePopover with its gap under the line. */
+const LINK_PANEL_HEIGHT = 200;
+
 /** The selected link's style panel, following the link as the canvas pans and zooms. */
-function SelectedLinkPanel({ board, selectedId }: { board: Moodboard; selectedId: string | null }) {
+function SelectedLinkPanel({ board, selectedId, within }: {
+  board: Moodboard;
+  selectedId: string | null;
+  /** Keeps the panel inside this element, for a board too small to let it hang out. */
+  within?: React.RefObject<HTMLElement>;
+}) {
   const { x, y, zoom } = useViewport();
   const link = board.links.find((l) => l.id === selectedId);
   if (!link) return null;
@@ -1011,7 +1093,13 @@ function SelectedLinkPanel({ board, selectedId }: { board: Moodboard; selectedId
     x: (a.position.x + a.size.width / 2 + b.position.x + b.size.width / 2) / 2,
     y: (a.position.y + a.size.height / 2 + b.position.y + b.size.height / 2) / 2,
   };
-  return <LinkStylePopover key={link.id} link={link} at={{ x: mid.x * zoom + x, y: mid.y * zoom + y }} />;
+  const at = { x: mid.x * zoom + x, y: mid.y * zoom + y };
+  const box = within?.current;
+  if (box) {
+    at.x = Math.max(110, Math.min(at.x, box.clientWidth - 110));
+    at.y = Math.max(0, Math.min(at.y, box.clientHeight - LINK_PANEL_HEIGHT));
+  }
+  return <LinkStylePopover key={link.id} link={link} at={at} />;
 }
 
 function BoardPresence({ workspace }: { workspace: string }) {
@@ -1061,7 +1149,7 @@ function FrameStylePanel({ frame, onChange }: { frame: MoodboardFrame; onChange:
   };
   return (
     <div
-      className="fw-pop-in fw-draw-ignore absolute top-3 right-3 z-10 w-44 rounded-lg border border-fw-border bg-fw-panel/95 backdrop-blur p-2 shadow-lg space-y-2 text-xs"
+      className="fw-mb-style-panel fw-pop-in fw-draw-ignore absolute top-3 right-3 z-10 w-44 rounded-lg border border-fw-border bg-fw-panel/95 backdrop-blur p-2 shadow-lg space-y-2 text-xs"
       style={{ transformOrigin: "top right" }}
     >
       <input
@@ -1217,8 +1305,19 @@ export function MoodboardEditor({ board }: { board: Moodboard; project: Project 
   return (
     <div className="flex-1 relative overflow-hidden">
       <ReactFlowProvider>
-        <Inner board={board} />
+        <Inner board={board} ops={projectBoardOps} />
       </ReactFlowProvider>
     </div>
+  );
+}
+
+/** A small moodboard that isn't part of the open project (quick notes, #180). */
+export function CompactMoodboard({ board, ops, project }: { board: Moodboard; ops: BoardOps; project: Project }) {
+  return (
+    <ReactFlowProvider>
+      <BoardProjectContext.Provider value={project}>
+        <Inner board={board} ops={ops} compact />
+      </BoardProjectContext.Provider>
+    </ReactFlowProvider>
   );
 }

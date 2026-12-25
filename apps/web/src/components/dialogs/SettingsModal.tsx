@@ -24,6 +24,7 @@ import {
   type GlassQuality,
   parseTopBarLabels,
   parseGridParallax,
+  parseQuickNotesSize,
   parseTypingStyle,
   parseVoiceSpeed,
   parseVoiceBank,
@@ -223,6 +224,37 @@ function LocalTab() {
           htmlFor="set-link-previews"
         >
           <Toggle id="set-link-previews" checked={s.linkPreviews} onChange={s.setLinkPreviews} />
+        </Row>
+      </Section>
+
+      <Section title="Welcome screen">
+        <Row
+          label="Quick notes"
+          hint="What the project you pin for quick notes shows: one of its moodboards, or a text notepad."
+          htmlFor="set-quick-notes-kind"
+        >
+          <select
+            id="set-quick-notes-kind"
+            value={s.quickNotesKind}
+            onChange={(e) => s.setQuickNotesKind(e.target.value === "document" ? "document" : "moodboard")}
+            className={selectClass}
+          >
+            <option value="moodboard">Moodboard</option>
+            <option value="document">Text notes</option>
+          </select>
+        </Row>
+        <Row label="Quick notes moodboard size" htmlFor="set-quick-notes-size">
+          <select
+            id="set-quick-notes-size"
+            value={s.quickNotesSize}
+            disabled={s.quickNotesKind !== "moodboard"}
+            onChange={(e) => s.setQuickNotesSize(parseQuickNotesSize(e.target.value))}
+            className={`${selectClass} disabled:opacity-40`}
+          >
+            <option value="small">Small</option>
+            <option value="medium">Medium</option>
+            <option value="large">Large</option>
+          </select>
         </Row>
       </Section>
 

@@ -1,9 +1,10 @@
 import React, { createContext, memo, useContext, useEffect, useRef, useState } from "react";
 import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, type NodeProps } from "@xyflow/react";
-import { moodboardColor, type MoodboardItem, type MoodboardStroke } from "@freewrite/core";
+import { moodboardColor, type MoodboardItem, type MoodboardStroke, type Project } from "@freewrite/core";
 import { Film, Globe, Image as ImageIcon, RotateCw } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
-import { useMoodboardStore } from "../../stores/moodboardStore";
+import { projectBoardOps } from "../../stores/moodboardStore";
+import type { BoardOps } from "../../features/drawing/boardParts";
 import { MarkdownRenderer } from "../documents/markdownRenderer";
 import { handleMarkdownKeyDown } from "../../features/richtext/markdownEditing";
 import { openEntityLink } from "../documents/entityLinks";
@@ -17,6 +18,8 @@ import { toast } from "../../stores/feedbackStore";
 /** What every moodboard node needs from the editor around it. */
 export interface BoardContextValue {
   boardId: string;
+  /** Where edits go: the open project, or the quick notes file. */
+  ops: BoardOps;
   readOnly: boolean;
   /** Link tool on: the whole node is a place to start or end a link. */
   linking: boolean;
@@ -27,11 +30,15 @@ export interface BoardContextValue {
 
 export const BoardContext = createContext<BoardContextValue>({
   boardId: "",
+  ops: projectBoardOps,
   readOnly: true,
   linking: false,
   editRequest: null,
   clearEditRequest: () => {},
 });
+
+/** The project a board comes from when it isn't the open one (quick notes). */
+export const BoardProjectContext = createContext<Project | null>(null);
 
 export interface ItemNodeData {
   [key: string]: unknown;
@@ -67,8 +74,7 @@ function ItemResizer({ item, selected, keepAspectRatio = false, minWidth = 60, m
   minWidth?: number;
   minHeight?: number;
 }) {
-  const { boardId, readOnly } = useContext(BoardContext);
-  const patch = useMoodboardStore((s) => s.patch);
+  const { boardId, ops: { patch }, readOnly } = useContext(BoardContext);
   return (
     <NodeResizer
       isVisible={selected && !readOnly}
@@ -88,9 +94,10 @@ function ItemResizer({ item, selected, keepAspectRatio = false, minWidth = 60, m
 
 export const NoteItemNode = memo(function NoteItemNode({ data, selected }: NodeProps) {
   const { item } = data as ItemNodeData;
-  const { boardId, readOnly, editRequest, clearEditRequest } = useContext(BoardContext);
-  const patch = useMoodboardStore((s) => s.patch);
-  const project = useProjectStore((s) => s.project);
+  const { boardId, ops: { patch }, readOnly, editRequest, clearEditRequest } = useContext(BoardContext);
+  const ownProject = useContext(BoardProjectContext);
+  const openProject = useProjectStore((s) => s.project);
+  const project = ownProject ?? openProject;
   const [editing, setEditing] = useState(false);
   // The text being typed lives here: the node's data only catches up a frame
   // later, which would otherwise swallow fast keystrokes.
@@ -139,7 +146,7 @@ export const NoteItemNode = memo(function NoteItemNode({ data, selected }: NodeP
         />
       ) : item.text.trim() && project ? (
         <div className="fw-note-markdown flex-1 overflow-hidden p-3 text-[13px] leading-relaxed break-words">
-          <MarkdownRenderer content={item.text} project={project} onEntityClick={openEntityLink} />
+          <MarkdownRenderer content={item.text} project={project} onEntityClick={ownProject ? undefined : openEntityLink} />
         </div>
       ) : (
         <div className="flex-1 p-3 text-[13px] italic text-fw-muted">{readOnly ? "" : "Double-click to write"}</div>
@@ -188,8 +195,7 @@ export const ImageItemNode = memo(function ImageItemNode({ data, selected }: Nod
  * (handy for a letterboxed clip or a cropped YouTube frame).
  */
 function VideoResizer({ item, selected }: { item: MoodboardItem; selected: boolean }) {
-  const { boardId, readOnly } = useContext(BoardContext);
-  const patch = useMoodboardStore((s) => s.patch);
+  const { boardId, ops: { patch }, readOnly } = useContext(BoardContext);
   if (!selected || readOnly) return null;
   const commit = (_e: unknown, p: { x: number; y: number; width: number; height: number }) =>
     patch(boardId, "items", {
@@ -279,8 +285,7 @@ export const WEBSITE_NODE_MIN = { width: 220, height: 150 };
  */
 export const WebsiteItemNode = memo(function WebsiteItemNode({ data, selected }: NodeProps) {
   const { item } = data as ItemNodeData;
-  const { boardId, linking, readOnly } = useContext(BoardContext);
-  const patch = useMoodboardStore((s) => s.patch);
+  const { boardId, ops: { patch }, linking, readOnly } = useContext(BoardContext);
   const view = useWebsiteView(item.url);
   const [reloadKey, setReloadKey] = useState(0);
   const [draft, setDraft] = useState(item.url);
