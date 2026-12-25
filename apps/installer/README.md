@@ -5,7 +5,10 @@ splash over the desktop, an intro over the blurred desktop with the app's
 cursor skins, then a Winamp-style skin with Freewrite-chan, a soundtrack
 player and an audio line. Each run picks one of the app themes at random
 (Freewrite, Frutiger Aero, 2010s Gradients, PC-98) and one of the background
-pictures (`ui/assets/bg-*.webp`), which the theme recolors. The splash plays
+pictures (`ui/assets/bg-*.webp`), which the theme recolors. The intro's rotating
+stripes (`ui/stripes.js`, WebGL) come in five styles, matched to the themes:
+silk rays or glass blades for Freewrite, ribbons for Frutiger Aero, warp lines
+for 2010s Gradients, pixel rays for PC-98. The splash plays
 the Freewrite jingle and the theme starts when it ends; button sounds are CC0
 samples in `ui/assets/sfx/` (credits in `ui/assets/CREDITS.md`).
 
@@ -29,6 +32,7 @@ which the app runs silently.
 
 ```sh
 pnpm --filter @freewrite/installer preview   # the page in a browser, mock backend
+                                             # (#pc98-2 or #default-1-glass forces the look)
 pnpm --filter @freewrite/installer dev       # the real window (needs Rust)
 pnpm --filter @freewrite/installer build     # demo build without FREEWRITE_PAYLOAD
 ```

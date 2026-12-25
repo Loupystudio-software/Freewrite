@@ -4,6 +4,7 @@
 // mock backend fakes it, so the page can be worked on in a browser.
 import { CURSOR_SKINS } from "../../web/src/features/cursors/cursorSkins";
 import { TrailRenderer, resolveTrail } from "../../web/src/features/cursors/cursorTrails";
+import { createStripes, STRIPES_BY_SKIN } from "./stripes";
 
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"), skin = $("skin"), card = $("card"), fx = $("fx"), g = fx.getContext("2d"), desk = $("desk");
@@ -63,8 +64,8 @@ if (rm()) document.body.classList.add("rm");
 // --- Skin (one of the app's themes, at random every run) -------------------------------
 
 const SKINS = ["default", "frutiger", "gradients", "pc98"];
-// Preview only: #<skin>-<picture> (e.g. #pc98-2) picks them instead of chance.
-const forced = !T && /^#(\w+)-(\d)$/.exec(location.hash);
+// Preview only: #<skin>-<picture>, with an optional stripes style (e.g. #pc98-2, #default-1-glass), picks them instead of chance.
+const forced = !T && /^#(\w+)-(\d)(?:-(\w+))?$/.exec(location.hash);
 const skinId = forced && SKINS.includes(forced[1]) ? forced[1] : pick(SKINS);
 document.documentElement.dataset.t = skinId;
 $("tlogo").src = skinId === "default" ? "assets/spark.webp" : `assets/logo-${skinId}.webp`;
@@ -432,6 +433,18 @@ const imgs = CURSOR_SKINS.map((s, i) => {
 const logo = new Image();
 logo.src = $("tlogo").src;
 let parts = [], t0 = 0, mode = "", shock = [];
+// Stripes light up as the splash logo flies off, and linger behind the window once it has landed.
+const SPLASH = 2.4, STRIPES_AT = 1.9, LAND = 3.7, STRIPES_FADE = 1.4; // seconds; LAND counts from the end of the splash
+let stripes = null, stripesT0 = 0;
+function startStripes() {
+  const styles = STRIPES_BY_SKIN[skinId];
+  stripes = createStripes($("stripes"), {
+    style: styles.includes(forced?.[3]) ? forced[3] : pick(styles),
+    css, land: SPLASH - STRIPES_AT + LAND, fade: STRIPES_FADE,
+  });
+  stripesT0 = t0 + STRIPES_AT * 1000;
+}
+function endStripes() { stripes?.dispose(); stripes = null; }
 function sizeFx() { const d = devicePixelRatio || 1; fx.width = fx.clientWidth * d; fx.height = fx.clientHeight * d; g.setTransform(d, 0, 0, d, 0, 0); }
 function star(x, y, r, a, col) {
   g.save(); g.globalAlpha = a; g.fillStyle = col; g.translate(x, y); g.beginPath();
@@ -448,8 +461,12 @@ function loop(now) {
   const t = (now - t0) / 1000, W = fx.clientWidth, H = fx.clientHeight, cxm = W / 2, cym = H / 2;
   g.clearRect(0, 0, W, H);
   const a1 = css("--a1"), a3 = css("--a3");
-  if (mode === "intro") {
-    const veil = Math.min(1, t / 0.8) * (t > 3.7 ? Math.max(0, 1 - (t - 3.7) / 0.5) : 1);
+  if (stripes) {
+    const st = (now - stripesT0) / 1000;
+    if (st > SPLASH - STRIPES_AT + LAND + STRIPES_FADE) endStripes();
+    else if (st > 0) stripes.draw(st);
+  } else if (mode === "intro" && t < LAND + 0.5) { // no WebGL: a plain veil with faint rays
+    const veil = Math.min(1, t / 0.8) * (t > LAND ? Math.max(0, 1 - (t - LAND) / 0.5) : 1);
     if (veil) {
       const gr = g.createRadialGradient(cxm, cym, 0, cxm, cym, W * 0.7);
       g.globalAlpha = veil; gr.addColorStop(0, css("--sky2") + "40"); gr.addColorStop(1, css("--sky1") + "cc"); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
@@ -495,8 +512,8 @@ function loop(now) {
       }
       g.save(); g.translate(x, y); g.shadowColor = "#0008"; g.shadowBlur = 8; g.drawImage(im, -sc / 2, -sc / 2, sc, sc); g.restore();
     });
-    if (t > 3.7 && !skin.classList.contains("on")) { burst(cxm, cym, a1, a3); showSkin(true); }
-    if (t > 3.9 && t < 4.3) { g.fillStyle = `rgba(255,255,255,${(1 - (t - 3.9) / 0.4) * 0.7})`; g.fillRect(0, 0, W, H); }
+    if (t > LAND && !skin.classList.contains("on")) { burst(cxm, cym, a1, a3); showSkin(true); }
+    if (!stripes && t > 3.9 && t < 4.3) { g.fillStyle = `rgba(255,255,255,${(1 - (t - 3.9) / 0.4) * 0.7})`; g.fillRect(0, 0, W, H); }
     if (t > 4.6) mode = "";
   }
   if (skin.classList.contains("on")) {
@@ -554,7 +571,7 @@ function watchClickThrough() {
 
 function showSkin(fromIntro) {
   $("skip").style.display = "none";
-  if (!fromIntro) { mode = ""; parts = []; }
+  if (!fromIntro) { mode = ""; parts = []; endStripes(); }
   desk.classList.remove("blur");
   setTimeout(() => desk.classList.remove("on"), fromIntro ? 500 : 0);
   render();
@@ -607,10 +624,12 @@ async function start() {
   sizeFx();
   fitTrail();
   mode = "splash"; t0 = performance.now();
+  startStripes();
   if (paused || !playJingle()) ui.sparkle();
   shock.push({ x: fx.clientWidth / 2, y: fx.clientHeight / 2, r: Math.min(fx.clientWidth, fx.clientHeight) * 0.6, t: performance.now() + 150, c: "#fff" });
-  await later(2400);
+  await later(SPLASH * 1000);
   mode = "intro"; t0 = performance.now();
+  stripesT0 = t0 - (SPLASH - STRIPES_AT) * 1000; // timers can be late: stay in step with the window
   $("skip").style.display = "block";
   startMusic();
   if (desk.src) desk.classList.add("on");
