@@ -116,19 +116,17 @@ const ui = {
   error: () => play("error", { gain: 0.55 }),
 };
 
-// Splash jingle; the theme starts once it has finished.
+// Splash jingle; the theme comes in under its end, as the stripes appear (STRIPES_AT).
 const jingle = new Audio("assets/freewrite-jingle.ogg");
 jingle.preload = "auto";
-let jingleNode = null, jinglePlaying = false;
+let jingleNode = null;
 function playJingle() {
   if (!audio()) return false;
   ac.resume();
   if (!jingleNode) {
     try { jingleNode = ac.createMediaElementSource(jingle); const g = ac.createGain(); g.gain.value = 0.5; jingleNode.connect(g).connect(an); } catch {}
   }
-  jinglePlaying = true;
-  jingle.onended = () => { jinglePlaying = false; startMusic(); };
-  jingle.play().catch(() => { jinglePlaying = false; });
+  jingle.play().catch(() => {});
   return true;
 }
 function startMusic() {
@@ -136,7 +134,7 @@ function startMusic() {
   ac.resume();
   loadSfx();
   if (!songNode) { try { songNode = ac.createMediaElementSource(song); songNode.connect(music); } catch {} }
-  if (paused || jinglePlaying) return;
+  if (paused) return;
   song.play().catch(() => {}); setPlay();
 }
 /** Pause is the only music control; it is remembered for next time (settings.muted). */
@@ -149,7 +147,7 @@ function setPlay() {
 }
 $("play").onclick = () => {
   paused = !paused;
-  if (paused) { song.pause(); if (jinglePlaying) { jingle.pause(); jinglePlaying = false; } } else startMusic();
+  if (paused) { song.pause(); jingle.pause(); } else startMusic();
   settings.muted = paused; saveSettings(); setPlay(); ui.click();
 };
 
@@ -627,11 +625,12 @@ async function start() {
   startStripes();
   if (paused || !playJingle()) ui.sparkle();
   shock.push({ x: fx.clientWidth / 2, y: fx.clientHeight / 2, r: Math.min(fx.clientWidth, fx.clientHeight) * 0.6, t: performance.now() + 150, c: "#fff" });
-  await later(SPLASH * 1000);
+  await later(STRIPES_AT * 1000);
+  startMusic();
+  await later((SPLASH - STRIPES_AT) * 1000);
   mode = "intro"; t0 = performance.now();
   stripesT0 = t0 - (SPLASH - STRIPES_AT) * 1000; // timers can be late: stay in step with the window
   $("skip").style.display = "block";
-  startMusic();
   if (desk.src) desk.classList.add("on");
   requestAnimationFrame(() => desk.classList.add("blur"));
   imgs.forEach((_, i) => setTimeout(() => mode === "intro" && ui.pop(i), 250 + i * 90));

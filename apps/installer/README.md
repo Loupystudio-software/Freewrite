@@ -8,9 +8,9 @@ player and an audio line. Each run picks one of the app themes at random
 pictures (`ui/assets/bg-*.webp`), which the theme recolors. The intro's rotating
 stripes (`ui/stripes.js`, WebGL) come in five styles, matched to the themes:
 silk rays or glass blades for Freewrite, ribbons for Frutiger Aero, warp lines
-for 2010s Gradients, pixel rays for PC-98. The splash plays
-the Freewrite jingle and the theme starts when it ends; button sounds are CC0
-samples in `ui/assets/sfx/` (credits in `ui/assets/CREDITS.md`).
+for 2010s Gradients, pixel rays for PC-98. The splash plays the Freewrite
+jingle and the theme music starts under it, as the stripes appear; button
+sounds are CC0 samples in `ui/assets/sfx/` (credits in `ui/assets/CREDITS.md`).
 
 It is a small [Tauri 2](https://tauri.app) app. `ui/` is the page, `src-tauri/`
 the native side, which:
