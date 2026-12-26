@@ -4,7 +4,6 @@ import type { MoodboardArrow, MoodboardLink, MoodboardLinkStyle } from "@freewri
 import { ArrowLeftRight, ArrowRight, Minus, Trash2 } from "lucide-react";
 import { boxEdgePoint, dashArray, type Bounds } from "../../features/drawing/drawing";
 import { inkColor } from "../../features/drawing/strokePath";
-import { useMoodboardStore } from "../../stores/moodboardStore";
 import { BoardContext } from "./MoodboardNodes";
 import { ColorSwatches } from "../drawing/StylePanel";
 import { playUiSound } from "../../features/audio/uiSounds";
@@ -117,9 +116,7 @@ export const MoodboardLinkEdge = memo(function MoodboardLinkEdge({ id, source, t
 
 /** Style panel of the selected link, placed under the middle of the line. */
 export function LinkStylePopover({ link, at }: { link: MoodboardLink; at: { x: number; y: number } }) {
-  const { boardId, readOnly } = useContext(BoardContext);
-  const patchParts = useMoodboardStore((s) => s.patch);
-  const remove = useMoodboardStore((s) => s.remove);
+  const { boardId, readOnly, ops: { patch: patchParts, remove } } = useContext(BoardContext);
   const [label, setLabel] = useState(link.label);
   useEffect(() => setLabel(link.label), [link.label]);
   if (readOnly) return null;

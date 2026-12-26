@@ -241,7 +241,7 @@ function PinnedCard({ file, index }: { file: RecentFile; index: number }) {
                 ? "text-fw-accent hover:text-fw-text"
                 : "text-fw-muted hover:text-fw-accent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
             }`}
-            title={quick ? "Used for quick notes. Click to stop." : "Use for quick notes on the welcome screen"}
+            title={quick ? "Used for quick notes. Click to stop." : "Use for quick notes (a moodboard or text) on the welcome screen"}
             aria-pressed={quick}
             onClick={(e) => {
               e.stopPropagation();

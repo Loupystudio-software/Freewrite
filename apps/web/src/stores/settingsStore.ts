@@ -15,6 +15,10 @@ const BACKDROP_KEY = "fw_backdrop";
 const GLASS_QUALITY_KEY = "fw_glass_quality";
 const BACKDROP_TINT_KEY = "fw_backdrop_tint";
 const WALLPAPER_BLUR_KEY = "fw_wallpaper_blur";
+const QUICK_NOTES_KIND_KEY = "fw_quick_notes_kind";
+const QUICK_NOTES_SIZE_KEY = "fw_quick_notes_size";
+/** Recent-file key of the project pinned for quick notes (features/welcome/quickNotes.ts). */
+export const QUICK_NOTES_PIN_KEY = "fw_quick_notes";
 const IDLE_ANIMATIONS_KEY = "fw_idle_animations";
 const GRID_PARALLAX_KEY = "fw_grid_parallax";
 const UPDATE_CHANNEL_KEY = "fw_update_channel";
@@ -129,6 +133,26 @@ export function parseVoiceSpeed(value: string | null): VoiceSpeed {
 export function parseVoicePitch(value: string | null): number {
   const n = value === null ? NaN : Math.round(Number(value));
   return Number.isFinite(n) ? Math.max(-12, Math.min(12, n)) : 0;
+}
+
+/** What the welcome screen's quick notes show (#180): a moodboard, or the text notepad. */
+export type QuickNotesKind = "moodboard" | "document";
+export type QuickNotesSize = "small" | "medium" | "large";
+
+export function parseQuickNotesSize(value: string | null): QuickNotesSize {
+  return value === "small" || value === "large" ? value : "medium";
+}
+
+/**
+ * Moodboard by default. A project pinned before moodboards were an option
+ * keeps its text notes; the answer is stored, so a later pin doesn't count.
+ */
+function readQuickNotesKind(): QuickNotesKind {
+  const raw = read(QUICK_NOTES_KIND_KEY);
+  if (raw === "moodboard" || raw === "document") return raw;
+  const kind = read(QUICK_NOTES_PIN_KEY) ? "document" : "moodboard";
+  write(QUICK_NOTES_KIND_KEY, kind);
+  return kind;
 }
 
 export type GridParallax = "off" | "subtle" | "strong";
@@ -278,6 +302,11 @@ interface SettingsStoreState {
   setGridParallax: (value: GridParallax) => void;
   idleAnimations: boolean;
   setIdleAnimations: (value: boolean) => void;
+  quickNotesKind: QuickNotesKind;
+  setQuickNotesKind: (value: QuickNotesKind) => void;
+  /** Size of the quick notes moodboard on the welcome screen. */
+  quickNotesSize: QuickNotesSize;
+  setQuickNotesSize: (value: QuickNotesSize) => void;
 
   // Local: updates
   /** Which releases to look for on startup; "off" never checks. */
@@ -546,6 +575,16 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setIdleAnimations: (value) => {
     write(IDLE_ANIMATIONS_KEY, String(value));
     set({ idleAnimations: value });
+  },
+  quickNotesKind: readQuickNotesKind(),
+  setQuickNotesKind: (value) => {
+    write(QUICK_NOTES_KIND_KEY, value);
+    set({ quickNotesKind: value });
+  },
+  quickNotesSize: parseQuickNotesSize(read(QUICK_NOTES_SIZE_KEY)),
+  setQuickNotesSize: (value) => {
+    write(QUICK_NOTES_SIZE_KEY, value);
+    set({ quickNotesSize: value });
   },
 
   updateChannel: readUpdateChannel(),

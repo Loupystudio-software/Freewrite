@@ -322,6 +322,53 @@ test("groups sync one by one, also on boards shared before groups existed", () =
   assert.strictEqual(extractProjectFromYDoc(b).moodboards[0].items.length, 2);
 });
 
+// Board edits kept outside the open project: quick notes (#180).
+const partsModule = { exports: {} };
+new Function("module", "exports", "require", ts.transpileModule(
+  fs.readFileSync(path.join(__dirname, "../apps/web/src/features/drawing/boardParts.ts"), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+).outputText)(partsModule, partsModule.exports, require);
+const { applyBoardChanges, boardOps, PendingBoardChanges } = partsModule.exports;
+
+test("board ops patch, and remove an item with its links", () => {
+  let b = board();
+  const ops = boardOps((id) => (id === BOARD ? b : undefined), (_id, part, changes) => (b = applyBoardChanges(b, part, changes)));
+  ops.patch(BOARD, "items", { [NOTE]: { text: "rain" }, [STROKE]: { text: "not an item" } });
+  assert.strictEqual(b.items.find((i) => i.id === NOTE).text, "rain");
+  assert.strictEqual(b.items.length, 2);
+  ops.remove(BOARD, "items", [PIC]);
+  assert.deepStrictEqual([b.items.length, b.links.length], [1, 0]);
+});
+
+test("pending changes keep what else was saved to the board", () => {
+  const pending = new PendingBoardChanges();
+  const note = board().items[0];
+  pending.add("items", [{ id: NOTE, value: { ...note, text: "one" } }]);
+  pending.add("items", [{ id: NOTE, value: { ...note, text: "two" } }]);
+  assert.strictEqual(pending.size, 1);
+  // Meanwhile the file got a second stroke.
+  const file = board();
+  file.strokes.push({ ...file.strokes[0], id: STROKE2 });
+  const saved = pending.applyTo(file);
+  assert.strictEqual(saved.items.find((i) => i.id === NOTE).text, "two");
+  assert.strictEqual(saved.strokes.length, 2);
+  assert.doesNotThrow(() => MoodboardSchema.parse(saved));
+});
+
+test("changes that failed to save go back under newer ones", () => {
+  const pending = new PendingBoardChanges();
+  const [note, pic] = board().items;
+  pending.add("items", [{ id: NOTE, value: { ...note, text: "old" } }, { id: PIC, value: null }]);
+  const failed = pending.take();
+  assert.strictEqual(pending.size, 0);
+  pending.add("items", [{ id: NOTE, value: { ...note, text: "new" } }]);
+  pending.restore(failed);
+  const saved = pending.applyTo(board());
+  assert.deepStrictEqual(saved.items.map((i) => i.text), ["new"]);
+  assert.strictEqual(saved.links.length, 0, "no link to the removed picture");
+  assert.ok(pic);
+});
+
 (async () => {
   Y = await import(pathToFileURL(path.join(__dirname, "../packages/core/node_modules/yjs/dist/yjs.mjs")).href);
   for (const [name, fn] of tests) {
