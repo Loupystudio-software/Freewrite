@@ -21,6 +21,7 @@ img{-webkit-user-drag:none}
 :root[data-t=gradients]{--btn:linear-gradient(135deg,#8b5cf6,#ec4899);--a1:#a46bff;--a2:#6a32e8;--a3:#ff5fb3;--a4:#ffc2e8;--ink2:#2a1458;--sky1:#120f2e;--sky2:#3b1f7a;--sky3:#a23fc4;--sky4:#ff8cc8;--moon:#ffd6f0;--spark:#ffe0f4;--glt:#f2e4ff}
 :root[data-t=pc98]{--btn:linear-gradient(#ff55ff,#ff55ff);--a1:#5555ff;--a2:#2020c8;--a3:#ff55ff;--a4:#55ffff;--ink2:#000060;--sky1:#000000;--sky2:#000040;--sky3:#202090;--sky4:#5555ff;--moon:#aaaaff;--spark:#55ffff;--glt:#d8d8ff;--font:DotGothic16}
 #trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
+#stripes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
 .skip{position:absolute;right:2%;bottom:8%;padding:8px 16px;border-radius:999px;border:1px solid #fff6;background:#0006;color:#fff;cursor:pointer;display:none;font-size:13px;z-index:30}
 
