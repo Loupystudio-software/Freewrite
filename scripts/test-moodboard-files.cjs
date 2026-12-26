@@ -60,6 +60,7 @@ function sampleBoard(title) {
   b.items.push(note, note2, pic, yt, vid, site);
   b.links.push({ id: id(), sourceId: note.id, targetId: note2.id, label: "friends", color: "red", style: "dashed", arrow: "both", width: 2.5 });
   b.links.push({ id: id(), sourceId: pic.id, targetId: yt.id, label: "", color: "grey", style: "dotted", arrow: "end", width: 4 });
+  b.links.push({ id: id(), sourceId: note.id, targetId: site.id, label: "reference", color: "blue", style: "solid", arrow: "end", width: 2.5 });
   b.strokes.push({ id: id(), points: [[50, 600, 0.5], [80, 620, 0.5], [120, 610, 0.5]], color: "violet", size: 6, highlight: false, z: 6 });
   b.strokes.push({ id: id(), points: [[50, 700, 0.3], [200, 700, 0.7]], color: "yellow", size: 10, highlight: true, z: 7 });
   b.frames.push({ id: id(), title: "Cast", color: "rose", position: { x: 20, y: 20 }, size: { width: 640, height: 300 } });
@@ -107,7 +108,7 @@ test("export writes one page per board, with assets, bindings and parented items
   assert.ok(inFrame.some((s) => s.type === "note"), "notes inside the group box are its children");
   const note = inFrame.find((s) => s.type === "note");
   assert.deepStrictEqual([note.x, note.y], [20, 40], "child coordinates are relative to the frame");
-  assert.strictEqual(file.records.filter((r) => r.typeName === "binding").length, 8);
+  assert.strictEqual(file.records.filter((r) => r.typeName === "binding").length, 12);
   assert.strictEqual(file.records.filter((r) => r.typeName === "asset").length, 4);
   const draw = shapes.find((s) => s.type === "draw");
   assert.ok(Array.isArray(draw.props.segments[0].points), "strokes use the plain point format (draw v2)");
@@ -130,6 +131,8 @@ test("round trip keeps items, links, strokes, frames and Markdown", () => {
   assert.ok(b.items.find((i) => i.type === "video" && i.url === "https://example.com/loop.webm"));
   const link = b.links.find((l) => l.label === "friends");
   assert.deepStrictEqual([link.style, link.arrow, link.color, link.width], ["dashed", "both", "red", 2.5]);
+  const toSite = b.links.find((l) => l.label === "reference");
+  assert.deepStrictEqual([toSite.sourceId, toSite.targetId, toSite.style, toSite.arrow, toSite.color], [note.id, site.id, "solid", "end", "blue"], "links to websites survive (#174)");
   assert.deepStrictEqual(b.strokes.map((s) => [s.highlight, s.color, s.size, s.points.length]), [[true, "yellow", 10, 2], [false, "violet", 6, 3]]);
   assert.deepStrictEqual(b.strokes[0].points, [[50, 700, 0.3], [200, 700, 0.7]]);
   assert.deepStrictEqual([b.frames[0].title, b.frames[0].color, b.frames[0].position], ["Cast", "rose", { x: 20, y: 20 }]);

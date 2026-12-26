@@ -1054,6 +1054,9 @@ fieldset:disabled :is(input, textarea, select) {
 .react-flow__handle.fw-mb-link-handle-on {
   pointer-events: all;
   cursor: crosshair;
+  /* Above the item's content: a website's page and cards are positioned and
+     come later, so they would cover the handle (#174). */
+  z-index: 2;
 }
 .fw-mb-tool-link .react-flow__node:not(.fw-stroke-node):hover > div {
   box-shadow: 0 0 0 2px rgb(var(--fw-accent-hover)), 0 0 18px rgb(var(--fw-accent) / 0.45);
