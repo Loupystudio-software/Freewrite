@@ -13,7 +13,7 @@ const { outputText } = ts.transpileModule(source, {
 });
 const mod = { exports: {} };
 new Function("module", "exports", outputText)(mod, mod.exports);
-const { parseRichText, hasRichTags } = mod.exports;
+const { parseRichText, hasRichTags, parsePlayedText, visibleLength, sliceVisible } = mod.exports;
 
 let passed = 0;
 function test(name, fn) {
@@ -89,6 +89,25 @@ test("mixed TMP and DS4U", () => {
   assert.deepStrictEqual(s[0].style, { bold: true, emphasis: 1 });
   assert.strictEqual(s[2].kind, "token");
   assert.deepStrictEqual(s[2].style, { bold: true });
+});
+
+test("played lines hide directives and the space they leave", () => {
+  assert.strictEqual(texts(parsePlayedText("[pic=1] Hello [panel=2] you[f]")), "Hello you");
+  assert.strictEqual(texts(parsePlayedText("[position=2]Leave[nosubtitle] now[auto]")), "Leave now");
+  assert.deepStrictEqual(parsePlayedText("[pic=2]"), []);
+  assert.strictEqual(texts(parsePlayedText("Hi [var=?Name] <sprite=3>")), "Hi {?Name} {sprite}");
+});
+
+test("typing a line out never shows part of a tag", () => {
+  const segs = parsePlayedText("[pic=1]Is [em1]key[/em1] <color=#f00>red</color> \u{1F600}!");
+  const full = "Is key red \u{1F600}!";
+  assert.strictEqual(visibleLength(segs), full.length);
+  for (let n = 0; n <= full.length; n++) {
+    const shown = texts(sliceVisible(segs, n));
+    assert.ok(full.startsWith(shown) && shown.length >= n && !/[\uD800-\uDBFF]$/.test(shown), JSON.stringify(shown));
+  }
+  assert.deepStrictEqual(sliceVisible(segs, 5)[1], { kind: "text", text: "ke", style: { emphasis: 1 } });
+  assert.deepStrictEqual(sliceVisible(segs, full.length), segs);
 });
 
 console.log(`\n${passed} rich text tests passed`);

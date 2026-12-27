@@ -211,6 +211,20 @@ test("loops of entries with no text stop", () => {
   assert.ok(/Stopped/.test(s.error));
 });
 
+test("[var=] accepts any variable name in lines and choices", () => {
+  const p = project([
+    {
+      entries: [start(1), npc(2, "[var=Quest.Done] [var=My Var] [var=Kiss/Kill] [Var = Gold] [var=\u00c9t\u00e9] [var=?Name]"), pc(3, "Pay [var=My Var]")],
+      links: [link(1, 2), link(2, 3)],
+    },
+  ]);
+  const v = (n, name, initialValue) => ({ ...p.variables[0], id: id(n), name, type: typeof initialValue === "number" ? "number" : "string", initialValue });
+  p.variables.push(v(12, "Quest.Done", "yes"), v(13, "My Var", 7), v(14, "Kiss/Kill", "kiss"), v(15, "\u00c9t\u00e9", "hot"));
+  const s = new EntrySimulationEngine(p, p.conversations[0].id).start();
+  assert.strictEqual(s.history.at(-1).text, "yes 7 kiss 20 hot [var=?Name]");
+  assert.strictEqual(s.availableChoices[0].menuText, "Pay 7");
+});
+
 test("migrated example project plays through", () => {
   const raw = fs.readFileSync(path.join(__dirname, "../fixtures/example-project.json"), "utf8");
   const { project: p } = deserializeEntryProject(raw);

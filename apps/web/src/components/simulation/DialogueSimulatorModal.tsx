@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import type { Conversation, Project } from "@freewrite/core";
 import {
   EntrySimulationEngine,
@@ -23,40 +23,58 @@ import {
   Film,
 } from "lucide-react";
 import { SimulatorWatches } from "./SimulatorWatches";
+import { RichSegments } from "../richtext/RichTextPreview";
+import { parsePlayedText, sliceVisible, visibleLength } from "../../features/richtext/richText";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { isMotionReduced } from "../../features/motion/motion";
 
+/** A line or choice as the player sees it: tags styled, directives hidden. */
+function PlayedText({ text }: { text: string }) {
+  const segments = useMemo(() => parsePlayedText(text), [text]);
+  if (!segments.length) return <NoText />;
+  return <RichSegments segments={segments} />;
+}
+
+/** Stands in for a line made only of directives or of an empty variable. */
+function NoText() {
+  return <span className="italic opacity-60">(no text)</span>;
+}
+
 /** Reveals a line character by character; a click shows it all at once. */
 function TypewriterText({ text }: { text: string }) {
-  const [shown, setShown] = useState(() => (isMotionReduced() ? text.length : 0));
+  const segments = useMemo(() => parsePlayedText(text), [text]);
+  // Count what is on screen, so a tag is never shown half-written.
+  const length = visibleLength(segments);
+  const [shown, setShown] = useState(() => (isMotionReduced() ? length : 0));
 
   useEffect(() => {
     if (isMotionReduced()) {
-      setShown(text.length);
+      setShown(length);
       return;
     }
     setShown(0);
     // Aim for roughly 60 characters a second, capped so long lines stay under ~1.2s.
-    const step = Math.max(1, Math.ceil(text.length / 70));
+    const step = Math.max(1, Math.ceil(length / 70));
     const timer = setInterval(() => {
       setShown((n) => {
-        const next = Math.min(text.length, n + step);
-        if (next >= text.length) clearInterval(timer);
+        const next = Math.min(length, n + step);
+        if (next >= length) clearInterval(timer);
         return next;
       });
     }, 16);
     return () => clearInterval(timer);
-  }, [text]);
+  }, [text, length]);
 
-  const done = shown >= text.length;
+  if (!segments.length) return <NoText />;
+  const done = shown >= length;
   return (
     <span
-      onClick={() => setShown(text.length)}
+      onClick={() => setShown(length)}
       className={done ? undefined : "fw-caret cursor-pointer"}
       title={done ? undefined : "Click to show the full line"}
     >
-      {text.slice(0, shown)}
+      <RichSegments segments={done ? segments : sliceVisible(segments, shown)} />
     </span>
   );
 }
@@ -324,7 +342,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                       {!isPlayer && idx === simState.history.length - 1 ? (
                         <TypewriterText text={entry.text ?? ""} />
                       ) : (
-                        entry.text
+                        <PlayedText text={entry.text ?? ""} />
                       )}
                     </div>
 
@@ -361,7 +379,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                         <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-300 flex items-center justify-center text-[10px] font-bold shrink-0 group-hover:bg-purple-500 group-hover:text-white transition-colors">
                           {i + 1}
                         </span>
-                        <span className="flex-1">{choice.menuText || choice.responseText}</span>
+                        <span className="flex-1"><PlayedText text={choice.menuText || choice.responseText} /></span>
                         <ChevronRight
                           size={14}
                           className="opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
