@@ -300,18 +300,18 @@ export function TopBar({
             </button>
           )}
 
-          {/* Dialogue System Unity Import/Export */}
+          {/* Export/Import window */}
           <button
             onClick={() => onOpenImportExport(onMoodboard ? "moodboards" : "export")}
             className={`flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors${hostOnly}`}
             title={
               onMoodboard
                 ? `Export / Import moodboards (PNG, JPG, PDF, PureRef, tldraw)${hostOnlyHint}`
-                : `Export / Import Dialogue System for Unity (database .asset, CSV, Chat Mapper XML) and moodboards${hostOnlyHint}`
+                : `Export / Import dialogues (DS4U database .asset, CSV, Chat Mapper XML) and moodboards${hostOnlyHint}`
             }
           >
             {onMoodboard ? <Palette size={13} className="text-pink-400" /> : <ArrowDownUp size={13} className="text-amber-400" />}
-            <span className="fw-tb-label">{onMoodboard ? "Export board" : "Unity DS4U"}</span>
+            <span className="fw-tb-label">{onMoodboard ? "Export board" : "Export/Import"}</span>
           </button>
 
           {/* Save & Save As */}

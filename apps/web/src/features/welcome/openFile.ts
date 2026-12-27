@@ -22,7 +22,7 @@ export function loadFileContents(raw: string, name: string, handle: FileSystemFi
   const store = useProjectStore.getState();
   if (name.toLowerCase().endsWith(".asset")) {
     // A DS4U database opens as a new, unsaved Freewrite project; it goes
-    // back to Unity with Unity DS4U > Download .asset.
+    // back to Unity with Export/Import > Download .asset.
     const { project, warnings } = importEntryProjectFromDS4UAsset(raw);
     useProjectStore.setState({ project, isDirty: true, saveStatus: "unsaved", lastSaved: null, fileHandle: null, migrationWarnings: [] });
     store.revalidate();
