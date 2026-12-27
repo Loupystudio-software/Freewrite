@@ -24,6 +24,7 @@ import {
   Database,
   Lock,
   Palette,
+  Globe,
 } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { toast } from "../../stores/feedbackStore";
@@ -34,6 +35,7 @@ import {
 } from "../../features/collaboration/fileAccess";
 import { useShallow } from "zustand/react/shallow";
 import { MoodboardFilesTab } from "./MoodboardFilesTab";
+import { HtmlExportTab } from "./HtmlExportTab";
 
 /**
  * Exports carry every DS4U entry field: groups, Passthrough, link priorities
@@ -50,7 +52,7 @@ interface Props {
   defaultTab?: ImportExportTab;
 }
 
-export type ImportExportTab = "import" | "export" | "moodboards";
+export type ImportExportTab = "import" | "export" | "html" | "moodboards";
 
 export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
   useModalSound();
@@ -154,7 +156,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
           <div className="flex items-center gap-2">
             {tab === "moodboards" ? <Palette size={16} className="text-pink-400" /> : <FolderArchive size={16} className="text-fw-accent" />}
             <h2 className="text-sm font-semibold tracking-wide uppercase">
-              {tab === "moodboards" ? "Moodboard Import / Export" : "Dialogue System for Unity Integration"}
+              Export/Import
             </h2>
           </div>
           <button
@@ -175,7 +177,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
                 : "border-transparent text-fw-muted hover:text-fw-text"
             }`}
           >
-            Export to DS4U
+            Export dialogues
           </button>
           <button
             onClick={() => setTab("import")}
@@ -185,7 +187,18 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
                 : "border-transparent text-fw-muted hover:text-fw-text"
             }`}
           >
-            Import from DS4U
+            Import dialogues
+          </button>
+          <button
+            onClick={() => setTab("html")}
+            className={`py-2 px-4 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+              tab === "html"
+                ? "border-fw-accent text-fw-accent"
+                : "border-transparent text-fw-muted hover:text-fw-text"
+            }`}
+          >
+            <Globe size={12} />
+            HTML export
           </button>
           <button
             onClick={() => setTab("moodboards")}
@@ -210,6 +223,8 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
           )}
           {tab === "moodboards" ? (
             <MoodboardFilesTab />
+          ) : tab === "html" ? (
+            <HtmlExportTab />
           ) : tab === "export" ? (
             <div className="space-y-4">
               <p className="text-fw-muted text-[11px] leading-relaxed">
@@ -222,7 +237,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
                 <div>
                   <div className="flex items-center gap-1.5 font-semibold text-fw-text mb-1">
                     <Database size={15} className="text-fw-accent" />
-                    <span>Dialogue Database (.asset)</span>
+                    <span>DS4U Database (.asset)</span>
                   </div>
                   <p className="text-[10px] text-fw-muted leading-relaxed">
                     {fromAsset
