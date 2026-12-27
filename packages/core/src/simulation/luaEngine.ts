@@ -606,15 +606,16 @@ export class DS4ULuaRuntime {
   /**
    * Parse DS4U formatted text with inline tags:
    * [lua(expression)] -> evaluated Lua string
-   * [var=VariableName] -> variable value
+   * [var=VariableName] -> variable value (any name DS4U allows, e.g. Quest.Done or My Var)
+   * [var=?VariableName] -> unchanged (asks the player for a value)
    * [pic=N] -> unchanged or portrait indicator
    */
   public evaluateText(text: string): string {
     if (!text) return "";
 
     // 1. [var=VariableName]
-    let result = text.replace(/\[var=([a-zA-Z0-9_]+)\]/g, (_, varName) => {
-      const val = this.getVariable(varName);
+    let result = text.replace(/\[var\s*=\s*([^\]?][^\]]*)\]/gi, (_, varName: string) => {
+      const val = this.getVariable(varName.trim());
       return val !== undefined ? String(val) : "";
     });
 

@@ -27,7 +27,14 @@ export interface RichStyle {
 export type RichSegment =
   | { kind: "text"; text: string; style: RichStyle }
   /** A tag that stands for something at runtime (variable, Lua, portrait, menu directive). */
-  | { kind: "token"; label: string; title: string; style: RichStyle };
+  | {
+      kind: "token";
+      label: string;
+      title: string;
+      style: RichStyle;
+      /** Only instructs the dialogue UI: prints nothing when the line is played. */
+      directive?: true;
+    };
 
 /** TMP color names (the subset TMP accepts by name). */
 const NAMED_COLORS = new Set([
@@ -198,11 +205,11 @@ export function parseRichText(input: string): RichSegment[] {
           style: current,
         });
       } else if ((name === "pic" || name === "pica" || name === "picc") && value) {
-        out.push({ kind: "token", label: `${name} ${value}`, title: `Portrait ${value}`, style: current });
+        out.push({ kind: "token", label: `${name} ${value}`, title: `Portrait ${value}`, style: current, directive: true });
       } else if ((name === "position" || name === "panel") && value) {
-        out.push({ kind: "token", label: `${name} ${value}`, title: `${name === "position" ? "Response button" : "Subtitle panel"} ${value}`, style: current });
+        out.push({ kind: "token", label: `${name} ${value}`, title: `${name === "position" ? "Response button" : "Subtitle panel"} ${value}`, style: current, directive: true });
       } else if (DS_DIRECTIVES[name] && value === undefined) {
-        out.push({ kind: "token", label: name, title: DS_DIRECTIVES[name], style: current });
+        out.push({ kind: "token", label: name, title: DS_DIRECTIVES[name], style: current, directive: true });
       } else {
         handled = false;
       }
@@ -218,6 +225,54 @@ export function parseRichText(input: string): RichSegment[] {
 export function hasRichTags(input: string): boolean {
   const segs = parseRichText(input);
   return segs.length !== 1 || segs[0].kind !== "text" || segs[0].text !== input;
+}
+
+/**
+ * A line as the player sees it: styled text without the directives ([pic=1],
+ * [position=2], [f]...), nor the extra space each one would leave behind.
+ */
+export function parsePlayedText(input: string): RichSegment[] {
+  const out: RichSegment[] = [];
+  let removed = false;
+  for (const seg of parseRichText(input)) {
+    if (seg.kind === "token" && seg.directive) {
+      removed = true;
+      continue;
+    }
+    if (removed && seg.kind === "text") {
+      const last = out[out.length - 1];
+      const afterSpace = !last || (last.kind === "text" && /\s$/.test(last.text));
+      const text = afterSpace ? seg.text.replace(/^ /, "") : seg.text;
+      if (text) out.push({ ...seg, text });
+    } else {
+      out.push(seg);
+    }
+    removed = false;
+  }
+  return out;
+}
+
+/** Characters shown on screen: tags count for nothing, a token counts as one. */
+export function visibleLength(segments: RichSegment[]): number {
+  return segments.reduce((n, seg) => n + (seg.kind === "text" ? seg.text.length : 1), 0);
+}
+
+/** The first `count` visible characters, styles kept. Never cuts an emoji in half. */
+export function sliceVisible(segments: RichSegment[], count: number): RichSegment[] {
+  const out: RichSegment[] = [];
+  let left = count;
+  for (const seg of segments) {
+    if (left <= 0) break;
+    if (seg.kind === "token" || seg.text.length <= left) {
+      out.push(seg);
+      left -= seg.kind === "token" ? 1 : seg.text.length;
+      continue;
+    }
+    const splitsPair = /[\uD800-\uDBFF]/.test(seg.text[left - 1]);
+    out.push({ ...seg, text: seg.text.slice(0, splitsPair ? left + 1 : left) });
+    break;
+  }
+  return out;
 }
 
 function sameStyle(a: RichStyle, b: RichStyle): boolean {

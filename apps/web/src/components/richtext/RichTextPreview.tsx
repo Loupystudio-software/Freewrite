@@ -60,13 +60,8 @@ function Segment({ seg }: { seg: RichSegment }) {
   );
 }
 
-/**
- * A dialogue line with its TextMeshPro and DS4U tags rendered (issue #74).
- * Display only: the stored text keeps its tags.
- */
-export function RichTextPreview({ text }: { text: string }) {
-  const segments = useMemo(() => parseRichText(text), [text]);
-  if (segments.length === 1 && segments[0].kind === "text" && segments[0].text === text) return <>{text}</>;
+/** Parsed segments, for callers that filter or cut them first (the simulator). */
+export function RichSegments({ segments }: { segments: RichSegment[] }) {
   return (
     <>
       {segments.map((seg, i) => (
@@ -74,4 +69,14 @@ export function RichTextPreview({ text }: { text: string }) {
       ))}
     </>
   );
+}
+
+/**
+ * A dialogue line with its TextMeshPro and DS4U tags rendered (issue #74).
+ * Display only: the stored text keeps its tags.
+ */
+export function RichTextPreview({ text }: { text: string }) {
+  const segments = useMemo(() => parseRichText(text), [text]);
+  if (segments.length === 1 && segments[0].kind === "text" && segments[0].text === text) return <>{text}</>;
+  return <RichSegments segments={segments} />;
 }
