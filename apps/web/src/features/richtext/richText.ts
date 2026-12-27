@@ -203,6 +203,7 @@ export function parseRichText(input: string): RichSegment[] {
           label: prompt ? `?${variable}` : variable,
           title: prompt ? `Asks the player for "${variable}"` : `Value of variable "${variable}"`,
           style: current,
+          ...(prompt && { directive: true as const }),
         });
       } else if ((name === "pic" || name === "pica" || name === "picc") && value) {
         out.push({ kind: "token", label: `${name} ${value}`, title: `Portrait ${value}`, style: current, directive: true });
@@ -229,7 +230,7 @@ export function hasRichTags(input: string): boolean {
 
 /**
  * A line as the player sees it: styled text without the directives ([pic=1],
- * [position=2], [f]...), nor the extra space each one would leave behind.
+ * [position=2], [var=?Name]...), nor the extra space each one would leave behind.
  */
 export function parsePlayedText(input: string): RichSegment[] {
   const out: RichSegment[] = [];

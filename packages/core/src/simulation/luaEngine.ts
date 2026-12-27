@@ -607,7 +607,7 @@ export class DS4ULuaRuntime {
    * Parse DS4U formatted text with inline tags:
    * [lua(expression)] -> evaluated Lua string
    * [var=VariableName] -> variable value (any name DS4U allows, e.g. Quest.Done or My Var)
-   * [var=?VariableName] -> unchanged (asks the player for a value)
+   * [var=?VariableName] -> unchanged (the simulator asks the player for a value)
    * [pic=N] -> unchanged or portrait indicator
    */
   public evaluateText(text: string): string {
