@@ -220,9 +220,55 @@ test("[var=] accepts any variable name in lines and choices", () => {
   ]);
   const v = (n, name, initialValue) => ({ ...p.variables[0], id: id(n), name, type: typeof initialValue === "number" ? "number" : "string", initialValue });
   p.variables.push(v(12, "Quest.Done", "yes"), v(13, "My Var", 7), v(14, "Kiss/Kill", "kiss"), v(15, "\u00c9t\u00e9", "hot"));
-  const s = new EntrySimulationEngine(p, p.conversations[0].id).start();
+  const e = new EntrySimulationEngine(p, p.conversations[0].id);
+  let s = e.start();
   assert.strictEqual(s.history.at(-1).text, "yes 7 kiss 20 hot [var=?Name]");
+  s = e.submitInput("");
   assert.strictEqual(s.availableChoices[0].menuText, "Pay 7");
+});
+
+test("[var=?] and TextInput() wait for the player, then links use the answer", () => {
+  const p = project([
+    {
+      entries: [
+        start(1),
+        npc(2, "Who goes there? [var=?Hero Name]", { sequence: "Camera(Closeup); TextInput(InputUI, Your bid, Gold, 3, clear)@1" }),
+        npc(3, "Too poor.", { conditions: 'Variable["Gold"] < 50' }),
+        npc(4, "Welcome, [var=Hero Name]. [var=Gold] it is."),
+      ],
+      links: [link(1, 2), link(2, 3, "High"), link(2, 4)],
+    },
+  ]);
+  p.variables.push({ ...p.variables[0], id: id(12), name: "Hero Name", type: "string", initialValue: "Stranger" });
+  const e = new EntrySimulationEngine(p, p.conversations[0].id);
+  let s = e.start();
+  assert.strictEqual(s.status, "waiting_for_input");
+  assert.deepStrictEqual(s.pendingInput, { variable: "Hero Name", label: "", type: "string", maxLength: 0, initialValue: "Stranger" });
+  assert.strictEqual(e.next().status, "waiting_for_input");
+  s = e.submitInput('Mi"tsu\\ki');
+  assert.deepStrictEqual(s.pendingInput, { variable: "Gold", label: "Your bid", type: "number", maxLength: 3, initialValue: "" });
+  s = e.submitInput("7512");
+  assert.strictEqual(s.pendingInput, null);
+  assert.strictEqual(s.status, "running");
+  assert.strictEqual(s.variables.Gold, 751);
+  s = e.next();
+  assert.strictEqual(s.history.filter((h) => h.nodeId === id(2) && h.nodeType === "dialogue").length, 1);
+  assert.strictEqual(s.history.filter((h) => h.nodeType === "dialogue").at(-1).text, 'Welcome, Mi"tsu\\ki. 751 it is.');
+  s = e.start();
+  assert.strictEqual(s.status, "waiting_for_input");
+});
+
+test("TextInput() works on entries with no text and unknown variables", () => {
+  const p = project([
+    {
+      entries: [start(1), npc(2, "", { sequence: "textinput(UI, var=Gold, Nick)" }), npc(3, "Hi [var=Nick]")],
+      links: [link(1, 2), link(2, 3)],
+    },
+  ]);
+  const e = new EntrySimulationEngine(p, p.conversations[0].id);
+  assert.strictEqual(e.start().pendingInput.label, "20");
+  const s = e.submitInput("Mo");
+  assert.strictEqual(s.history.filter((h) => h.nodeType === "dialogue").at(-1).text, "Hi Mo");
 });
 
 test("migrated example project plays through", () => {

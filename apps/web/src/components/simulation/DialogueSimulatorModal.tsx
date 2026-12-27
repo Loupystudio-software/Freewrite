@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import type { Conversation, Project } from "@freewrite/core";
 import {
   EntrySimulationEngine,
+  type EntrySimulationInput,
   type EntrySimulationState,
   type VariableValue,
 } from "@freewrite/core";
@@ -21,6 +22,7 @@ import {
   Terminal,
   Bell,
   Film,
+  PencilLine,
 } from "lucide-react";
 import { SimulatorWatches } from "./SimulatorWatches";
 import { RichSegments } from "../richtext/RichTextPreview";
@@ -76,6 +78,55 @@ function TypewriterText({ text }: { text: string }) {
     >
       <RichSegments segments={done ? segments : sliceVisible(segments, shown)} />
     </span>
+  );
+}
+
+/** The field for [var=?Name] and TextInput(). Enter confirms. */
+function PlayerInput({ input, onSubmit }: { input: EntrySimulationInput; onSubmit: (answer: string) => void }) {
+  const [value, setValue] = useState(input.initialValue);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+
+  return (
+    <form
+      className="fw-choice-in space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(value);
+      }}
+    >
+      <label htmlFor="fw-sim-input" className="flex items-baseline gap-2 text-xs font-semibold text-purple-400">
+        <span>{input.label ? <PlayedText text={input.label} /> : "Type an answer"}</span>
+        <span className="font-mono text-[10px] font-normal text-fw-muted" title="Variable that stores the answer">
+          {input.variable}
+        </span>
+      </label>
+      <div className="flex gap-2">
+        <input
+          ref={field}
+          id="fw-sim-input"
+          type={input.type === "number" ? "number" : "text"}
+          step="any"
+          autoComplete="off"
+          value={value}
+          maxLength={input.maxLength || undefined}
+          // Browsers ignore maxLength on number fields.
+          onChange={(e) => setValue(input.maxLength ? e.target.value.slice(0, input.maxLength) : e.target.value)}
+          className="flex-1 min-w-0 bg-fw-bg border border-purple-500/50 focus:border-purple-400 focus:outline-none rounded px-3 py-2 text-sm text-fw-text"
+        />
+        <button
+          type="submit"
+          data-sound="off"
+          className="flex items-center gap-2 px-5 py-2 bg-fw-accent text-white rounded font-medium text-xs hover:bg-fw-accent-hover transition-colors shadow-md"
+        >
+          <span>Confirm</span>
+          <ChevronRight size={14} />
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -142,6 +193,12 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
     playUiSound("simChoice");
     const nextState = engine.choose(targetNodeId);
     setSimState(nextState);
+  };
+
+  const handleInput = (answer: string) => {
+    if (!engine) return;
+    playUiSound("simChoice");
+    setSimState(engine.submitInput(answer));
   };
 
   // Keyboard play: 1-9 picks a choice, Enter or Space continues.
@@ -286,6 +343,20 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                   );
                 }
 
+                if (entry.nodeType === "input") {
+                  return (
+                    <div
+                      key={idx}
+                      className="fw-line-in flex items-center gap-2 text-[11px] text-purple-300/90 bg-purple-950/20 border border-purple-900/40 px-3 py-1.5 rounded w-fit max-w-lg mx-auto"
+                    >
+                      <PencilLine size={13} className="text-purple-400 shrink-0" />
+                      <span className="break-words min-w-0">
+                        <span className="font-mono">{entry.variable}</span> set to “{entry.text}”
+                      </span>
+                    </div>
+                  );
+                }
+
                 if (isEnd) {
                   return (
                     <div
@@ -362,7 +433,10 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
 
             {/* Stage Footer: User Choices or Next Button */}
             <div className="p-3 border-t border-fw-border bg-fw-panel min-h-[5rem] flex flex-col justify-center">
-              {simState?.status === "waiting_for_choice" ? (
+              {simState?.status === "waiting_for_input" && simState.pendingInput ? (
+                // A new step gets a fresh field, also when it asks for the same variable.
+                <PlayerInput key={simState.history.length} input={simState.pendingInput} onSubmit={handleInput} />
+              ) : simState?.status === "waiting_for_choice" ? (
                 <div className="space-y-2">
                   <div className="text-[10px] uppercase font-semibold text-purple-400 tracking-wider">
                     Select Player Choice <span className="normal-case font-normal text-fw-muted">(or press 1-{Math.min(9, simState.availableChoices.length)})</span>

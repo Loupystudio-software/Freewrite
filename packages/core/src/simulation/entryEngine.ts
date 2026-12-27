@@ -10,6 +10,7 @@ import {
 import { createVariableEnvironment, type VariableEnvironment, type VariableValue } from "./variables.js";
 import { DS4ULuaRuntime } from "./luaEngine.js";
 import { luaIndex } from "../lua/wizard.js";
+import { parseSequence } from "../sequence/wizard.js";
 
 /**
  * Conversation simulator for the DS4U entry model (schema 2.0.0).
@@ -24,10 +25,12 @@ import { luaIndex } from "../lua/wizard.js";
  *  - NPC entries take precedence over player entries; player entries make up
  *    the response menu;
  *  - links can lead into another conversation;
+ *  - [var=?Name] in a line, or TextInput() in its sequence, waits for the
+ *    player to type a value; links are evaluated once it is stored;
  *  - the conversation ends when no link is valid.
  */
 
-export type EntryStepType = "start" | "dialogue" | "player_response" | "action" | "group" | "jump" | "end";
+export type EntryStepType = "start" | "dialogue" | "player_response" | "action" | "group" | "jump" | "input" | "end";
 
 export interface EntrySimulationChoice {
   targetNodeId: string;
@@ -37,6 +40,19 @@ export interface EntrySimulationChoice {
   speakerId: string | null;
   conversantId?: string | null;
   enabled?: boolean;
+}
+
+/** A question to the player, from [var=?Name] or TextInput(). */
+export interface EntrySimulationInput {
+  /** Variable that receives the answer. */
+  variable: string;
+  /** Text shown next to the field; may be empty. */
+  label: string;
+  /** Number variables store a number, everything else stores text. */
+  type: "number" | "string";
+  initialValue: string;
+  /** Longest answer allowed; 0 = no limit. */
+  maxLength: number;
 }
 
 export interface EntrySimulationHistoryEntry {
@@ -49,6 +65,8 @@ export interface EntrySimulationHistoryEntry {
   conversantName?: string;
   conversantId?: string | null;
   text?: string;
+  /** Variable answered by an "input" step; its text is the answer. */
+  variable?: string;
   menuText?: string;
   sequence?: string;
   executedActions?: string[];
@@ -56,7 +74,7 @@ export interface EntrySimulationHistoryEntry {
   timestamp: number;
 }
 
-export type EntrySimulationStatus = "idle" | "running" | "waiting_for_choice" | "ended";
+export type EntrySimulationStatus = "idle" | "running" | "waiting_for_choice" | "waiting_for_input" | "ended";
 
 export interface EntrySimulationState {
   status: EntrySimulationStatus;
@@ -66,6 +84,8 @@ export interface EntrySimulationState {
   currentSpeakerName: string;
   currentConversantName: string;
   availableChoices: EntrySimulationChoice[];
+  /** The question to answer with submitInput(), while waiting_for_input. */
+  pendingInput: EntrySimulationInput | null;
   history: EntrySimulationHistoryEntry[];
   variables: VariableEnvironment;
   alerts: string[];
@@ -86,6 +106,8 @@ interface Candidate {
   via: { conv: EntryConversation; entry: Entry }[];
 }
 
+type InputQuestion = Omit<EntrySimulationInput, "initialValue"> & { clear: boolean };
+
 export class EntrySimulationEngine {
   private project: EntryProject;
   private conv: EntryConversation;
@@ -97,6 +119,9 @@ export class EntrySimulationEngine {
   private pending: Candidate[] = [];
   private pendingRandom: "any" | "noDuplicate" | undefined;
   private offered: Candidate[] = [];
+  /** Questions the current entry still has to ask, and where to continue afterwards. */
+  private questions: InputQuestion[] = [];
+  private asking: { from: Candidate; random: "any" | "noDuplicate" | undefined } | null = null;
   private lastRandomPick = new Map<string, string>();
 
   constructor(
@@ -124,6 +149,7 @@ export class EntrySimulationEngine {
       currentSpeakerName: "",
       currentConversantName: "",
       availableChoices: [],
+      pendingInput: null,
       history: [],
       variables: createVariableEnvironment(project.variables, initialVariableOverrides),
       alerts: [],
@@ -161,6 +187,9 @@ export class EntrySimulationEngine {
     this.state.history = [];
     this.state.alerts = [];
     this.state.error = undefined;
+    this.state.pendingInput = null;
+    this.questions = [];
+    this.asking = null;
     if (!start) {
       this.finish("Conversation has no START entry.");
       return this.getState();
@@ -193,7 +222,65 @@ export class EntrySimulationEngine {
     return this.getState();
   }
 
+  /** Answers the pending question, then asks the next one or continues. */
+  public submitInput(answer: string): EntrySimulationState {
+    const input = this.state.pendingInput;
+    if (this.state.status !== "waiting_for_input" || !input || !this.asking) return this.getState();
+    const text = input.maxLength > 0 ? answer.slice(0, input.maxLength) : answer;
+    // DS4U: text that isn't a number becomes 0 in a Number variable.
+    const value = input.type === "number" ? Number(text) || 0 : text;
+    this.setVariable(input.variable, value);
+    this.syncVariables();
+    this.push({
+      nodeId: this.state.currentNodeId ?? "",
+      conversationId: this.conv.id,
+      nodeType: "input",
+      variable: input.variable,
+      text: String(value),
+    });
+    if (this.askNext()) return this.getState();
+    const { from, random } = this.asking;
+    this.asking = null;
+    this.state.status = "running";
+    this.play(from, { random });
+    return this.getState();
+  }
+
   // -------------------------------------------------------------------------
+
+  /** Shows the entry's next question. False when there are none left. */
+  private askNext(): boolean {
+    const question = this.questions.shift();
+    if (!question) {
+      this.state.pendingInput = null;
+      return false;
+    }
+    const { clear, ...input } = question;
+    const current = clear ? undefined : this.lua.getVariable(input.variable);
+    this.state.pendingInput = { ...input, initialValue: current === undefined ? "" : String(current) };
+    this.state.status = "waiting_for_input";
+    return true;
+  }
+
+  /** What an entry asks the player: [var=?Name] in its text, then TextInput() in its sequence. */
+  private findQuestions(entry: Entry): InputQuestion[] {
+    const out: InputQuestion[] = [];
+    const add = (name: string, label: string, maxLength: number, clear: boolean) => {
+      if (!name) return;
+      const known = this.project.variables.find((v) => v.name === name || luaIndex(v.name) === luaIndex(name));
+      out.push({ variable: known?.name ?? name, label, type: known?.type === "number" ? "number" : "string", maxLength, clear });
+    };
+    for (const m of entry.dialogueText.matchAll(/\[var\s*=\s*\?([^\]]+)\]/gi)) add(m[1].trim(), "", 0, false);
+    for (const row of parseSequence(entry.sequence)) {
+      if (row.kind !== "command" || row.name.toLowerCase() !== "textinput") continue;
+      const [, rawLabel = "", name = "", max = "", clear = ""] = row.args;
+      // A label written var=Name shows that variable's value.
+      const labelVar = rawLabel.match(/^var\s*=\s*(.+)$/i);
+      const label = labelVar ? String(this.lua.getVariable(labelVar[1].trim()) ?? "") : this.lua.evaluateText(rawLabel);
+      add(name, label, Math.max(0, Math.trunc(Number(max)) || 0), clear.toLowerCase() === "clear");
+    }
+    return out;
+  }
 
   private continueWith(npc: Candidate[], random: "any" | "noDuplicate" | undefined, sourceId?: string): void {
     if (npc.length === 0) {
@@ -219,27 +306,38 @@ export class EntrySimulationEngine {
   /**
    * Plays an entry, then evaluates its links: NPC entries wait for next(),
    * player entries open the menu, nothing ends the conversation. Entries with
-   * no text continue on their own.
+   * no text continue on their own. An entry that asks the player for text
+   * stops before its links; `resume` picks it up again after the answers.
    */
-  private play(first: Candidate): void {
+  private play(first: Candidate, resume?: { random: "any" | "noDuplicate" | undefined }): void {
     let current: Candidate | null = first;
     for (let steps = 0; current; steps++) {
       if (steps > this.options.maxAutoSteps) {
         this.finish(`Stopped after ${this.options.maxAutoSteps} entries with no text (loop?).`);
         return;
       }
-      for (const g of current.via) {
-        if (g.conv.id !== this.conv.id) this.enterConversation(g.conv, true);
-        this.runEntry(g.conv, g.entry, "group");
-      }
-      if (current.conv.id !== this.conv.id) this.enterConversation(current.conv, true);
-
       const { entry } = current;
+      const resumed = steps === 0 ? resume : undefined;
+      if (!resumed) {
+        for (const g of current.via) {
+          if (g.conv.id !== this.conv.id) this.enterConversation(g.conv, true);
+          this.runEntry(g.conv, g.entry, "group");
+        }
+        if (current.conv.id !== this.conv.id) this.enterConversation(current.conv, true);
+      }
+
       const isPlayer = isPlayerEntry(entry, current.conv, this.project.actors);
       const silent = entry.kind === "start" || !entry.dialogueText.trim();
       const type: EntryStepType =
         entry.kind === "start" ? "start" : isPlayer && !silent ? "player_response" : silent ? "action" : "dialogue";
-      const random = this.runEntry(current.conv, entry, type);
+      const random = resumed ? resumed.random : this.runEntry(current.conv, entry, type);
+      if (!resumed) {
+        this.questions = this.findQuestions(entry);
+        if (this.askNext()) {
+          this.asking = { from: current, random };
+          return;
+        }
+      }
 
       const { npc, player } = this.evaluateLinks(current.conv, entry);
       if (npc.length === 0 && player.length === 0) {
@@ -397,6 +495,7 @@ export class EntrySimulationEngine {
   private finish(error?: string): void {
     this.state.status = "ended";
     this.state.availableChoices = [];
+    this.state.pendingInput = null;
     this.pending = [];
     this.offered = [];
     if (error) this.state.error = error;

@@ -95,7 +95,7 @@ test("played lines hide directives and the space they leave", () => {
   assert.strictEqual(texts(parsePlayedText("[pic=1] Hello [panel=2] you[f]")), "Hello you");
   assert.strictEqual(texts(parsePlayedText("[position=2]Leave[nosubtitle] now[auto]")), "Leave now");
   assert.deepStrictEqual(parsePlayedText("[pic=2]"), []);
-  assert.strictEqual(texts(parsePlayedText("Hi [var=?Name] <sprite=3>")), "Hi {?Name} {sprite}");
+  assert.strictEqual(texts(parsePlayedText("Name? [var=?Name] <sprite=3>")), "Name? {sprite}");
 });
 
 test("typing a line out never shows part of a tag", () => {
