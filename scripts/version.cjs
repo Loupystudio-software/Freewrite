@@ -6,7 +6,12 @@
 //   0.1.49f2  the second fix of the week 49 beta
 //   0.1.49b   older scheme: a second release of week 49 took a letter
 //
-// Major and minor live in /version.json. Release source archives also pin the
+// Major and minor live in /version.json. Its optional "next" entry switches them
+// from the start of an ISO week ("from": "2027-W01"). Raise the minor (or major)
+// for week 1 of every ISO year: weeks restart at 1 then, so without a raise the
+// new builds would sort below the old ones and nobody would be offered them.
+//
+// Release source archives also pin the
 // exact version there ("version"), so running them from source reports the
 // version they were released as. The week is the ISO 8601 week number of
 // the build date. Builds read the version from here, so every part of the app
@@ -25,13 +30,18 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 
-/** ISO 8601 week number (1-53) of a date, in UTC. */
-function isoWeek(date = new Date()) {
+/** ISO 8601 year and week number (1-53) of a date, in UTC. */
+function isoYearWeek(date = new Date()) {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   const day = d.getUTCDay() || 7; // Monday = 1 ... Sunday = 7
   d.setUTCDate(d.getUTCDate() + 4 - day); // Thursday of this week decides the year
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return { year: d.getUTCFullYear(), week: Math.ceil(((d - yearStart) / 86400000 + 1) / 7) };
+}
+
+/** ISO 8601 week number (1-53) of a date, in UTC. */
+function isoWeek(date = new Date()) {
+  return isoYearWeek(date).week;
 }
 
 function readVersionFile() {
@@ -39,8 +49,15 @@ function readVersionFile() {
 }
 
 function baseVersion(date = new Date()) {
-  const { major, minor } = readVersionFile();
-  return `${major}.${minor}.${isoWeek(date)}`;
+  const file = readVersionFile();
+  const { year, week } = isoYearWeek(date);
+  let { major, minor } = file;
+  if (file.next) {
+    const from = /^(\d{4})-W(\d{2})$/.exec(file.next.from);
+    if (!from) throw new Error(`version.json: "next.from" must look like 2027-W01, not ${file.next.from}`);
+    if (year * 100 + week >= Number(from[1]) * 100 + Number(from[2])) ({ major, minor } = file.next);
+  }
+  return `${major}.${minor}.${week}`;
 }
 
 function getVersion(date = new Date()) {
