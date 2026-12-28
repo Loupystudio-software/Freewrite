@@ -94,8 +94,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fw-release-"));
 const git = (...args) => execFileSync("git", args, { cwd: tmp, encoding: "utf8" });
 git("init", "-q");
 git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x");
-const release = (date) => {
-  const out = execFileSync(process.execPath, [path.join(__dirname, "release.cjs"), "beta", "--date", date], {
+const release = (date, channel = "beta") => {
+  const out = execFileSync(process.execPath, [path.join(__dirname, "release.cjs"), channel, "--date", date], {
     cwd: tmp,
     encoding: "utf8",
   });
@@ -114,6 +114,14 @@ test("first release of a week is plain, later ones are fixes", () => {
 test("old letter releases count, fixes follow them", () => {
   git("tag", "v0.1.49b");
   assert.strictEqual(release("2026-12-06T23:00:00Z"), "0.1.49f1");
+});
+
+test("0.2 starts with week 1 of 2027, after the last 0.1 beta", () => {
+  assert.strictEqual(release("2027-01-03T08:00:00Z", "nightly"), "0.1.53n1"); // Sunday, still week 53
+  assert.strictEqual(release("2027-01-03T23:00:00Z"), "0.1.53"); // Monday 00:00 in Paris: names the week that ended
+  assert.strictEqual(release("2027-01-04T08:00:00Z", "nightly"), "0.2.1n1");
+  assert.strictEqual(release("2027-01-10T23:00:00Z"), "0.2.1");
+  assert.strictEqual(cmp("0.1.53f1", "0.2.1n1"), -1);
 });
 fs.rmSync(tmp, { recursive: true, force: true });
 

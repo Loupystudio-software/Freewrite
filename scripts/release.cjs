@@ -20,11 +20,11 @@
 //     Markdown list of every change in <from>..<to>: merged pull requests by
 //     title, then commits pushed to the branch directly.
 const { execFileSync } = require("child_process");
-const { isoWeek, readVersionFile, installerVersion } = require("./version.cjs");
+const { baseVersion, installerVersion } = require("./version.cjs");
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
-/** Calendar date in Paris, as a UTC midnight Date (what isoWeek expects). */
+/** Calendar date in Paris, as a UTC midnight Date (what baseVersion expects). */
 function parisDate(date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Paris",
@@ -35,10 +35,7 @@ function parisDate(date) {
   return new Date(`${parts}T00:00:00Z`);
 }
 
-function base(date) {
-  const { major, minor } = readVersionFile();
-  return `${major}.${minor}.${isoWeek(parisDate(date))}`;
-}
+const base = (date) => baseVersion(parisDate(date));
 
 const escape = (s) => s.replace(/\./g, "\\.");
 
