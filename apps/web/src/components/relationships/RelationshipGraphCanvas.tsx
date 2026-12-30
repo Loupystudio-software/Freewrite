@@ -10,6 +10,7 @@ import {
 } from "@freewrite/core";
 import { isMotionReduced } from "../../features/motion/motion";
 import { ViewControls, zoomControls } from "../toolbar/ViewControls";
+import { leafName } from "../../features/naming/pathTree";
 import { KIND_COLORS } from "../../features/relationships/relationships";
 
 // Obsidian-style graph: nodes pushed apart, links pulling them together,
@@ -370,6 +371,7 @@ export function RelationshipGraphCanvas({
                 data-node-id={n.id}
                 data-node-label={n.label}
               >
+                <title>{n.label}</title>
                 {(selected || focused) && <circle r={r + 6} fill="none" stroke="rgb(var(--fw-accent))" strokeWidth={2} strokeDasharray={focused && !selected ? "3 3" : undefined} />}
                 <NodeShape
                   node={n}
@@ -390,7 +392,7 @@ export function RelationshipGraphCanvas({
                     paintOrder="stroke"
                     style={{ pointerEvents: "none", fontWeight: n.id === lit || selected ? 600 : 500 }}
                   >
-                    {n.label}
+                    {leafName(n.label)}
                   </text>
                 )}
               </g>

@@ -9,6 +9,8 @@ import {
 } from "@freewrite/core";
 import { ChevronDown, ChevronRight, Crosshair, Network, Search, SlidersHorizontal, X } from "lucide-react";
 import { RelationshipGraphCanvas } from "./RelationshipGraphCanvas";
+import { EntityPicker, kindOptions } from "../naming/EntityPicker";
+import { leafName } from "../../features/naming/pathTree";
 import { ALL_GRAPH_KINDS, PROJECT_GRAPH_ID, useRelationshipStore } from "../../stores/relationshipStore";
 import { KIND_COLORS, KIND_LABELS, useRelationshipData } from "../../features/relationships/relationships";
 import { useCanEditFile } from "../../features/collaboration/roles";
@@ -120,7 +122,7 @@ export function RelationshipGraphEditor({ graphId, project }: { graphId: string;
           <div className="pointer-events-auto flex items-center gap-1 rounded border border-fw-accent/50 bg-fw-accent/15 px-2 py-1 text-xs text-fw-text shadow">
             <Crosshair size={12} className="text-fw-accent" />
             <span>
-              Around <b>{focusNode.label}</b>, {view.depth} step{view.depth > 1 ? "s" : ""}
+              Around <b title={focusNode.label}>{leafName(focusNode.label)}</b>, {view.depth} step{view.depth > 1 ? "s" : ""}
             </span>
             <button type="button" className="ml-1 text-fw-muted hover:text-fw-text" title="Show the whole project" onClick={() => setView({ focusId: null })}>
               <X size={12} />
@@ -225,25 +227,13 @@ export function RelationshipGraphEditor({ graphId, project }: { graphId: string;
             </Group>
             <Group title="Local graph">
               <div className="px-1.5 space-y-2">
-                <select
+                <EntityPicker
+                  ariaLabel="Center the graph on"
                   value={view.focusId ?? ""}
-                  onChange={(e) => setView({ focusId: e.target.value || null })}
-                  className="w-full rounded border border-fw-border bg-fw-bg px-1.5 py-1 text-fw-text focus:border-fw-accent focus:outline-none"
-                >
-                  <option value="">Whole project</option>
-                  {ALL_GRAPH_KINDS.map((k) => {
-                    const list = data.nodes.filter((n) => n.kind === k);
-                    return list.length ? (
-                      <optgroup key={k} label={KIND_LABELS[k]}>
-                        {list.map((n) => (
-                          <option key={n.id} value={n.id}>
-                            {n.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ) : null;
-                  })}
-                </select>
+                  options={[{ value: "", label: "Whole project", flat: true }, ...kindOptions(data.nodes.map((n) => ({ id: n.id, kind: n.kind, name: n.label })))]}
+                  onChange={(id) => setView({ focusId: id || null })}
+                  className="w-full !text-xs !py-1"
+                />
                 <label className={`flex items-center gap-2 ${view.focusId ? "" : "opacity-40"}`}>
                   <span className="text-fw-muted">Depth</span>
                   <input
