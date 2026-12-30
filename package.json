@@ -33,6 +33,7 @@
     "test:search": "pnpm --filter @freewrite/core build && node ./scripts/test-search.cjs",
     "test:fields": "pnpm --filter @freewrite/core build && node ./scripts/test-field-presets.cjs",
     "test:translations": "pnpm --filter @freewrite/core build && node ./scripts/test-translations.cjs",
+    "test:language-files": "pnpm --filter @freewrite/core build && node ./scripts/test-localization-csv.cjs",
     "test:validator": "pnpm --filter @freewrite/core build && node ./scripts/test-validator.cjs",
     "test:entries": "pnpm --filter @freewrite/core build && node ./scripts/test-entry-migration.cjs && node ./scripts/test-entry-simulator.cjs && node ./scripts/test-entry-ds4u.cjs && node ./scripts/test-entry-asset.cjs && node ./scripts/test-entry-collab.cjs && node ./scripts/test-auto-layout.cjs"
   },

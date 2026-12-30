@@ -332,7 +332,15 @@ export function AppShell() {
         />
       )}
 
-      {hasProject && translationOpen && <TranslationWindow />}
+      {hasProject && translationOpen && (
+        <TranslationWindow
+          onOpenFiles={() => {
+            useTranslationStore.getState().setTableOpen(false);
+            setImportExportTab("languages");
+            setShowImportExportModal(true);
+          }}
+        />
+      )}
       {/* Last, so it opens over the windows that lead to it. */}
       {hasProject && languagesOpen && <LanguagesModal onClose={() => useTranslationStore.getState().setLanguagesOpen(false)} />}
 

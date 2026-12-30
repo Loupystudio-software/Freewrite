@@ -3,7 +3,7 @@
  * commas, quotes, line breaks, and multi-line strings.
  */
 
-export function parseCSVRows(csvText: string): string[][] {
+export function parseCSVRows(csvText: string, delimiter = ","): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
   let currentField = "";
@@ -40,7 +40,7 @@ export function parseCSVRows(csvText: string): string[][] {
         inQuotes = true;
         i++;
         continue;
-      } else if (char === ",") {
+      } else if (char === delimiter) {
         currentRow.push(currentField);
         currentField = "";
         i++;
@@ -87,3 +87,7 @@ export function escapeCSVField(val: unknown): string {
 export function formatCSVRow(fields: unknown[]): string {
   return fields.map(escapeCSVField).join(",");
 }
+
+/** DS4U keeps a cell on one line: line breaks are written as \n. */
+export const encodeLineBreaks = (v: string) => v.replace(/\r\n?|\n/g, "\\n");
+export const decodeLineBreaks = (v: string) => v.replace(/\\n/g, "\n");
