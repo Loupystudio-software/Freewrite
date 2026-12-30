@@ -9,6 +9,7 @@ import {
   type EmbedOptions,
   type MediaEmbed,
 } from "../../features/richtext/markdownInline";
+import { findActorByName, shownActorName } from "../../features/naming/actorNames";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { canPreviewWebsites } from "../../features/embeds/linkPreviews";
 import { LinkCard, TweetEmbed } from "./LinkEmbeds";
@@ -411,9 +412,7 @@ export function MarkdownRenderer({
           if (colonIdx > 0 && colonIdx < 32) {
             const speakerName = trimmed.slice(0, colonIdx).trim();
             const dialogue = trimmed.slice(colonIdx + 1).trim();
-            const matchedActor = project.actors.find(
-              (a) => a.name.toLowerCase() === speakerName.toLowerCase()
-            );
+            const matchedActor = findActorByName(project.actors, speakerName);
             const isPlayer =
               speakerName.toUpperCase() === "PLAYER" || matchedActor?.isPlayer;
             const speakerColor =
@@ -428,7 +427,7 @@ export function MarkdownRenderer({
                   className="text-[11px] font-bold uppercase tracking-wider mb-0.5"
                   style={{ color: speakerColor }}
                 >
-                  {matchedActor ? matchedActor.name : speakerName}
+                  {matchedActor ? shownActorName(matchedActor) : speakerName}
                   {isPlayer && (
                     <span className="ml-1.5 text-[9px] px-1 py-0.2 bg-emerald-950 text-emerald-300 rounded">
                       PLAYER

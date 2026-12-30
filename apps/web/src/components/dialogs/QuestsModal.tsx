@@ -10,6 +10,8 @@ import {
 } from "@freewrite/core";
 import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEditor";
 import { useRelationshipStore, PROJECT_GRAPH_ID } from "../../stores/relationshipStore";
+import { INDENT, PathTree } from "../naming/PathTree";
+import { useNameFolders } from "../naming/useNameFolders";
 import { useProjectStore } from "../../stores/projectStore";
 import {
   Compass,
@@ -50,6 +52,8 @@ export function QuestsModal({ onClose }: Props) {
   );
 
   const selectedItem = items.find((it) => it.id === selectedItemId);
+
+  const folders = useNameFolders("quests", filteredItems, selectedItem, search);
 
   const handleCreateItem = (isItem: boolean) => {
     const nextExtId =
@@ -163,21 +167,32 @@ export function QuestsModal({ onClose }: Props) {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
+            <div className="flex-1 overflow-y-auto p-1.5">
               {filteredItems.length === 0 ? (
                 <div className="text-center py-8 text-xs text-fw-muted">
                   {search ? "No matching entries." : "No quests or items yet."}
                 </div>
               ) : (
-                filteredItems.map((item) => {
+                <PathTree
+                  node={folders.tree}
+                  depth={0}
+                  groupKey={(path) => path}
+                  noun="entry"
+                  nounPlural="entries"
+                  collapsed={folders.collapsed}
+                  onToggleGroup={folders.toggle}
+                  renderGroupExtras={() => null}
+                  renderLeaf={(item, segment, depth) => {
                   const isSelected = item.id === selectedItemId;
                   return (
-                    <div
+                    <li
                       key={item.id}
+                      title={item.name}
+                      style={{ paddingLeft: 8 + depth * INDENT }}
                       onClick={() => setSelectedItemId(item.id)}
                       className={`flex items-center justify-between p-2 rounded cursor-pointer transition-colors ${
                         isSelected
-                          ? "bg-amber-950/40 border border-amber-600/80 text-white"
+                          ? "bg-amber-950/40 border border-amber-600/80 text-fw-text"
                           : "hover:bg-fw-bg/60 border border-transparent text-fw-text"
                       }`}
                     >
@@ -188,15 +203,16 @@ export function QuestsModal({ onClose }: Props) {
                           <Compass size={13} className="text-amber-400 shrink-0" />
                         )}
                         <span className="text-xs truncate font-medium">
-                          {item.name}
+                          {segment}
                         </span>
                       </div>
                       <span className="text-[10px] text-fw-muted shrink-0 font-mono">
                         {item.state}
                       </span>
-                    </div>
+                    </li>
                   );
-                })
+                }}
+                />
               )}
             </div>
           </div>
