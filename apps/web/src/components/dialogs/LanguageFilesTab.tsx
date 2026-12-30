@@ -47,8 +47,8 @@ export function LanguageFilesTab({ files, onFiles }: Props) {
   return (
     <div className="space-y-4">
       <p className="text-fw-muted text-[11px] leading-relaxed">
-        One Dialogue and one Actors CSV per language, in the layout of Dialogue System's Localization Export. Send them to
-        translators, or import them in Unity. Quests and items aren't in these files yet.
+        CSV files of the dialogue, actors and quests for each language, in the layout of Dialogue System's Localization Export.
+        Send them to translators, or import them in Unity. That layout has no place for items.
       </p>
 
       <div className="p-3 bg-fw-bg rounded border border-fw-border space-y-3">

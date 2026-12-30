@@ -88,6 +88,6 @@ export function formatCSVRow(fields: unknown[]): string {
   return fields.map(escapeCSVField).join(",");
 }
 
-/** DS4U keeps a cell on one line: line breaks are written as \n. */
+/** DS4U keeps a cell on one line: line breaks are written as \n, Windows ones as \r\n. */
 export const encodeLineBreaks = (v: string) => v.replace(/\r\n?|\n/g, "\\n");
-export const decodeLineBreaks = (v: string) => v.replace(/\\n/g, "\n");
+export const decodeLineBreaks = (v: string) => v.replace(/(\\r)?\\n/g, "\n");

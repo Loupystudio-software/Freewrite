@@ -1,26 +1,37 @@
-// DS4U's Localization Export files (issue #194): Dialogue_fr.csv and
-// Actors_fr.csv, one of each per language, for translators to fill. The manual
-// doesn't give their columns; these are the ones DS4U 2.x writes. Quests_fr.csv
-// is left out until its columns are known: DS4U could read a wrong one into the
-// wrong fields.
+// DS4U's Localization Export files (issue #194): Dialogue_fr.csv, Actors_fr.csv
+// and, when there are quests, Quests_fr.csv, for translators to fill. The manual
+// doesn't give their columns; these are the ones DS4U 2.x writes. It has no file
+// for items.
 
 import type { Actor } from "../../models/actor.js";
 import type { CustomField } from "../../models/customField.js";
 import type { Project } from "../../models/entry.js";
-import { getTranslation, languageCodeProblem, languageName, setTranslation } from "../../localization/translations.js";
-import { decodeLineBreaks, encodeLineBreaks, escapeCSVField, formatCSVRow, parseCSVRows } from "./csvUtils.js";
+import type { Item } from "../../models/item.js";
+import { getTranslation, languageCodeProblem, languageName, setTranslation, translatableTexts } from "../../localization/translations.js";
+import { decodeLineBreaks, escapeCSVField, formatCSVRow, parseCSVRows } from "./csvUtils.js";
 import { buildIdMaps, participants } from "./entryExport.js";
 
 const BOM = "\uFEFF";
 const fileText = (lines: string[]) => BOM + lines.map((l) => l + "\r\n").join("");
-const displayName = (a: Actor) => a.fields.find((f) => f.title === "Display Name")?.value ?? "";
+const fieldValue = (record: Actor | Item, title: string) => record.fields.find((f) => f.title === title)?.value ?? "";
+/** Kept exactly as they are: DS4U writes both characters of a Windows line break. */
+const oneLine = (v: string) => v.replace(/\r/g, "\\r").replace(/\n/g, "\\n");
+
+/** The quest columns with a translation, before the ones for its entries. */
+const QUEST_TEXTS = ["Display Name", "Group", "Description", "Success Description", "Failure Description"];
+
+const entryCount = (quest: Item) =>
+  quest.fields.reduce((n, f) => {
+    const found = f.title === "Entry Count" ? f.value : f.title.match(/^Entry (\d+)$/)?.[1];
+    return Math.max(n, Number(found) || 0);
+  }, 0);
 
 /** The files a translator fills for one language, laid out like DS4U's Localization Export. */
 export function exportLocalizationCsv(project: Project, code: string): { name: string; content: string }[] {
   const maps = buildIdMaps(project);
   const actorNames = new Map(project.actors.map((a) => [a.id, a.name]));
   const translated = (fields: CustomField[], base: string) => getTranslation(fields, { base, original: "" }, code)?.text ?? "";
-  const row = (cells: (string | number)[]) => formatCSVRow(cells.map((c) => encodeLineBreaks(String(c))));
+  const row = (cells: (string | number)[]) => formatCSVRow(cells.map((c) => oneLine(String(c))));
 
   const dialogue = [
     code,
@@ -39,12 +50,31 @@ export function exportLocalizationCsv(project: Project, code: string): { name: s
   // DS4U puts a space after the commas in this file only.
   const actors = [code, "Name, Display Name, Translated Display Name"];
   for (const a of project.actors) {
-    actors.push([a.name, displayName(a), translated(a.fields, "Display Name")].map((c) => escapeCSVField(encodeLineBreaks(c))).join(", "));
+    actors.push([a.name, fieldValue(a, "Display Name"), translated(a.fields, "Display Name")].map((c) => escapeCSVField(oneLine(c))).join(", "));
   }
-  return [
+  const files = [
     { name: `Dialogue_${code}.csv`, content: fileText(dialogue) },
     { name: `Actors_${code}.csv`, content: fileText(actors) },
   ];
+
+  const quests = project.items.filter((i) => !i.isItem);
+  if (quests.length) {
+    const entries = Array.from({ length: Math.max(...quests.map(entryCount)) }, (_, i) => i + 1);
+    const lines = [
+      code,
+      row(["Name", ...QUEST_TEXTS.flatMap((t) => [t, `Translated ${t} [${code}]`]), ...entries.flatMap((n) => [`Entry ${n}`, `Translated Entry [${n}]`])]),
+    ];
+    for (const q of quests) {
+      const original: Record<string, string> = { Description: q.description, "Success Description": q.successDescription, "Failure Description": q.failureDescription };
+      const pair = (title: string) => [original[title] ?? fieldValue(q, title), translated(q.fields, title)];
+      const cells = [...QUEST_TEXTS, ...entries.map((n) => `Entry ${n}`)].flatMap(pair);
+      // Without a Display Name, Freewrite translates the name itself.
+      if (!cells[0] && !cells[1]) cells[1] = translated(q.fields, "Name");
+      lines.push(row([q.name, ...cells]));
+    }
+    files.push({ name: `Quests_${code}.csv`, content: fileText(lines) });
+  }
+  return files;
 }
 
 /**
@@ -62,7 +92,8 @@ interface FileRow {
   line: number;
   conversation: string;
   entry: string;
-  actor: string;
+  /** Name of the actor or quest. */
+  name: string;
   texts: { base: string; original: string; translated: string }[];
 }
 
@@ -84,7 +115,7 @@ export function readLocalizationCsv(text: string): LocalizationFile | null {
   if (languageCodeProblem(code) || rows[0].slice(1).some((c) => c.trim())) return null;
   const titles = rows[1].map((c) => c.trim().toLowerCase());
   const column = (start: string) => titles.findIndex((t) => t.startsWith(start));
-  const at = { conv: column("conversation"), entry: titles.indexOf("entry id"), text: column("translated text"), menu: column("translated menu"), name: titles.indexOf("name"), display: titles.indexOf("translated display name") };
+  const at = { conv: column("conversation"), entry: titles.indexOf("entry id"), text: column("translated text"), menu: column("translated menu"), name: titles.indexOf("name"), display: column("translated display name") };
   const body = (read: (cell: (i: number) => string) => Omit<FileRow, "line">): FileRow[] =>
     rows.slice(2).flatMap((r, i) => (r.some((c) => c.trim()) ? [{ line: i + 3, ...read((c) => decodeLineBreaks(r[c] ?? "")) }] : []));
 
@@ -97,7 +128,7 @@ export function readLocalizationCsv(text: string): LocalizationFile | null {
       rows: body((cell) => ({
         conversation: cell(at.conv).trim(),
         entry: cell(at.entry).trim(),
-        actor: "",
+        name: "",
         texts: [
           { base: "", original: cell(original), translated: cell(at.text) },
           { base: "Menu Text", original: cell(originalMenu), translated: cell(at.menu) },
@@ -105,8 +136,24 @@ export function readLocalizationCsv(text: string): LocalizationFile | null {
       })),
     };
   }
-  if (at.name < 0 || !titles.some((t) => t.startsWith("translated "))) return null;
-  if (at.display < 0 || titles.some((t) => t.includes("description"))) return { kind: "quests", code, rows: [] };
+  if (at.name < 0 || at.display < 0) return null;
+  if (titles.includes("description")) {
+    const columns = titles.flatMap((title, i) => {
+      const n = title.match(/^translated entry \[(\d+)\]$/)?.[1];
+      const base = n ? `Entry ${n}` : QUEST_TEXTS.find((t) => title.startsWith(`translated ${t.toLowerCase()}`));
+      return base ? [{ base, original: titles.indexOf(base.toLowerCase()), translated: i }] : [];
+    });
+    return {
+      kind: "quests",
+      code,
+      rows: body((cell) => ({
+        conversation: "",
+        entry: "",
+        name: cell(at.name).trim(),
+        texts: columns.map((c) => ({ base: c.base, original: cell(c.original), translated: cell(c.translated) })),
+      })),
+    };
+  }
   const original = titles.indexOf("display name");
   return {
     kind: "actors",
@@ -114,7 +161,7 @@ export function readLocalizationCsv(text: string): LocalizationFile | null {
     rows: body((cell) => ({
       conversation: "",
       entry: "",
-      actor: cell(at.name).trim(),
+      name: cell(at.name).trim(),
       texts: [{ base: "Display Name", original: cell(original).trim(), translated: cell(at.display).trim() }],
     })),
   };
@@ -135,6 +182,8 @@ export interface LocalizationReport {
   skipped: string[];
 }
 
+/** To compare texts: a line break is the same however it is written. */
+const plain = (v: string) => decodeLineBreaks(v.replace(/\r\n?/g, "\n")).trim();
 const wholeNumber = (v: string) => (/^\d+$/.test(v) ? Number(v) : null);
 
 /** The project with the translations of a language file in it. Nothing is ever removed. */
@@ -162,7 +211,7 @@ export function applyLocalizationFile(
       }
       report[old ? "replaced" : "added"]++;
       // The translator worked from the file's original: if ours has changed since, the translation is outdated.
-      const changed = t.original.trim() !== "" && encodeLineBreaks(t.original).trim() !== encodeLineBreaks(current).trim();
+      const changed = t.original.trim() !== "" && plain(t.original) !== plain(current);
       if (changed) report.outdated++;
       fields = setTranslation(fields, { base: t.base, original: changed ? t.original : current }, code, t.translated);
     }
@@ -173,21 +222,38 @@ export function applyLocalizationFile(
   };
 
   let next = project;
-  if (file.kind === "actors") {
-    // Two actors may share a name: they are then told apart by their order.
-    const byName = new Map<string, Actor[]>();
-    for (const a of project.actors) byName.set(a.name.trim(), [...(byName.get(a.name.trim()) ?? []), a]);
+  /** Actors or quests, found by name. */
+  const writeNamed = <T extends Actor | Item>(records: T[], what: string, originalsOf: (record: T) => Record<string, string>): T[] => {
+    // Two may share a name: they are then told apart by their order.
+    const byName = new Map<string, T[]>();
+    for (const r of records) byName.set(r.name.trim(), [...(byName.get(r.name.trim()) ?? []), r]);
     const written = new Map<string, CustomField[]>();
     for (const row of file.rows) {
-      const actor = byName.get(row.actor)?.shift();
-      if (!actor) {
-        skip(row, `no actor is named "${row.actor}"`);
+      const record = byName.get(row.name)?.shift();
+      if (!record) {
+        skip(row, `no ${what} is named "${row.name}"`);
         continue;
       }
-      written.set(actor.id, write(actor.fields, row, { "Display Name": displayName(actor) || (actor.name.split("/").pop()!.trim() || actor.name) }));
+      const originals = originalsOf(record);
+      const texts = row.texts.flatMap((t) => {
+        const base = t.base === "Display Name" && !("Display Name" in originals) ? "Name" : t.base;
+        if (base in originals) return [{ ...t, base }];
+        if (t.translated.trim()) report.skipped.push(`Row ${row.line}: "${record.name}" has no ${t.base}`);
+        return [];
+      });
+      written.set(record.id, write(record.fields, { ...row, texts }, originals));
     }
-    next = { ...project, actors: project.actors.map((a) => (written.has(a.id) && written.get(a.id) !== a.fields ? { ...a, fields: written.get(a.id)! } : a)) };
-  } else if (file.kind === "dialogue") {
+    return records.map((r) => (written.has(r.id) && written.get(r.id) !== r.fields ? { ...r, fields: written.get(r.id)! } : r));
+  };
+  const originalTexts = (texts: { base: string; original: string }[]) => Object.fromEntries(texts.map((t) => [t.base, t.original]));
+
+  if (file.kind === "actors") {
+    next = { ...project, actors: writeNamed(project.actors, "actor", (record) => originalTexts(translatableTexts({ kind: "actor", record }))) };
+  } else if (file.kind === "quests") {
+    const quests = writeNamed(project.items.filter((i) => !i.isItem), "quest", (record) => originalTexts(translatableTexts({ kind: "item", record })));
+    const byId = new Map(quests.map((q) => [q.id, q]));
+    next = { ...project, items: project.items.map((i) => byId.get(i.id) ?? i) };
+  } else {
     const maps = buildIdMaps(project);
     const byId = new Map(project.conversations.map((c) => [maps.conv.get(c.id)!, c]));
     const byTitle = new Map(project.conversations.map((c) => [c.title.trim(), c]));

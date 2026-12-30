@@ -42,8 +42,7 @@ export async function readLanguageFile(file: File): Promise<PickedFile> {
     return { name: file.name, problem: 'It isn\'t saved as UTF-8. In Excel, save it as "CSV UTF-8".' };
   }
   const found = readLocalizationCsv(text);
-  if (!found) return { name: file.name, problem: "It isn't a language file, like Dialogue_fr.csv or Actors_fr.csv." };
-  if (found.kind === "quests") return { name: file.name, problem: "Quest files can't be imported yet." };
+  if (!found) return { name: file.name, problem: "It isn't a language file, like Dialogue_fr.csv." };
   return { name: file.name, file: found };
 }
 

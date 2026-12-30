@@ -115,7 +115,6 @@ run("files saved by a spreadsheet and files with conversation titles are read", 
 run("other files are not taken for language files", () => {
   assert.equal(core.readLocalizationCsv(core.exportEntryProjectToDialogueSystemCSV(project()).content), null);
   for (const text of ["", "fr", "fr\r\nName,Age\r\n", "a,b\nc,d\n"]) assert.equal(core.readLocalizationCsv(text), null, text);
-  assert.equal(core.readLocalizationCsv("fr\r\nName, Display Name, Translated Display Name, Description, Translated Description\r\n").kind, "quests");
 });
 
 run("conversations keep the ID they were exported with", () => {
@@ -137,6 +136,56 @@ run("two actors with one name each get their own row", () => {
   p.actors[1].name = "Okami";
   const r = apply(p, file(["fr", ACTORS, "Okami, , Un", "Okami, , Deux"])).project;
   assert.deepEqual(r.actors.map((a) => field(a, "Display Name fr").value), ["Un", "Deux"]);
+});
+
+const QUESTS =
+  "Name,Display Name,Translated Display Name [fr],Group,Translated Group [fr],Description,Translated Description [fr],Success Description,Translated Success Description [fr],Failure Description,Translated Failure Description [fr],Entry 1,Translated Entry [1],Entry 2,Translated Entry [2]";
+/** Two quests, one without a Display Name, and an item, which has no file. */
+function withQuests() {
+  const p = project();
+  const item = (n, name, more) => core.ItemSchema.parse({ id: `33333333-3333-4333-8333-33333333333${n}`, name, ...more });
+  const text = (title, value) => ({ title, type: "Text", value });
+  p.items = [
+    item(1, "Main/Lantern", { description: "Find it, quick.", successDescription: "Found.", fields: [text("Display Name", "The Lantern"), text("Group", "Main"), text("Entry Count", "2"), text("Entry 1", "Ask Meow"), text("Entry 2", "")] }),
+    item(2, "Lantern", { isItem: true, description: "Shiny" }),
+    item(3, "Side/Nap", { failureDescription: "Awake." }),
+  ];
+  return p;
+}
+
+run("quests are laid out like DS4U's, and read back", () => {
+  assert.equal(core.exportLocalizationCsv(project(), "fr").length, 2, "no quest, no file");
+  const p = withQuests();
+  const blank = file(["fr", QUESTS, 'Main/Lantern,The Lantern,,Main,,"Find it, quick.",,Found.,,,,Ask Meow,,,', "Side/Nap,,,,,,,,,Awake.,,,,,"]);
+  const [, , quests] = core.exportLocalizationCsv(p, "fr");
+  assert.equal(quests.name, "Quests_fr.csv");
+  assert.equal(quests.content, blank);
+  const full = file(["fr", QUESTS, 'Main/Lantern,The Lantern,La Lanterne,Main,Principale,"Find it, quick.",Trouve-la.,Found.,Trouvée.,,,Ask Meow,Demande à Meow,,', "Side/Nap,,Sieste,,,,,,,Awake.,Réveil.,,,,"]);
+  const { project: next, report } = apply(p, full);
+  assert.deepEqual([report.added, report.outdated, report.skipped], [7, 0, []]);
+  const [quest, item, nap] = next.items;
+  assert.equal(field(quest, "Display Name fr").value, "La Lanterne");
+  assert.equal(field(quest, "Group fr").value, "Principale");
+  assert.equal(field(quest, "Entry 1 fr").value, "Demande à Meow");
+  assert.equal(field(nap, "Name fr").value, "Sieste", "without a Display Name, its name is what the app translates");
+  assert.equal(item, p.items[1]);
+  assert.equal(core.exportLocalizationCsv(next, "fr")[2].content, full);
+  assert.equal(apply(next, full).project, next);
+});
+
+run("a translation of a quest entry that is gone is reported", () => {
+  const { report } = apply(withQuests(), file(["fr", QUESTS, "Side/Nap,,,,,,,,,,,Snore,Ronfle,,", "Gone,,Parti,,,,,,,,,,,,"]));
+  assert.deepEqual(report.skipped, ['Row 3: "Side/Nap" has no Entry 1', 'Row 4: no quest is named "Gone"']);
+});
+
+run("Windows line breaks are written like DS4U's and are no change", () => {
+  const p = project();
+  entry(p, 1).dialogueText = "One\r\nTwo";
+  const text = core.exportLocalizationCsv(p, "fr")[0].content;
+  assert.ok(text.includes(",One\\r\\nTwo,"));
+  const { project: next, report } = apply(p, text.replace("One\\r\\nTwo,", "One\\r\\nTwo,Un\\r\\nDeux"));
+  assert.equal(report.outdated, 0);
+  assert.equal(field(entry(next, 1), "fr").value, "Un\nDeux");
 });
 
 console.log(`${passed} passed`);

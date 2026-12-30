@@ -27,7 +27,7 @@ export type TranslatableRecord =
 
 const ENTRY_BASES = ["Menu Text", "Response Menu Sequence", "Sequence"];
 const ACTOR_BASES = ["Display Name"];
-const ITEM_BASES = ["Display Name", "Name", "Description", "Success Description", "Failure Description"];
+const ITEM_BASES = ["Display Name", "Name", "Group", "Description", "Success Description", "Failure Description"];
 const QUEST_ENTRY = /^Entry \d+$/;
 
 /** Text of an existing field, "" when there is none. */
@@ -58,6 +58,8 @@ export function translatableTexts({ kind, record }: TranslatableRecord): Transla
     { base: "Description", label: "Description", original: record.description },
   ];
   if (!record.isItem) {
+    const group = fieldText(record.fields, "Group");
+    if (group) out.splice(1, 0, { base: "Group", label: "Group", original: group });
     out.push({ base: "Success Description", label: "Success description", original: record.successDescription });
     out.push({ base: "Failure Description", label: "Failure description", original: record.failureDescription });
     for (const f of record.fields) if (QUEST_ENTRY.test(f.title)) out.push({ base: f.title, label: f.title, original: f.value });
