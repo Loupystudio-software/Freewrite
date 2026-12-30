@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 import { ActorSchema } from "./actor.js";
 import { CustomFieldSchema } from "./customField.js";
 import { ProjectBaseSchema } from "./project.js";
@@ -94,7 +95,7 @@ export type Frame = z.infer<typeof FrameSchema>;
 export const EntryConversationSchema = z.object({
   id: z.string().uuid(),
   externalId: z.number().int().optional().nullable(),
-  title: z.string().min(1),
+  title: NameSchema,
   description: z.string().default(""),
   actorId: z.string().uuid().nullable().default(null),
   conversantId: z.string().uuid().nullable().default(null),

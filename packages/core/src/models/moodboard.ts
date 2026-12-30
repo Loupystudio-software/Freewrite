@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 
 // Moodboards (issue #22): a free canvas of notes, pictures, videos and
 // freehand drawings, with links between items. A conversation can show one
@@ -80,7 +81,7 @@ export type MoodboardFrame = z.infer<typeof MoodboardFrameSchema>;
 
 export const MoodboardSchema = z.object({
   id: z.string().uuid(),
-  title: z.string().min(1),
+  title: NameSchema,
   description: z.string().default(""),
   // Items of a kind this version doesn't know (made by a newer Freewrite) are
   // dropped rather than failing the whole project.

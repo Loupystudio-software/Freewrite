@@ -64,4 +64,24 @@ test("isEmptyEntry helper", () => {
   assert.strictEqual(isEmptyEntry({ dialogueText: "", menuText: "", sequence: "AudioWait(x)", conditions: "", script: "" }), false);
 });
 
+test("a file saved with blank names opens again, with warnings (#194)", () => {
+  const p = core.importEntryProjectFromDS4UAsset(require("fs").readFileSync(path.join(__dirname, "../fixtures/ds4u-database.asset"), "utf8")).project;
+  p.project.name = "";
+  p.actors[0].name = "";
+  p.actors[0].fields = [{ title: "", type: "Text", value: "kept" }];
+  p.items[0].name = "";
+  p.locations[0].name = "";
+  p.variables[0].name = "";
+  p.conversations[0].title = "";
+  p.conversations[0].entries[1].fields = [{ title: " ", type: "Text", value: "x" }];
+  const back = core.deserialize(core.serialize(p)).project;
+  assert.deepStrictEqual(back.actors[0].fields, p.actors[0].fields);
+  const codes = new Set(validateProject(back).warnings.map((w) => w.code));
+  for (const c of ["ACTOR_NAME", "ITEM_NAME", "LOCATION_NAME", "VARIABLE_NAME", "CONVERSATION_TITLE", "FIELD_NAME"]) assert.ok(codes.has("EMPTY_" + c), c);
+  const asset = core.exportEntryProjectToDS4UAsset(back).content;
+  assert.ok(!/\btitle: *\n/.test(asset), "no nameless field in the .asset");
+  assert.ok(!core.exportEntryProjectToChatMapperXML(back).content.includes('Name=" "'));
+  new core.EntrySimulationEngine(back, back.conversations[0].id);
+});
+
 console.log(`validator: ${passed} tests passed`);

@@ -565,7 +565,8 @@ const DS_TYPE_OF: Record<CustomFieldType, number> = { Text: 0, Number: 1, Boolea
  */
 function writeFields(owned: Record<string, OwnedField | undefined>, custom: CustomField[], meta: Ds4uRecordMeta | null, template: DSField[]): UnityMap[] {
   const out: DSField[] = [];
-  const pendingCustom = [...custom];
+  // A field without a name can't be looked up in Unity.
+  const pendingCustom = custom.filter((c) => c.title.trim());
   const hidden = [...(meta?.hiddenFields ?? [])];
   const doneOwned = new Set<string>();
   const typeOf = (title: string, fallback: number): { type: string; typeString: string } => {

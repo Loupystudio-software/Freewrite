@@ -1,3 +1,4 @@
+import type { CustomField } from "../models/customField.js";
 import type { Entry, Project } from "../models/entry.js";
 
 /**
@@ -45,6 +46,23 @@ export function validateProject(project: Project): ValidationResult {
     }
   }
 
+  for (const [items, code, kind, entityType] of [
+    [project.items ?? [], "EMPTY_ITEM_NAME", "A quest or item", "item"],
+    [project.locations ?? [], "EMPTY_LOCATION_NAME", "A location", "location"],
+    [project.variables ?? [], "EMPTY_VARIABLE_NAME", "A variable", "variable"],
+  ] as const) {
+    for (const it of items) if (!it.name.trim()) warnings.push({ code, message: `${kind} has no name.`, entityId: it.id, entityType });
+  }
+
+  // Custom fields can only be read by name, so a blank one is not exported.
+  const checkFields = (fields: CustomField[] | undefined, owner: string, entityId: string, entityType: string) => {
+    if (fields?.some((f) => !f.title.trim()))
+      warnings.push({ code: "EMPTY_FIELD_NAME", message: `A custom field of ${owner} has no name.`, entityId, entityType });
+  };
+  for (const a of project.actors) checkFields(a.fields, `"${a.name}"`, a.id, "actor");
+  for (const i of project.items ?? []) checkFields(i.fields, `"${i.name}"`, i.id, "item");
+  for (const l of project.locations ?? []) checkFields(l.fields, `"${l.name}"`, l.id, "location");
+
   // Conversation checks
   const convIds = new Set<string>();
   const entriesByConv = new Map(project.conversations.map((c) => [c.id, new Set(c.entries.map((e) => e.id))] as const));
@@ -64,6 +82,10 @@ export function validateProject(project: Project): ValidationResult {
       errors.push({ code: "DUPLICATE_CONVERSATION_ID", message: `Duplicate conversation ID: ${conv.id}`, entityId: conv.id, entityType: "conversation" });
     }
     convIds.add(conv.id);
+    if (!conv.title.trim()) {
+      warnings.push({ code: "EMPTY_CONVERSATION_TITLE", message: "A conversation has no title.", entityId: conv.id, entityType: "conversation" });
+    }
+    checkFields(conv.fields, `"${conv.title}"`, conv.id, "conversation");
 
     const starts = conv.entries.filter((e) => e.kind === "start");
     if (starts.length === 0) {
@@ -78,6 +100,7 @@ export function validateProject(project: Project): ValidationResult {
         errors.push({ code: "DUPLICATE_NODE_ID", message: `Duplicate entry ID ${entry.id} in conversation "${conv.title}"`, entityId: entry.id, entityType: "node" });
       }
       entryIds.add(entry.id);
+      checkFields(entry.fields, `an entry in "${conv.title}"`, entry.id, "node");
       if (entry.kind === "entry" && isEmptyEntry(entry)) {
         warnings.push({ code: "EMPTY_DIALOGUE_TEXT", message: `An entry in "${conv.title}" has no text, sequence or script.`, entityId: entry.id, entityType: "node" });
       }

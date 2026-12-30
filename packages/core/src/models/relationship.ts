@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 import type { CustomField } from "./customField.js";
 
 // Relationships between actors (and quests/items, locations, documents),
@@ -118,7 +119,7 @@ export type RelationshipLine = z.infer<typeof RelationshipLineSchema>;
  * used in fields but not listed here are drawn with a color from their name.
  */
 export const RelationshipStyleSchema = z.object({
-  name: z.string().min(1),
+  name: NameSchema,
   /** A color name from MOODBOARD_COLORS, or a hex color. */
   color: z.string().default("grey"),
   line: RelationshipLineSchema.default("solid"),
@@ -154,7 +155,7 @@ export type GraphEntityKind = z.infer<typeof GraphEntityKindSchema>;
  */
 export const RelationshipGraphSchema = z.object({
   id: z.string().uuid(),
-  title: z.string().min(1),
+  title: NameSchema,
   description: z.string().default(""),
   /** Entity at the center (local graph), or null for the whole project. */
   focusId: z.string().nullable().default(null),
