@@ -8,6 +8,7 @@ import {
   isRelationshipField,
 } from "@freewrite/core";
 import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEditor";
+import { ActorPicturesEditor } from "./ActorPicturesEditor";
 import { useRelationshipStore, PROJECT_GRAPH_ID } from "../../stores/relationshipStore";
 import { INDENT, PathTree } from "../naming/PathTree";
 import { useNameFolders } from "../naming/useNameFolders";
@@ -364,23 +365,8 @@ export function ActorsModal({ onClose, focus }: Props) {
                   </div>
                 </div>
 
-                {/* Portrait URL */}
-                <div>
-                  <label className="block text-[11px] font-semibold text-fw-muted uppercase tracking-wider mb-1">
-                    Portrait Asset / Sprite URL
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Assets/Portraits/Hero.png or https://…"
-                    value={selectedActor.portrait || ""}
-                    onChange={(e) =>
-                      updateActor(selectedActor.id, {
-                        portrait: e.target.value.trim() || null,
-                      })
-                    }
-                    className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1.5 text-xs text-fw-text focus:outline-none focus:border-fw-accent font-mono"
-                  />
-                </div>
+                {/* Remounted per actor, so a half-typed path never lands on another one */}
+                <ActorPicturesEditor key={selectedActor.id} actor={selectedActor} project={project!} />
 
                 {/* Description */}
                 <div>

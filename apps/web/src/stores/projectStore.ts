@@ -4,6 +4,8 @@ import {
   serialize,
   deserialize,
   validateProject,
+  pruneUnusedPictures,
+  type PictureFiles,
   type Project,
   type Conversation,
   type Variable,
@@ -51,6 +53,10 @@ interface ProjectState {
   addActor: (actor: Actor) => void;
   updateActor: (id: string, patch: Partial<Actor>) => void;
   removeActor: (id: string) => void;
+  /** Stores a picture for an actor in the project (see core assets/actorPictures). */
+  setPictureFile: (key: string, file: PictureFiles[string]) => void;
+  /** Drops stored pictures no actor uses any more. */
+  pruneActorPictures: () => void;
   addItem: (item: Item) => void;
   updateItem: (id: string, patch: Partial<Item>) => void;
   removeItem: (id: string) => void;
@@ -271,8 +277,24 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       ...project,
       actors: project.actors.filter((a) => a.id !== id),
     };
+    updated.pictureFiles = pruneUnusedPictures(project.pictureFiles ?? {}, updated.actors);
     set({ project: updated, isDirty: true, saveStatus: "unsaved" });
     scheduleValidation();
+  },
+
+  setPictureFile: (key, file) => {
+    const { project } = get();
+    if (!project || !key) return;
+    const pictureFiles = pruneUnusedPictures({ ...project.pictureFiles, [key]: file }, project.actors);
+    set({ project: { ...project, pictureFiles }, isDirty: true, saveStatus: "unsaved" });
+  },
+
+  pruneActorPictures: () => {
+    const { project } = get();
+    if (!project) return;
+    const pictureFiles = pruneUnusedPictures(project.pictureFiles ?? {}, project.actors);
+    if (pictureFiles === project.pictureFiles) return;
+    set({ project: { ...project, pictureFiles }, isDirty: true, saveStatus: "unsaved" });
   },
 
   addItem: (item) => {

@@ -12,7 +12,7 @@ Freewrite stores these on your own device only:
 
 - **Your projects**, saved as files where you choose (`.freewrite.json`, DS4U `.asset`, CSV, ChatMapper XML and other exports).
 - **Settings and preferences**, in the app's local storage: theme, sounds, cursor style, collaboration name and color, server addresses, Discord options and similar.
-- **Local caches**, in the app's IndexedDB storage: recent files and pins, custom sound packs, wallpaper pictures, and a working copy of the open project.
+- **Local caches**, in the app's IndexedDB storage: recent files and pins, custom sound packs, wallpaper pictures, which assets folder you chose for a project, and a working copy of the open project.
 - **A random user id and host key**, generated on first use. They let a collaboration server recognise you as the host of a room you created. They are not linked to your name, email or any account.
 - **Desktop app only:** window position and title bar preference, and, if you use the "desktop picture" backdrop, a read of your current desktop wallpaper, which is never sent anywhere.
 

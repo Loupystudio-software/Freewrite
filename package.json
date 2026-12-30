@@ -28,6 +28,7 @@
     "test:keepalive": "pnpm --filter @freewrite/server build && node ./scripts/test-keepalive.cjs",
     "test:secure": "pnpm --filter @freewrite/server build && node ./scripts/test-secure-hosting.cjs",
     "test:lua": "pnpm --filter @freewrite/core build && node ./scripts/test-lua-engine.cjs && node ./scripts/test-lua-wizard.cjs && node ./scripts/test-lua-builtins.cjs && node ./scripts/test-lua-extensions.cjs",
+    "test:portraits": "pnpm --filter @freewrite/core build && node ./scripts/test-portraits.cjs",
     "test:sequences": "pnpm --filter @freewrite/core build && node ./scripts/test-sequencer.cjs",
     "test:search": "pnpm --filter @freewrite/core build && node ./scripts/test-search.cjs",
     "test:validator": "pnpm --filter @freewrite/core build && node ./scripts/test-validator.cjs",

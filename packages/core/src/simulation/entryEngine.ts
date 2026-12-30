@@ -11,6 +11,7 @@ import { createVariableEnvironment, type VariableEnvironment, type VariableValue
 import { DS4ULuaRuntime } from "./luaEngine.js";
 import { luaIndex } from "../lua/wizard.js";
 import { parseSequence } from "../sequence/wizard.js";
+import { actorPictures, portraitFromCommand, type ActorPicture } from "../assets/actorPictures.js";
 
 /**
  * Conversation simulator for the DS4U entry model (schema 2.0.0).
@@ -27,6 +28,8 @@ import { parseSequence } from "../sequence/wizard.js";
  *  - links can lead into another conversation;
  *  - [var=?Name] in a line, or TextInput() in its sequence, waits for the
  *    player to type a value; links are evaluated once it is stored;
+ *  - SetPortrait() changes an actor's portrait from that entry on; [pic=N]
+ *    changes the speaker's for one line;
  *  - the conversation ends when no link is valid.
  */
 
@@ -68,6 +71,8 @@ export interface EntrySimulationHistoryEntry {
   /** Variable answered by an "input" step; its text is the answer. */
   variable?: string;
   menuText?: string;
+  /** Picture of the speaker on this line; null when the actor has none. */
+  portrait?: ActorPicture | null;
   sequence?: string;
   executedActions?: string[];
   alerts?: string[];
@@ -391,6 +396,7 @@ export class EntrySimulationEngine {
       if (!res.success && res.error) this.state.error = `Script error in entry ${entry.externalId ?? entry.id}: ${res.error}`;
     }
     this.syncVariables();
+    if (type !== "group") this.runPortraitCommands(entry.sequence);
 
     const text = type === "dialogue" || type === "player_response" ? this.lua.evaluateText(entry.dialogueText) : entry.script.trim();
     this.push({
@@ -403,11 +409,50 @@ export class EntrySimulationEngine {
       conversantId: entry.conversantId,
       text,
       menuText: entry.menuText,
+      ...((type === "dialogue" || type === "player_response") && { portrait: this.linePortrait(conv, entry, text) }),
       sequence: entry.sequence,
       alerts,
     });
     this.lua.setSimStatus(conv.externalId ?? conv.id, entry.externalId ?? entry.id, "WasDisplayed");
     return random;
+  }
+
+  /**
+   * SetPortrait(actor, default | pic=N | pic=Variable | texture name) commands
+   * of a sequence. Like DS4U, they set Actor["Name"].Current_Portrait, which
+   * scripts can read and change too.
+   */
+  private runPortraitCommands(sequence: string): void {
+    if (!/setportrait/i.test(sequence)) return;
+    for (const row of parseSequence(sequence)) {
+      if (row.kind !== "command" || row.name.toLowerCase() !== "setportrait") continue;
+      const [who = "", what = ""] = row.args.map((a) => this.lua.evaluateText(a).trim());
+      const actor =
+        this.project.actors.find((a) => a.name === who) ?? this.project.actors.find((a) => luaIndex(a.name) === luaIndex(who));
+      if (!actor) continue;
+      const variable = what.match(/^pic\s*=\s*(\D.*)$/i)?.[1];
+      const value = variable ? `pic=${Number(this.lua.getVariable(variable.trim())) || 0}` : what;
+      this.lua.setActorField(actor.name, "Current_Portrait", value.toLowerCase() === "default" ? "" : value);
+    }
+  }
+
+  /**
+   * The speaker's picture on a line: [pic=N] from their own pictures, [pica=N]
+   * from those of the conversation's actor, else their current portrait.
+   * [picc=N] is about the listener, who isn't shown.
+   */
+  private linePortrait(conv: EntryConversation, entry: Entry, text: string): ActorPicture | null {
+    const find = (id: string | null | undefined) => this.project.actors.find((a) => a.id === id);
+    const actor = find(entry.actorId ?? conv.actorId);
+    if (!actor) return null;
+    const pictures = actorPictures(actor);
+    const tagged = (tag: "pic" | "pica", from: ActorPicture[]) => {
+      const n = text.match(new RegExp(`\\[${tag}\\s*=\\s*(\\d+)\\s*\\]`, "i"))?.[1];
+      return n ? from[Number(n) - 1] : undefined;
+    };
+    const primary = find(conv.actorId);
+    const picked = tagged("pic", pictures) ?? (primary && tagged("pica", actorPictures(primary)));
+    return picked ?? portraitFromCommand(actor, this.lua.getActorField(actor.name, "Current_Portrait") ?? "") ?? pictures[0] ?? null;
   }
 
   private offer(player: Candidate[]): void {

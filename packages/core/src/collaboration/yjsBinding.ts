@@ -13,6 +13,7 @@ import {
 import { migrateProjectToEntryModel } from "../migration/toEntryModel.js";
 import type { Variable } from "../models/variable.js";
 import type { Item } from "../models/item.js";
+import type { PictureFiles } from "../assets/actorPictures.js";
 import { normalizeDocumentCategory, type NarrativeDocument } from "../models/document.js";
 import type { Location, LocationElement } from "../models/location.js";
 import type { Moodboard, MoodboardFrame, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
@@ -51,6 +52,8 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     for (const actor of project.actors) {
       actorsMap.set(actor.id, actor);
     }
+
+    writePictureFiles(doc, project.pictureFiles ?? {});
 
     // Variables map
     const varsMap = doc.getMap<Variable>("variables");
@@ -210,6 +213,11 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     actors.push(actor);
   });
 
+  const pictureFiles: PictureFiles = {};
+  doc.getMap<PictureFiles[string]>("pictureFiles").forEach((file, key) => {
+    pictureFiles[key] = file;
+  });
+
   const varsMap = doc.getMap<Variable>("variables");
   const variables: Variable[] = [];
   varsMap.forEach((variable) => {
@@ -323,6 +331,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
       updatedAt,
     },
     actors,
+    pictureFiles,
     conversations,
     variables,
     items,
@@ -561,6 +570,16 @@ export function removeLocationFromYDoc(doc: Y.Doc, locationId: string): void {
 }
 
 /**
+ * Writes only the records that changed, so two people editing different actors
+ * at the same moment don't undo each other.
+ */
+function writeRecords<T extends { id: string }>(map: Y.Map<T>, records: T[]): void {
+  const ids = new Set(records.map((r) => r.id));
+  for (const id of Array.from(map.keys())) if (!ids.has(id)) map.delete(id);
+  for (const r of records) if (!sameJson(map.get(r.id), r)) map.set(r.id, r);
+}
+
+/**
  * Syncs project metadata, actors, variables, and items into a shared Y.Doc.
  */
 export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
@@ -577,26 +596,27 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
     doc.getMap("metadata").set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
     doc.getMap("metadata").set("relationshipStyles", project.relationshipStyles ?? []);
 
-    const actorsMap = doc.getMap<Actor>("actors");
-    actorsMap.clear();
-    for (const actor of project.actors) {
-      actorsMap.set(actor.id, actor);
-    }
-
-    const varsMap = doc.getMap<Variable>("variables");
-    varsMap.clear();
-    for (const variable of project.variables) {
-      varsMap.set(variable.id, variable);
-    }
-
-    const itemsMap = doc.getMap<Item>("items");
-    itemsMap.clear();
-    if (project.items) {
-      for (const it of project.items) {
-        itemsMap.set(it.id, it);
-      }
-    }
+    writeRecords(doc.getMap<Actor>("actors"), project.actors);
+    writeRecords(doc.getMap<Variable>("variables"), project.variables);
+    writeRecords(doc.getMap<Item>("items"), project.items ?? []);
   }, "local_client");
+}
+
+// --- Actor pictures (issue #189) ------------------------------------------------
+// Kept apart from the actors, which are sent again on every keystroke in the
+// actor window: a picture is only sent when it changes.
+
+function writePictureFiles(doc: Y.Doc, files: PictureFiles): void {
+  const map = doc.getMap<PictureFiles[string]>("pictureFiles");
+  for (const key of Array.from(map.keys())) if (!files[key]) map.delete(key);
+  for (const [key, file] of Object.entries(files)) {
+    const old = map.get(key);
+    if (old?.url !== file.url || old.name !== file.name) map.set(key, file);
+  }
+}
+
+export function syncPictureFilesToYDoc(doc: Y.Doc, files: PictureFiles): void {
+  doc.transact(() => writePictureFiles(doc, files), "local_client");
 }
 
 // --- Relationship graphs --------------------------------------------------------
