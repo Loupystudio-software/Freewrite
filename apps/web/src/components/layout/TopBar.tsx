@@ -21,7 +21,7 @@ interface Props {
   onNewProject: () => void;
   onOpenActors: () => void;
   onOpenQuests: () => void;
-  onOpenLanguages: () => void;
+  onOpenTranslation: () => void;
   onOpenVariables: () => void;
   onOpenScripting: () => void;
   onOpenSimulator: () => void;
@@ -33,7 +33,7 @@ export function TopBar({
   onNewProject,
   onOpenActors,
   onOpenQuests,
-  onOpenLanguages,
+  onOpenTranslation,
   onOpenVariables,
   onOpenScripting,
   onOpenSimulator,
@@ -276,14 +276,14 @@ export function TopBar({
             </span>
           </button>
 
-          {/* Languages the project is translated into (issue #194) */}
+          {/* Translation window; the number is how many languages it is translated into (issue #194) */}
           <button
-            onClick={onOpenLanguages}
+            onClick={onOpenTranslation}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
-            title="Languages the project is translated into"
+            title="Translate the project"
           >
             <Languages size={13} className="text-sky-400" />
-            <span className="fw-tb-label">Languages</span>
+            <span className="fw-tb-label">Translation</span>
             {project.languages > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
                 {project.languages}

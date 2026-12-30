@@ -99,6 +99,26 @@ const value = (record, title) => record.fields.find((f) => f.title === title)?.v
     assert.equal(core.localizeProject(p, null), p);
   });
 
+  run("the table lists every text to translate, and only redoes what changed", () => {
+    const p = load();
+    p.items = [core.ItemSchema.parse({ id: "99999999-9999-4999-8999-999999999999", name: "Lantern", description: "Find it" })];
+    p.conversations.push({ ...clone(p.conversations[0]), id: "88888888-8888-4888-8888-888888888888", title: "Other" });
+    const line = spoken(p);
+    Object.assign(line, translate("entry", line, "", "fr", "Bonjour"));
+    const rows = core.collectTranslationRows(p);
+    const row = rows.find((r) => r.key === `${line.id}/`);
+    assert.ok(row.speaker);
+    assert.equal(core.translationState(row, "fr"), "done");
+    assert.equal(core.translationState(row, "de"), "missing");
+    assert.ok(rows.every((r) => r.text.original.trim()), "nothing to translate in an empty text");
+    assert.deepEqual([...new Set(rows.map((r) => r.file.type))], ["conversation", "actors", "items"]);
+    const edited = { ...p, conversations: p.conversations.map((c, i) => (i ? c : { ...c, entries: c.entries.map((e) => (e.id === line.id ? { ...e, dialogueText: "New" } : e)) })) };
+    const again = core.collectTranslationRows(edited);
+    assert.equal(core.translationState(again.find((r) => r.key === row.key && r.file.id === row.file.id), "fr"), "outdated");
+    const other = (list) => list.find((r) => r.file.title === "Other");
+    assert.equal(other(again), other(rows));
+  });
+
   // --- Collaboration -------------------------------------------------------------
 
   /** Two people in a room; sync() exchanges what they did since. */
