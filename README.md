@@ -45,7 +45,7 @@ To try the tool, simply click [here](https://loupystudio-software.github.io/Free
 
 - Alternatively, if you wanna use it locally (or host a collab server), simply download `freewrite.tar.gz` from the [latest release](https://github.com/Loupystudio-software/Freewrite/releases/latest) (or the [current source](https://github.com/Loupystudio-software/Freewrite/archive/refs/heads/main.zip)), unpack it and start the app through start.bat or start.sh. You need [Node.js](https://nodejs.org/) 20 or later; the first start installs the rest.
 - To collaborate, open port 1234 on the server's router (user who will host the files) and join through the address provided in the shell.
-- The desktop app can open the port for you (Settings > Server > Automatic port forwarding, UPnP), and can host over an encrypted `wss://` connection: see [Secure hosting](docs/secure-hosting.md).
+- The desktop app can open the port for you (Settings > Server > Automatic port forwarding, UPnP), and can host over an encrypted `wss://` connection, with a certificate it gets for you: see [Secure hosting](docs/secure-hosting.md).
 - As of now, collaboration is not fully supported in the online version, so make sure to download the tool. You may need NPM to run the tool locally.
 - If the page fails to load, try reloading it (F5) once.
 - A room will keep the changes it has, and overwrite any project you have open when joining it, so save beforehand!

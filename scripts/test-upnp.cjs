@@ -137,6 +137,17 @@ test("discovers the gateway and its WAN service", async (router) => {
   assert.strictEqual(await upnp.getExternalIp(gw), "203.0.113.7");
 });
 
+test("forwards a public port to another port on this computer", async (router) => {
+  const m = mapper(router);
+  await m.start(443, { enabled: true, internalPort: 8443 });
+  assert.strictEqual(m.status().state, "mapped");
+  assert.strictEqual(m.status().port, 443);
+  assert.strictEqual(m.status().internalPort, 8443);
+  assert.strictEqual(router.table.get("443/TCP").internalPort, 8443);
+  await m.stop();
+  assert.strictEqual(router.table.size, 0);
+});
+
 test("adds a forward, then removes it on stop", async (router) => {
   const m = mapper(router);
   await m.start(4321, { enabled: true });

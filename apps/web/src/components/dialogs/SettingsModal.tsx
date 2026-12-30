@@ -1545,8 +1545,8 @@ function PathField({
  * checked as soon as both files are set so problems show before hosting.
  */
 function SecureHostingRows() {
-  const { hostSecure, setHostSecure, hostCertPath, setHostCertPath, hostKeyPath, setHostKeyPath } = useSettingsStore(
-    useShallow((s) => ({ hostSecure: s.hostSecure, setHostSecure: s.setHostSecure, hostCertPath: s.hostCertPath, setHostCertPath: s.setHostCertPath, hostKeyPath: s.hostKeyPath, setHostKeyPath: s.setHostKeyPath }))
+  const { hostSecure, setHostSecure, hostAutoCert, setHostAutoCert, hostCertPath, setHostCertPath, hostKeyPath, setHostKeyPath } = useSettingsStore(
+    useShallow((s) => ({ hostSecure: s.hostSecure, setHostSecure: s.setHostSecure, hostAutoCert: s.hostAutoCert, setHostAutoCert: s.setHostAutoCert, hostCertPath: s.hostCertPath, setHostCertPath: s.setHostCertPath, hostKeyPath: s.hostKeyPath, setHostKeyPath: s.setHostKeyPath }))
   );
   const [check, setCheck] = useState<CertificateCheck | null>(null);
 
@@ -1568,12 +1568,21 @@ function SecureHostingRows() {
     <>
       <Row
         label="Secure hosting (WSS)"
-        hint="Encrypts everything between you and your collaborators. Needs a certificate for a domain name that points to you."
+        hint="Encrypts everything between you and your collaborators. Uses an automatic certificate, or your own."
         htmlFor="set-secure"
       >
         <Toggle id="set-secure" checked={hostSecure} onChange={setHostSecure} />
       </Row>
       {hostSecure && (
+        <Row
+          label="Automatic certificate"
+          hint="Gets a free certificate for your public IP address from Let's Encrypt, using Caddy (downloaded once, 18 MB). No domain name needed, but port 443 must reach this computer: turn on automatic port forwarding above, or forward it yourself. Certificates are listed publicly, so your IP address will be too. Turning this on accepts the Let's Encrypt terms of service."
+          htmlFor="set-auto-cert"
+        >
+          <Toggle id="set-auto-cert" checked={hostAutoCert} onChange={setHostAutoCert} />
+        </Row>
+      )}
+      {hostSecure && !hostAutoCert && (
         <>
           <Row label="Certificate" hint="PEM file, with the chain (Let's Encrypt: fullchain.pem)." htmlFor="set-cert">
             <PathField id="set-cert" kind="cert" value={hostCertPath} placeholder="fullchain.pem" onChange={setHostCertPath} />
@@ -1602,7 +1611,7 @@ function SecureHostingRows() {
           )}
         </>
       )}
-      <Row label="No certificate yet?" hint="Step-by-step options: a free certificate, a reverse proxy, or a tunnel.">
+      <Row label="Need help?" hint="Step-by-step options: an automatic certificate, your own, a reverse proxy, or a tunnel.">
         <a
           href={SECURE_HOSTING_GUIDE_URL}
           target="_blank"
@@ -1683,7 +1692,7 @@ function ServerTab({ onOpenCollaboration }: { onOpenCollaboration: () => void })
         {isDesktop && (
           <Row
             label="Automatic port forwarding (UPnP)"
-            hint="While you host, asks your router to open the host port to the internet, and closes it when you stop. Never changes a forward that points to another device."
+            hint="While you host, asks your router to open the host port (443 with an automatic certificate) to the internet, and closes it when you stop. Never changes a forward that points to another device."
             htmlFor="set-upnp"
           >
             <Toggle id="set-upnp" checked={hostUpnp} onChange={setHostUpnp} />

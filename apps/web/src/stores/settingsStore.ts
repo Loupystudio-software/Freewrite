@@ -67,6 +67,7 @@ const SERVER_URL_KEY = "fw_collab_server_url";
 export const HOST_PORT_KEY = "fw_collab_port";
 const HOST_UPNP_KEY = "fw_host_upnp";
 const HOST_SECURE_KEY = "fw_host_secure";
+const HOST_AUTO_CERT_KEY = "fw_host_auto_cert";
 const HOST_CERT_KEY = "fw_host_cert_path";
 const HOST_KEY_KEY = "fw_host_key_path";
 const HOST_DISCORD_PUBLIC_KEY = "fw_host_discord_public";
@@ -389,6 +390,9 @@ interface SettingsStoreState {
   /** Ask the router to forward the host port (UPnP) while hosting. Off by default. */
   hostUpnp: boolean;
   setHostUpnp: (value: boolean) => void;
+  /** With hostSecure: get a certificate automatically (Caddy + Let's Encrypt). Off by default. */
+  hostAutoCert: boolean;
+  setHostAutoCert: (value: boolean) => void;
   /** Host over WSS with the certificate below. Off by default (plain ws://). */
   hostSecure: boolean;
   setHostSecure: (value: boolean) => void;
@@ -743,6 +747,11 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setHostSecure: (value) => {
     write(HOST_SECURE_KEY, String(value));
     set({ hostSecure: value });
+  },
+  hostAutoCert: readBool(HOST_AUTO_CERT_KEY, false),
+  setHostAutoCert: (value) => {
+    write(HOST_AUTO_CERT_KEY, String(value));
+    set({ hostAutoCert: value });
   },
   hostCertPath: read(HOST_CERT_KEY) ?? "",
   setHostCertPath: (value) => {

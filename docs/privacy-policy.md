@@ -28,6 +28,7 @@ Collaboration is optional and starts only when you join or host a room.
 - **Hosting from the desktop app:**
   - To show the address others can reach you at, the app asks `api.ipify.org` for your public IP address, and only while you host. ipify sees your IP address when it answers. See ipify's own policy at https://www.ipify.org.
   - If you turn on automatic port forwarding (UPnP, off by default), the app talks to your router on your local network to open and later close the host port.
+  - If you turn on automatic certificates (off by default), the app downloads Caddy from GitHub once, and while you host, Caddy asks [Let's Encrypt](https://letsencrypt.org/privacy/) for a certificate for your public IP address. Let's Encrypt sees that address, connects to it to check it, and lists the certificate in public logs, where your IP address stays visible permanently.
 - Whoever runs the server you join, and the people in the room, can see what you share there. Only join rooms run by people you trust.
 
 ## 3. Discord Rich Presence (desktop app)

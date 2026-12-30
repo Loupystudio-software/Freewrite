@@ -20,14 +20,31 @@ export interface DesktopServerStatus {
   /** Hosting over WSS. */
   secure?: boolean;
   certificate?: CertificateInfo | null;
+  /** Hosting with an automatic certificate: the local server is plain, see AutoCertificateStatus. */
+  autoCertificate?: boolean;
   error?: string;
 }
 
 export interface HostOptions {
   upnp?: boolean;
   secure?: boolean;
+  /** With secure: get a certificate from Let's Encrypt instead of using the files. */
+  autoCertificate?: boolean;
   certPath?: string;
   keyPath?: string;
+}
+
+/** Progress of an automatic certificate (apps/desktop/src/autoCertificate.cjs). */
+export interface AutoCertificateStatus {
+  state: "off" | "downloading" | "checking" | "requesting" | "ready" | "failed";
+  /** Percent, while downloading Caddy. */
+  progress: number | null;
+  /** wss:// address to share, once ready. */
+  url: string | null;
+  /** Port on this computer that public port 443 must lead to. */
+  localPort: number | null;
+  /** Why it failed. */
+  message: string | null;
 }
 
 export type CertificateCheck = { ok: true; info: CertificateInfo } | { ok: false; error: string };
@@ -50,6 +67,8 @@ export interface FreewriteDesktop {
   getPortMapping?: () => Promise<PortMappingStatus>;
   retryPortMapping?: (options: { upnp: boolean }) => Promise<PortMappingStatus>;
   onPortMapping?: (callback: (status: PortMappingStatus) => void) => () => void;
+  getAutoCertificate?: () => Promise<AutoCertificateStatus>;
+  onAutoCertificate?: (callback: (status: AutoCertificateStatus) => void) => () => void;
   checkCertificate?: (certPath: string, keyPath: string) => Promise<CertificateCheck>;
   /** Native file picker; null when cancelled. */
   pickFile?: (kind: "cert" | "key") => Promise<string | null>;

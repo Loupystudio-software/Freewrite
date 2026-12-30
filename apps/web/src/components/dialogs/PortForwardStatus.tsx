@@ -15,6 +15,8 @@ export type PortMappingState =
 export interface PortMappingStatus {
   state: PortMappingState;
   port: number;
+  /** Port on this computer, when it differs from the public one. */
+  internalPort?: number;
   enabled: boolean;
   message: string | null;
   externalIp: string | null;
@@ -40,6 +42,13 @@ interface Props {
 export function PortForwardStatus({ status, port, upnpEnabled, busy, onRetry }: Props) {
   const portLabel = <span className="font-mono text-fw-text">{port}</span>;
   const state = status?.state ?? "checking";
+  const inside = status?.internalPort && status.internalPort !== port ? status.internalPort : null;
+  const toHere = inside && (
+    <>
+      {" "}
+      to port <span className="font-mono text-fw-text">{inside}</span> of this computer
+    </>
+  );
 
   const retry = (label: string, enable = false) => (
     <button
@@ -84,7 +93,7 @@ export function PortForwardStatus({ status, port, upnpEnabled, busy, onRetry }: 
     case "disabled":
       body = (
         <>
-          Teammates outside your network can join once port {portLabel} is forwarded on your router.
+          Teammates outside your network can join once port {portLabel} is forwarded{toHere} on your router.
           {retry("Forward automatically", true)}
         </>
       );
@@ -98,7 +107,7 @@ export function PortForwardStatus({ status, port, upnpEnabled, busy, onRetry }: 
           {state === "failed" ? "Automatic port forwarding didn't work: " : ""}
           {sentence(status?.message)}
           {state === "failed" && (
-            <> You can still forward port {portLabel} by hand in your router's settings.</>
+            <> You can still forward port {portLabel}{toHere} by hand in your router's settings.</>
           )}
           {retry("Retry")}
         </>

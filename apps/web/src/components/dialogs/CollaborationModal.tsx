@@ -32,9 +32,11 @@ import {
 } from "../../features/collaboration/roles";
 import { RoomAccess } from "./RoomAccess";
 import { RoomList } from "./RoomList";
+import { AutoCertificateLine } from "./AutoCertificateLine";
 import { PortForwardStatus, type PortMappingStatus } from "./PortForwardStatus";
 import {
   SECURE_HOSTING_GUIDE_URL,
+  type AutoCertificateStatus,
   type DesktopServerStatus,
 } from "../../features/collaboration/desktopBridge";
 
@@ -77,6 +79,9 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
   const setHostUpnp = useSettingsStore((s) => s.setHostUpnp);
   const hostSecure = useSettingsStore((s) => s.hostSecure);
   const setHostSecure = useSettingsStore((s) => s.setHostSecure);
+  const hostAutoCert = useSettingsStore((s) => s.hostAutoCert);
+  const setHostAutoCert = useSettingsStore((s) => s.setHostAutoCert);
+  const [autoCert, setAutoCert] = useState<AutoCertificateStatus | null>(null);
   const hostCertPath = useSettingsStore((s) => s.hostCertPath);
   const hostKeyPath = useSettingsStore((s) => s.hostKeyPath);
   const [portMapping, setPortMapping] = useState<PortMappingStatus | null>(null);
@@ -120,7 +125,11 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
     const unsubMapping = desktop?.onPortMapping?.(setPortMapping);
     desktop?.getPortMapping?.().then(setPortMapping).catch(() => {});
 
+    const unsubAutoCert = desktop?.onAutoCertificate?.(setAutoCert);
+    desktop?.getAutoCertificate?.().then(setAutoCert).catch(() => {});
+
     return () => {
+      unsubAutoCert?.();
       unsubStatus();
       unsubCollab();
       unsubMapping?.();
@@ -173,6 +182,7 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
       const res = await window.freewriteDesktop.startServer(port, {
         upnp: hostUpnp,
         secure: hostSecure,
+        autoCertificate: hostAutoCert,
         certPath: hostCertPath,
         keyPath: hostKeyPath,
       });
@@ -257,6 +267,8 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
   };
 
   const localUser = collaborationManager.getLocalUser();
+  // An automatic certificate is checked, and joined, on port 443.
+  const publicPort = hostStatus.autoCertificate ? 443 : hostStatus.port;
 
   return (
     <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none">
@@ -421,7 +433,7 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
               <div className="space-y-0.5">
                 <label
                   className="flex items-center gap-1.5 text-[11px] text-fw-muted cursor-pointer select-none w-fit"
-                  title="Encrypts the connection (wss://). Uses the certificate chosen in Settings > Server."
+                  title="Encrypts the connection (wss://), with an automatic certificate or the one chosen in Settings > Server."
                 >
                   <input
                     type="checkbox"
@@ -431,9 +443,23 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
                   />
                   Secure connection (WSS)
                 </label>
-                {hostSecure && (!hostCertPath || !hostKeyPath) && (
+                {hostSecure && (
+                  <label
+                    className="flex items-center gap-1.5 text-[11px] text-fw-muted cursor-pointer select-none w-fit pl-5"
+                    title="Free certificate for your public IP address from Let's Encrypt, through Caddy (downloaded once). Port 443 must reach this computer. Certificates are listed publicly, so your IP address will be too. Turning this on accepts the Let's Encrypt terms of service."
+                  >
+                    <input
+                      type="checkbox"
+                      checked={hostAutoCert}
+                      onChange={(e) => setHostAutoCert(e.target.checked)}
+                      className="accent-emerald-500"
+                    />
+                    Get a certificate automatically
+                  </label>
+                )}
+                {hostSecure && !hostAutoCert && (!hostCertPath || !hostKeyPath) && (
                   <div className="text-[10px] text-amber-300 pl-5">
-                    Choose a certificate and key in Settings &gt; Server first, or{" "}
+                    Or choose a certificate and key in Settings &gt; Server. To compare,{" "}
                     <a href={SECURE_HOSTING_GUIDE_URL} target="_blank" rel="noreferrer" className="underline">
                       read the guide
                     </a>
@@ -459,9 +485,19 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
 
             {hostStatus.running && hostStatus.urls.length > 0 && (
               <div className="space-y-1 pt-1">
+                {hostStatus.autoCertificate && (
+                  <AutoCertificateLine
+                    status={autoCert}
+                    copied={copiedUrl !== null && copiedUrl === autoCert?.url}
+                    onCopy={handleCopy}
+                    onRetry={() => handleRetryMapping(false)}
+                  />
+                )}
                 <div className="text-[10px] text-fw-muted">
                   {hostStatus.secure
                     ? "Share a secure address with teammates. It must use a name on your certificate:"
+                    : hostStatus.autoCertificate
+                    ? "For this computer and teammates on your network (not encrypted):"
                     : "Share one of these WebSocket URLs with teammates:"}
                 </div>
                 {hostStatus.urls.map((u) => (
@@ -500,13 +536,16 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
                       <span>{w}</span>
                     </div>
                   ))}
-                <PortForwardStatus
-                  status={portMapping && portMapping.port === hostStatus.port ? portMapping : null}
-                  port={hostStatus.port}
-                  upnpEnabled={hostUpnp}
-                  busy={isBusy}
-                  onRetry={handleRetryMapping}
-                />
+                {/* An automatic certificate can fail before the port is checked. */}
+                {!(autoCert?.state === "failed" && portMapping?.port !== publicPort) && (
+                  <PortForwardStatus
+                    status={portMapping && portMapping.port === publicPort ? portMapping : null}
+                    port={publicPort}
+                    upnpEnabled={hostUpnp}
+                    busy={isBusy}
+                    onRetry={handleRetryMapping}
+                  />
+                )}
               </div>
             )}
           </div>

@@ -14,10 +14,12 @@ const upnpClient = require("./upnp.cjs");
 
 const DESCRIPTION = "Freewrite collaboration";
 const DEFAULT_LEASE_SECONDS = 3600;
+// Automatic certificates only work on 443, so another port is no way out there.
+const FIXED_PORT = 443;
 
 /**
  * @typedef {"off"|"checking"|"open"|"forwarded"|"mapped"|"disabled"|"conflict"|"failed"} MappingState
- * @typedef {{ state: MappingState, port: number, enabled: boolean, message: string|null, externalIp: string|null, doubleNat: boolean }} MappingStatus
+ * @typedef {{ state: MappingState, port: number, internalPort: number, enabled: boolean, message: string|null, externalIp: string|null, doubleNat: boolean }} MappingStatus
  */
 
 function isPrivateIPv4(ip) {
@@ -50,7 +52,7 @@ function createPortMapper(deps) {
   const leaseSeconds = deps.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
 
   /** @type {MappingStatus} */
-  let status = { state: "off", port: 0, enabled: false, message: null, externalIp: null, doubleNat: false };
+  let status = { state: "off", port: 0, internalPort: 0, enabled: false, message: null, externalIp: null, doubleNat: false };
   let generation = 0;
   /** The forward this app added, to renew and remove. */
   let owned = null;
@@ -77,8 +79,8 @@ function createPortMapper(deps) {
     }
   }
 
-  async function addOwned(gateway, port, internalClient) {
-    const mapping = { externalPort: port, internalPort: port, internalClient, description: DESCRIPTION };
+  async function addOwned(gateway, port, internalPort, internalClient) {
+    const mapping = { externalPort: port, internalPort, internalClient, description: DESCRIPTION };
     let lease = leaseSeconds;
     try {
       await upnp.addMapping(gateway, { ...mapping, leaseDuration: lease });
@@ -98,9 +100,9 @@ function createPortMapper(deps) {
     }
   }
 
-  async function run(port, enabled, gen) {
+  async function run(port, internalPort, enabled, gen) {
     const stale = () => gen !== generation;
-    set({ state: "checking", port, enabled, message: null, externalIp: null, doubleNat: false });
+    set({ state: "checking", port, internalPort, enabled, message: null, externalIp: null, doubleNat: false });
 
     // 1. Is the port already usable?
     const publicIp = await deps.getPublicIp(port).catch(() => null);
@@ -146,7 +148,7 @@ function createPortMapper(deps) {
     try {
       const existing = await upnp.getMapping(gateway, port);
       if (stale()) return;
-      const ours = existing && existing.internalClient === gateway.localAddress && existing.internalPort === port;
+      const ours = existing && existing.internalClient === gateway.localAddress && existing.internalPort === internalPort;
       if (existing && !ours) {
         set({
           state: "conflict",
@@ -154,7 +156,7 @@ function createPortMapper(deps) {
           doubleNat,
           message: `Your router already forwards port ${port} to ${existing.internalClient || "another device"}${
             existing.internalPort && existing.internalPort !== port ? `:${existing.internalPort}` : ""
-          }. Freewrite left it unchanged: pick another port or change it on the router.`,
+          }. Freewrite left it unchanged: ${port === FIXED_PORT ? "" : "pick another port or "}change it on the router.`,
         });
         return;
       }
@@ -164,7 +166,7 @@ function createPortMapper(deps) {
         return;
       }
       // Nothing there, or a leftover from an earlier Freewrite run: (re)add it as ours.
-      await addOwned(gateway, port, gateway.localAddress);
+      await addOwned(gateway, port, internalPort, gateway.localAddress);
       if (stale()) {
         await removeOwned();
         return;
@@ -183,8 +185,11 @@ function createPortMapper(deps) {
   }
 
   return {
-    /** Starts (or restarts) the check for a port. Resolves when it settles. */
-    start(port, { enabled }) {
+    /**
+     * Starts (or restarts) the check for a port. Resolves when it settles.
+     * internalPort: the port on this computer, when it isn't the public one.
+     */
+    start(port, { enabled, internalPort = port }) {
       const gen = ++generation;
       const previous = running;
       // One check at a time, so an older run can't remove a newer forward.
@@ -192,7 +197,7 @@ function createPortMapper(deps) {
         await previous;
         await removeOwned();
         if (gen !== generation) return;
-        await run(port, enabled, gen);
+        await run(port, internalPort, enabled, gen);
       })().catch((err) => {
         console.warn("[upnp]", err);
       });
@@ -203,7 +208,7 @@ function createPortMapper(deps) {
       generation += 1;
       await running;
       await removeOwned();
-      set({ state: "off", port: 0, message: null, externalIp: null, doubleNat: false });
+      set({ state: "off", port: 0, internalPort: 0, message: null, externalIp: null, doubleNat: false });
     },
     status: () => status,
     /** True while a forward added by this app is on the router. */

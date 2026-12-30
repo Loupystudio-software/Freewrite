@@ -27,6 +27,7 @@
     "test:rooms": "pnpm --filter @freewrite/server build && node --experimental-strip-types --no-warnings ./scripts/test-room-list.cjs",
     "test:keepalive": "pnpm --filter @freewrite/server build && node ./scripts/test-keepalive.cjs",
     "test:secure": "pnpm --filter @freewrite/server build && node ./scripts/test-secure-hosting.cjs",
+    "test:auto-certificate": "node ./scripts/test-auto-certificate.cjs",
     "test:lua": "pnpm --filter @freewrite/core build && node ./scripts/test-lua-engine.cjs && node ./scripts/test-lua-wizard.cjs && node ./scripts/test-lua-builtins.cjs && node ./scripts/test-lua-extensions.cjs",
     "test:portraits": "pnpm --filter @freewrite/core build && node ./scripts/test-portraits.cjs",
     "test:sequences": "pnpm --filter @freewrite/core build && node ./scripts/test-sequencer.cjs",

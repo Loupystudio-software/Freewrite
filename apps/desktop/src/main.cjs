@@ -11,6 +11,8 @@ const Y = require("yjs");
 // the standalone server's source by esbuild (see the "build" script).
 const { createRoomPolicy } = require("../../server/src/roomPolicy.ts");
 const { createPortMapper } = require("./portMapper.cjs");
+// Encrypted hosting without certificate files: Caddy + Let's Encrypt.
+const { createAutoCertificate } = require("./autoCertificate.cjs");
 // One-click update of installed builds (setup.exe, AppImage).
 const { registerUpdater } = require("./updater.cjs");
 const { registerDiscordPresence } = require("./discordPresence.cjs");
@@ -35,6 +37,8 @@ let probeToken = null;
 const PROBE_PATH = "/.well-known/freewrite-probe";
 // While hosting securely: { info, fingerprint } of the certificate in use.
 let collabTls = null;
+// Hosting with an automatic certificate (autoCertificate.cjs).
+let collabAuto = false;
 
 function getLocalUrls(port) {
   if (collabTls) return secureUrls(port);
@@ -202,7 +206,35 @@ const portMapper = createPortMapper({
   },
 });
 
+function answerProbe(request, response) {
+  const ok = request.url === PROBE_PATH && probeToken;
+  response.writeHead(ok ? 200 : 404, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
+  response.end(ok ? probeToken : "");
+}
+
+const autoCertificate = createAutoCertificate({
+  dataDir: path.join(app.getPath("userData"), "caddy"),
+  fetchImpl: (input, init) => net.fetch(input, init),
+  getPublicIp: () => getPublicIp(),
+  localAddresses: localIPv4Addresses,
+  portMapper,
+  answerProbe,
+  onChange: (status) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send("collab:auto-certificate", status);
+    }
+  },
+});
+
+/** Checks from outside: the host port, or port 443 for an automatic certificate. */
+function openToInternet(upnp) {
+  if (collabAuto) autoCertificate.start({ upstreamPort: collabPort, upnp });
+  else portMapper.start(collabPort, { enabled: upnp });
+}
+
 async function getPublicUrl(port) {
+  // Shown with the certificate's own status once it is ready.
+  if (collabAuto) return null;
   const mapped = portMapper.status();
   const ip = (await getPublicIp()) || (mapped.port === port ? mapped.externalIp : null);
   if (!ip) return null;
@@ -226,7 +258,8 @@ async function startCollabServer(requestedPort, options = {}) {
 
   // Check the certificate before anything else, so its problems come first.
   let tls = null;
-  if (options.secure) {
+  const auto = Boolean(options.secure && options.autoCertificate);
+  if (options.secure && !auto) {
     try {
       tls = loadCertificate(String(options.certPath || ""), String(options.keyPath || ""));
     } catch (err) {
@@ -274,8 +307,10 @@ async function startCollabServer(requestedPort, options = {}) {
   }
   collabServer = server;
   collabPort = port;
-  // Runs in the background; progress arrives as "collab:port-mapping" events.
-  portMapper.start(port, { enabled: Boolean(options.upnp) });
+  collabAuto = auto;
+  // Runs in the background; progress arrives as "collab:port-mapping" and
+  // "collab:auto-certificate" events.
+  openToInternet(Boolean(options.upnp));
   return serverStatus();
 }
 
@@ -285,11 +320,13 @@ function serverStatus() {
     port: collabPort,
     urls: collabServer ? getLocalUrls(collabPort) : [],
     secure: Boolean(collabServer && collabTls),
+    autoCertificate: Boolean(collabServer && collabAuto),
     certificate: collabServer && collabTls ? collabTls.info : null,
   };
 }
 
 async function stopCollabServer() {
+  await autoCertificate.stop().catch((err) => console.warn("[caddy]", err));
   await portMapper.stop().catch(() => {});
   probeToken = null;
   if (collabServer) {
@@ -301,6 +338,7 @@ async function stopCollabServer() {
     collabServer = null;
   }
   collabTls = null;
+  collabAuto = false;
   return serverStatus();
 }
 
@@ -334,6 +372,7 @@ ipcMain.handle("collab:public-url", async () => {
 // the public one, or this computer's own when it is reachable directly.
 ipcMain.handle("collab:join-url", async () => {
   if (!collabServer || collabTls) return null;
+  if (collabAuto) return autoCertificate.status().url;
   try {
     const mapped = portMapper.status();
     const ip = (await getPublicIp()) || (mapped.port === collabPort ? mapped.externalIp : null);
@@ -348,9 +387,11 @@ ipcMain.handle("collab:port-mapping-status", () => portMapper.status());
 // Re-runs the check, e.g. after the host turns UPnP on or fixes the router.
 ipcMain.handle("collab:retry-port-mapping", (_event, options) => {
   if (!collabServer) return portMapper.status();
-  portMapper.start(collabPort, { enabled: Boolean(options && options.upnp) });
+  openToInternet(Boolean(options && options.upnp));
   return portMapper.status();
 });
+
+ipcMain.handle("collab:auto-certificate-status", () => autoCertificate.status());
 
 ipcMain.handle("collab:server-status", () => serverStatus());
 
