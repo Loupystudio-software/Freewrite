@@ -11,6 +11,7 @@ import { createVariableEnvironment, type VariableEnvironment, type VariableValue
 import { DS4ULuaRuntime } from "./luaEngine.js";
 import { luaIndex } from "../lua/wizard.js";
 import { parseSequence } from "../sequence/wizard.js";
+import { actorPictures, portraitFromCommand, type ActorPicture } from "../assets/actorPictures.js";
 
 /**
  * Conversation simulator for the DS4U entry model (schema 2.0.0).
@@ -27,6 +28,8 @@ import { parseSequence } from "../sequence/wizard.js";
  *  - links can lead into another conversation;
  *  - [var=?Name] in a line, or TextInput() in its sequence, waits for the
  *    player to type a value; links are evaluated once it is stored;
+ *  - SetPortrait() changes an actor's portrait from that entry on; [pic=N]
+ *    changes the speaker's for one line;
  *  - the conversation ends when no link is valid.
  */
 
@@ -68,6 +71,8 @@ export interface EntrySimulationHistoryEntry {
   /** Variable answered by an "input" step; its text is the answer. */
   variable?: string;
   menuText?: string;
+  /** Picture of the speaker on this line; null when the actor has none. */
+  portrait?: ActorPicture | null;
   sequence?: string;
   executedActions?: string[];
   alerts?: string[];
@@ -123,6 +128,8 @@ export class EntrySimulationEngine {
   private questions: InputQuestion[] = [];
   private asking: { from: Candidate; random: "any" | "noDuplicate" | undefined } | null = null;
   private lastRandomPick = new Map<string, string>();
+  /** Portraits changed by SetPortrait(), by actor id. */
+  private portraits = new Map<string, ActorPicture>();
 
   constructor(
     project: EntryProject,
@@ -190,6 +197,7 @@ export class EntrySimulationEngine {
     this.state.pendingInput = null;
     this.questions = [];
     this.asking = null;
+    this.portraits.clear();
     if (!start) {
       this.finish("Conversation has no START entry.");
       return this.getState();
@@ -391,6 +399,7 @@ export class EntrySimulationEngine {
       if (!res.success && res.error) this.state.error = `Script error in entry ${entry.externalId ?? entry.id}: ${res.error}`;
     }
     this.syncVariables();
+    if (type !== "group") this.runPortraitCommands(entry.sequence);
 
     const text = type === "dialogue" || type === "player_response" ? this.lua.evaluateText(entry.dialogueText) : entry.script.trim();
     this.push({
@@ -403,11 +412,45 @@ export class EntrySimulationEngine {
       conversantId: entry.conversantId,
       text,
       menuText: entry.menuText,
+      ...((type === "dialogue" || type === "player_response") && { portrait: this.linePortrait(conv, entry, text) }),
       sequence: entry.sequence,
       alerts,
     });
     this.lua.setSimStatus(conv.externalId ?? conv.id, entry.externalId ?? entry.id, "WasDisplayed");
     return random;
+  }
+
+  /** SetPortrait(actor, default | pic=N | texture name) commands of a sequence. */
+  private runPortraitCommands(sequence: string): void {
+    if (!/setportrait/i.test(sequence)) return;
+    for (const row of parseSequence(sequence)) {
+      if (row.kind !== "command" || row.name.toLowerCase() !== "setportrait") continue;
+      const [who = "", what = ""] = row.args.map((a) => this.lua.evaluateText(a).trim());
+      const actor =
+        this.project.actors.find((a) => a.name === who) ?? this.project.actors.find((a) => luaIndex(a.name) === luaIndex(who));
+      if (!actor) continue;
+      const picture = portraitFromCommand(actor, what);
+      if (picture) this.portraits.set(actor.id, picture);
+      else this.portraits.delete(actor.id);
+    }
+  }
+
+  /**
+   * The speaker's picture on a line: [pic=N], or [pica=N] / [picc=N] when the
+   * conversation's actor / conversant speaks, else the current portrait.
+   */
+  private linePortrait(conv: EntryConversation, entry: Entry, text: string): ActorPicture | null {
+    const speakerId = entry.actorId ?? conv.actorId;
+    const actor = this.project.actors.find((a) => a.id === speakerId);
+    if (!actor) return null;
+    const pictures = actorPictures(actor);
+    let picked: ActorPicture | undefined;
+    for (const [, tag, n] of text.matchAll(/\[(pic[ac]?)\s*=\s*(\d+)\s*\]/gi)) {
+      const owner = { pica: conv.actorId, picc: conv.conversantId }[tag.toLowerCase()] ?? (tag.length === 3 ? actor.id : null);
+      if (owner === actor.id) picked = pictures[Number(n) - 1] ?? picked;
+      if (tag.length === 3 && picked) break;
+    }
+    return picked ?? this.portraits.get(actor.id) ?? pictures[0] ?? null;
   }
 
   private offer(player: Candidate[]): void {

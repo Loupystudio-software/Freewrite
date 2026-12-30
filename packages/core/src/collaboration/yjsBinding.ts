@@ -13,6 +13,7 @@ import {
 import { migrateProjectToEntryModel } from "../migration/toEntryModel.js";
 import type { Variable } from "../models/variable.js";
 import type { Item } from "../models/item.js";
+import type { PictureFiles } from "../assets/actorPictures.js";
 import { normalizeDocumentCategory, type NarrativeDocument } from "../models/document.js";
 import type { Location, LocationElement } from "../models/location.js";
 import type { Moodboard, MoodboardFrame, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
@@ -51,6 +52,8 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     for (const actor of project.actors) {
       actorsMap.set(actor.id, actor);
     }
+
+    writePictureFiles(doc, project.pictureFiles ?? {});
 
     // Variables map
     const varsMap = doc.getMap<Variable>("variables");
@@ -210,6 +213,11 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     actors.push(actor);
   });
 
+  const pictureFiles: PictureFiles = {};
+  doc.getMap<PictureFiles[string]>("pictureFiles").forEach((file, key) => {
+    pictureFiles[key] = file;
+  });
+
   const varsMap = doc.getMap<Variable>("variables");
   const variables: Variable[] = [];
   varsMap.forEach((variable) => {
@@ -323,6 +331,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
       updatedAt,
     },
     actors,
+    pictureFiles,
     conversations,
     variables,
     items,
@@ -597,6 +606,23 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
       }
     }
   }, "local_client");
+}
+
+// --- Actor pictures (issue #189) ------------------------------------------------
+// Kept apart from the actors, which are sent again on every keystroke in the
+// actor window: a picture is only sent when it changes.
+
+function writePictureFiles(doc: Y.Doc, files: PictureFiles): void {
+  const map = doc.getMap<PictureFiles[string]>("pictureFiles");
+  for (const key of Array.from(map.keys())) if (!files[key]) map.delete(key);
+  for (const [key, file] of Object.entries(files)) {
+    const old = map.get(key);
+    if (old?.url !== file.url || old.name !== file.name) map.set(key, file);
+  }
+}
+
+export function syncPictureFilesToYDoc(doc: Y.Doc, files: PictureFiles): void {
+  doc.transact(() => writePictureFiles(doc, files), "local_client");
 }
 
 // --- Relationship graphs --------------------------------------------------------

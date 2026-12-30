@@ -21,6 +21,8 @@ export const ProjectBaseSchema = z.object({
     updatedAt: z.string().datetime(),
   }),
   actors: z.array(ActorSchema).default([]),
+  /** Pictures picked for actors (issue #189), by picture key: see assets/actorPictures. */
+  pictureFiles: z.record(z.object({ name: z.string(), url: z.string() })).default({}),
   variables: z.array(VariableSchema).default([]),
   items: z.array(ItemSchema).default([]),
   locations: z.array(LocationSchema).default([]),

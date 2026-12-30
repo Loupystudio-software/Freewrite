@@ -4,6 +4,8 @@ export * from "./models/project.js";
 export { LegacyProjectSchema, type LegacyProject } from "./models/legacy.js";
 export * from "./models/actor.js";
 export * from "./models/item.js";
+export * from "./assets/fileMatch.js";
+export * from "./assets/actorPictures.js";
 export * from "./models/customField.js";
 export * from "./models/variable.js";
 export * from "./models/document.js";

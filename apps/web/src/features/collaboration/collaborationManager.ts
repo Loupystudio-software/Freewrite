@@ -22,6 +22,7 @@ import {
   removeMoodboardFromYDoc,
   syncMoodboardPartsToYDoc,
   syncProjectGlobalsToYDoc,
+  syncPictureFilesToYDoc,
   syncConversationToYDoc,
   removeConversationFromYDoc,
   type Project,
@@ -194,6 +195,9 @@ class CollaborationManager {
         state.project.relationshipStyles !== prevState.project.relationshipStyles
       ) {
         if (this.guard("edit", null)) syncProjectGlobalsToYDoc(this.doc, state.project);
+      }
+      if (state.project.pictureFiles !== prevState.project.pictureFiles && this.guard("edit", null)) {
+        syncPictureFilesToYDoc(this.doc, state.project.pictureFiles ?? {});
       }
       this.syncChangedConversationDetails(state.project, prevState.project);
     });

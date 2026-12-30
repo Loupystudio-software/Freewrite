@@ -23,8 +23,12 @@ import {
   Bell,
   Film,
   PencilLine,
+  Image as ImageIcon,
 } from "lucide-react";
 import { SimulatorWatches } from "./SimulatorWatches";
+import { ActorPortrait } from "./ActorPortrait";
+import { PortraitFolderBar } from "./PortraitFolderBar";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { RichSegments } from "../richtext/RichTextPreview";
 import { parsePlayedText, sliceVisible, visibleLength } from "../../features/richtext/richText";
 import { useModalSound } from "../../features/audio/useModalSound";
@@ -138,6 +142,8 @@ interface Props {
 
 export function DialogueSimulatorModal({ conversation, project, onClose }: Props) {
   useModalSound();
+  const showPortraits = useSettingsStore((s) => s.simulatorPortraits);
+  const togglePortraits = useSettingsStore((s) => s.toggleSimulatorPortraits);
   const [engine, setEngine] = useState<EntrySimulationEngine | null>(null);
   const [simState, setSimState] = useState<EntrySimulationState | null>(null);
   const [variableOverrides, setVariableOverrides] = useState<Record<string, VariableValue>>({});
@@ -274,6 +280,23 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
 
           <div className="flex items-center gap-2">
             <button
+              onClick={(e) => {
+                togglePortraits();
+                // After a mouse click, Space should go back to "Continue".
+                if (e.detail > 0) e.currentTarget.blur();
+              }}
+              aria-pressed={showPortraits}
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs border rounded transition-colors ${
+                showPortraits
+                  ? "text-fw-accent border-fw-accent bg-fw-accent/15"
+                  : "text-fw-muted hover:text-fw-text border-fw-border hover:bg-fw-bg"
+              }`}
+              title={showPortraits ? "Hide actor portraits" : "Show actor portraits next to their lines"}
+            >
+              <ImageIcon size={12} />
+              <span>Show portraits</span>
+            </button>
+            <button
               onClick={() => initSimulation(variableOverrides)}
               className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text border border-fw-border rounded hover:bg-fw-bg transition-colors"
               title="Restart simulation"
@@ -290,6 +313,8 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
             </button>
           </div>
         </div>
+
+        {showPortraits && <PortraitFolderBar project={project} conversation={conversation} />}
 
         {/* Alerts Banner (ShowAlert from Lua) */}
         {simState?.alerts && simState.alerts.length > 0 && (
@@ -372,30 +397,34 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                 const actorInfo = getActorInfo(entry.speakerId);
                 const actorColor = actorInfo?.color || (isPlayer ? "#10b981" : "#3b82f6");
 
-                return (
+                const line = (
                   <div
                     key={idx}
-                    className={`fw-line-in flex flex-col ${isPlayer ? "items-end" : "items-start"}`}
+                    className={`flex flex-col ${isPlayer ? "items-end" : "items-start"} ${showPortraits ? "flex-1 min-w-0" : "fw-line-in"}`}
                   >
                     <div className="flex items-center gap-1.5 mb-1 text-[11px] font-semibold text-fw-muted">
                       {isPlayer ? (
                         <>
                           <span>{entry.speakerName || "Player"}</span>
-                          <div
-                            className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-sm"
-                            style={{ backgroundColor: actorColor }}
-                          >
-                            P
-                          </div>
+                          {!showPortraits && (
+                            <div
+                              className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-sm"
+                              style={{ backgroundColor: actorColor }}
+                            >
+                              P
+                            </div>
+                          )}
                         </>
                       ) : (
                         <>
-                          <div
-                            className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-sm"
-                            style={{ backgroundColor: actorColor }}
-                          >
-                            {(entry.speakerName || "N").slice(0, 1).toUpperCase()}
-                          </div>
+                          {!showPortraits && (
+                            <div
+                              className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-sm"
+                              style={{ backgroundColor: actorColor }}
+                            >
+                              {(entry.speakerName || "N").slice(0, 1).toUpperCase()}
+                            </div>
+                          )}
                           <span style={{ color: actorColor }}>
                             {entry.speakerName || "Narrator"}
                           </span>
@@ -424,6 +453,19 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                         <span>Seq: {entry.sequence}</span>
                       </div>
                     )}
+                  </div>
+                );
+                if (!showPortraits) return line;
+                return (
+                  <div key={idx} className={`fw-line-in flex items-start gap-2.5 ${isPlayer ? "flex-row-reverse" : ""}`}>
+                    <ActorPortrait
+                      picture={entry.portrait}
+                      files={project.pictureFiles}
+                      name={entry.speakerName || (isPlayer ? "Player" : "Narrator")}
+                      initial={isPlayer ? "P" : (entry.speakerName || "N").slice(0, 1).toUpperCase()}
+                      color={actorColor}
+                    />
+                    {line}
                   </div>
                 );
               })}

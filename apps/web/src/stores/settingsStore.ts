@@ -6,6 +6,7 @@ import { parseGraphFlow, type GraphFlow } from "../features/canvas/flowTypes";
 
 const SNAP_KEY = "fw_snap_to_grid";
 const SHOW_MINIMAP_KEY = "fw_show_minimap";
+const SIMULATOR_PORTRAITS_KEY = "fw_simulator_portraits";
 const LINK_PREVIEWS_KEY = "fw_link_previews";
 const GRAPH_FLOW_KEY = "fw_graph_flow";
 const TITLE_CENTERED_KEY = "fw_title_centered";
@@ -217,6 +218,9 @@ interface SettingsStoreState {
   /** Minimap in the corner of the conversation canvas; toggled from the canvas controls. */
   showMinimap: boolean;
   toggleMinimap: () => void;
+  /** Actor portraits next to the lines of the dialogue simulator. */
+  simulatorPortraits: boolean;
+  toggleSimulatorPortraits: () => void;
   /**
    * Bare links to X posts and other websites preview under their line (#107).
    * Loading one tells that site the link was opened, so it can be turned off.
@@ -422,6 +426,12 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     const value = !get().showMinimap;
     write(SHOW_MINIMAP_KEY, String(value));
     set({ showMinimap: value });
+  },
+  simulatorPortraits: readBool(SIMULATOR_PORTRAITS_KEY, false),
+  toggleSimulatorPortraits: () => {
+    const value = !get().simulatorPortraits;
+    write(SIMULATOR_PORTRAITS_KEY, String(value));
+    set({ simulatorPortraits: value });
   },
   linkPreviews: readBool(LINK_PREVIEWS_KEY, true),
   setLinkPreviews: (value) => {
