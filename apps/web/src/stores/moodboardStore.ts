@@ -20,6 +20,10 @@ interface MoodboardStoreState extends Pick<BoardOps, "put" | "patch" | "remove">
   setDrawStyle: (patch: Partial<DrawStyle>) => void;
 
   openMoodboard: (id: string) => void;
+  /** Item or group box the open board should select and center on (search). */
+  focusItemId: string | null;
+  focusItem: (boardId: string, itemId: string) => void;
+  clearFocusItem: () => void;
   closeMoodboard: () => void;
   createMoodboard: (title: string, opts?: { open?: boolean }) => string;
   updateMoodboard: (id: string, patch: Partial<Pick<Moodboard, "title" | "description">>) => void;
@@ -83,6 +87,13 @@ export const useMoodboardStore = create<MoodboardStoreState>((set, get) => ({
     useDocumentStore.getState().setViewMode("moodboard");
     set({ activeMoodboardId: id, tool: "select" });
   },
+
+  focusItemId: null,
+  focusItem: (boardId, itemId) => {
+    get().openMoodboard(boardId);
+    set({ focusItemId: itemId });
+  },
+  clearFocusItem: () => set({ focusItemId: null }),
 
   closeMoodboard: () => {
     useDocumentStore.getState().setViewMode("canvas");

@@ -26,6 +26,11 @@ interface LocationStoreState {
 
   setActiveTool: (tool: LocationTool) => void;
   setSelectedElementId: (id: string | null) => void;
+  /** Element the map should center on, asked from outside of it (search). */
+  focusElementId: string | null;
+  /** Selects an element of the open map and centers the view on it. */
+  focusElement: (id: string) => void;
+  clearFocusElement: () => void;
   openLocation: (id: string) => void;
   closeLocation: () => void;
 
@@ -69,6 +74,9 @@ export const useLocationStore = create<LocationStoreState>((set, get) => ({
 
   setActiveTool: (tool) => set({ activeTool: tool }),
   setSelectedElementId: (id) => set({ selectedElementId: id }),
+  focusElementId: null,
+  focusElement: (id) => set({ selectedElementId: id, focusElementId: id }),
+  clearFocusElement: () => set({ focusElementId: null }),
 
   openLocation: (id) => {
     useDocumentStore.getState().setViewMode("location");

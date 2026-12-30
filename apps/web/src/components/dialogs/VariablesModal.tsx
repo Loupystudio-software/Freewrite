@@ -183,7 +183,7 @@ export function VariablesModal({ onClose }: Props) {
                   </thead>
                   <tbody className="divide-y divide-fw-border/60">
                     {project.variables.map((v) => (
-                      <tr key={v.id} className="hover:bg-fw-bg/50 transition-colors">
+                      <tr key={v.id} data-variable-id={v.id} className="hover:bg-fw-bg/50 transition-colors">
                         <td className="py-2 px-3 font-mono font-medium text-fw-text">
                           {v.name}
                         </td>
