@@ -7,6 +7,7 @@ import type {
 } from "@freewrite/core";
 import { useProjectStore } from "./projectStore";
 import { useDocumentStore } from "./documentStore";
+import { removeLocationEverywhere } from "../features/project/deleteEntity";
 import { collaborationManager } from "../features/collaboration/collaborationManager";
 
 export type LocationTool =
@@ -117,8 +118,7 @@ export const useLocationStore = create<LocationStoreState>((set, get) => ({
   },
 
   deleteLocation: (id) => {
-    useProjectStore.getState().removeLocation(id);
-    collaborationManager.removeLocation(id);
+    removeLocationEverywhere(id);
     if (get().activeLocationId === id) {
       useDocumentStore.getState().setViewMode("canvas");
       set({ activeLocationId: null, selectedElementId: null });

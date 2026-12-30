@@ -79,6 +79,16 @@ export interface EntrySimulationHistoryEntry {
   timestamp: number;
 }
 
+/** A script or condition that failed. DS4U would log it in Unity's console and carry on. */
+export interface EntrySimulationIssue {
+  kind: "script" | "condition";
+  conversationId: string;
+  entryId: string;
+  /** The entry's number in its conversation, when it has one. */
+  entryNumber: number | null;
+  message: string;
+}
+
 export type EntrySimulationStatus = "idle" | "running" | "waiting_for_choice" | "waiting_for_input" | "ended";
 
 export interface EntrySimulationState {
@@ -94,6 +104,8 @@ export interface EntrySimulationState {
   history: EntrySimulationHistoryEntry[];
   variables: VariableEnvironment;
   alerts: string[];
+  /** Scripts and conditions that failed so far, each once. */
+  issues: EntrySimulationIssue[];
   error?: string;
 }
 
@@ -158,6 +170,7 @@ export class EntrySimulationEngine {
       history: [],
       variables: createVariableEnvironment(project.variables, initialVariableOverrides),
       alerts: [],
+      issues: [],
     };
   }
 
@@ -172,6 +185,7 @@ export class EntrySimulationEngine {
       history: [...this.state.history],
       variables: { ...this.state.variables },
       alerts: [...this.state.alerts],
+      issues: [...this.state.issues],
     };
   }
 
@@ -191,6 +205,7 @@ export class EntrySimulationEngine {
     const start = getStartEntry(this.conv);
     this.state.history = [];
     this.state.alerts = [];
+    this.state.issues = [];
     this.state.error = undefined;
     this.state.pendingInput = null;
     this.questions = [];
@@ -393,7 +408,10 @@ export class EntrySimulationEngine {
         alerts = res.alerts;
         this.state.alerts.push(...alerts);
       }
-      if (!res.success && res.error) this.state.error = `Script error in entry ${entry.externalId ?? entry.id}: ${res.error}`;
+      if (!res.success && res.error) {
+        this.state.error = `Script error in entry ${entry.externalId ?? entry.id}: ${res.error}`;
+        this.report("script", conv, entry, res.error);
+      }
     }
     this.syncVariables();
     if (type !== "group") this.runPortraitCommands(entry.sequence);
@@ -525,7 +543,16 @@ export class EntrySimulationEngine {
     if (conv.id !== this.conv.id) this.lua.setActiveConversation(conv.externalId ?? conv.id);
     const res = this.lua.evaluateCondition(entry.conditions);
     if (conv.id !== this.conv.id) this.lua.setActiveConversation(this.conv.externalId ?? this.conv.id);
+    // A condition that fails counts as false, so the entry is skipped: say why.
+    if (res.error) this.report("condition", conv, entry, res.error);
     return res.passed;
+  }
+
+  private report(kind: EntrySimulationIssue["kind"], conv: EntryConversation, entry: Entry, error: string): void {
+    // Lua starts messages with the code's name: [string "return (x)"]:1: ...
+    const message = error.replace(/^\[string "[^]*?"\]:(\d+): /, (_, line) => (Number(line) > 1 ? `line ${line}: ` : ""));
+    if (this.state.issues.some((i) => i.kind === kind && i.entryId === entry.id && i.message === message)) return;
+    this.state.issues.push({ kind, conversationId: conv.id, entryId: entry.id, entryNumber: entry.externalId ?? null, message });
   }
 
   private enterConversation(conv: EntryConversation, record: boolean): void {

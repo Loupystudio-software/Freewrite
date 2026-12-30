@@ -158,6 +158,8 @@ export function TopBar({
   };
 
   const saveLabel = () => {
+    // Someone who can't save has nothing to save: the host keeps the file (#78).
+    if (!canUseFiles) return "In session";
     switch (saveStatus) {
       case "saved":
         return (
@@ -180,6 +182,7 @@ export function TopBar({
   };
 
   const saveColor = () => {
+    if (!canUseFiles) return "text-fw-muted";
     switch (saveStatus) {
       case "saved":
         return "text-fw-success";
@@ -226,7 +229,10 @@ export function TopBar({
       )}
 
       {saveStatus !== "none" && (
-        <span className={`text-xs ml-1 ${saveColor()}`}>{saveLabel()}</span>
+        <span
+          className={`text-xs ml-1 ${saveColor()}`}
+          title={canUseFiles ? undefined : "The host keeps the project file and saves it"}
+        >{saveLabel()}</span>
       )}
 
     </>

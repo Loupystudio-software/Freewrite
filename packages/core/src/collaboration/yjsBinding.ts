@@ -18,6 +18,7 @@ import { normalizeDocumentCategory, type NarrativeDocument } from "../models/doc
 import type { Location, LocationElement } from "../models/location.js";
 import type { Moodboard, MoodboardFrame, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
 import { clearTranslations, translationReader, writeTranslatedRecord } from "./translationSync.js";
+import { readShared, recordToYMap, setShared, upgradeRecords, writeRecord, writeShared } from "./recordSync.js";
 import type { RelationshipGraph, RelationshipStyle } from "../models/relationship.js";
 
 /**
@@ -30,8 +31,8 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     // Project metadata map
     const projectMap = doc.getMap("project");
     projectMap.set("id", project.project.id);
-    projectMap.set("name", project.project.name);
-    projectMap.set("description", project.project.description);
+    setShared(projectMap, "name", project.project.name);
+    setShared(projectMap, "description", project.project.description);
     projectMap.set("author", project.project.author);
     projectMap.set("createdAt", project.project.createdAt);
     projectMap.set("updatedAt", project.project.updatedAt);
@@ -51,36 +52,36 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     clearTranslations(doc);
 
     // Actors map
-    const actorsMap = doc.getMap<Actor>("actors");
+    const actorsMap = doc.getMap("actors");
     actorsMap.clear();
     for (const actor of project.actors) {
-      actorsMap.set(actor.id, actor);
+      actorsMap.set(actor.id, recordToYMap(actor));
     }
 
     writePictureFiles(doc, project.pictureFiles ?? {});
 
     // Variables map
-    const varsMap = doc.getMap<Variable>("variables");
+    const varsMap = doc.getMap("variables");
     varsMap.clear();
     for (const variable of project.variables) {
-      varsMap.set(variable.id, variable);
+      varsMap.set(variable.id, recordToYMap(variable));
     }
 
     // Items map
-    const itemsMap = doc.getMap<Item>("items");
+    const itemsMap = doc.getMap("items");
     itemsMap.clear();
     if (project.items) {
       for (const it of project.items) {
-        itemsMap.set(it.id, it);
+        itemsMap.set(it.id, recordToYMap(it));
       }
     }
 
     // Documents map
-    const docsMap = doc.getMap<NarrativeDocument>("documents");
+    const docsMap = doc.getMap("documents");
     docsMap.clear();
     if (project.documents) {
       for (const d of project.documents) {
-        docsMap.set(d.id, d);
+        docsMap.set(d.id, recordToYMap(d));
       }
     }
 
@@ -150,15 +151,15 @@ function conversationMeta(conv: Conversation): Record<string, unknown> {
 function conversationToYMap(conv: Conversation): Y.Map<unknown> {
   const convMap = new Y.Map<unknown>();
   const meta = conversationMeta(conv);
-  for (const key of CONVERSATION_META_KEYS) convMap.set(key, meta[key]);
-  const entries = new Y.Map<Entry>();
-  for (const e of conv.entries) entries.set(e.id, e);
+  for (const key of CONVERSATION_META_KEYS) setShared(convMap, key, meta[key]);
+  const entries = new Y.Map<unknown>();
+  for (const e of conv.entries) entries.set(e.id, recordToYMap(e));
   convMap.set("entries", entries);
   const links = new Y.Map<Link>();
   for (const l of conv.links) links.set(l.id, l);
   convMap.set("links", links);
-  const notes = new Y.Map<Note>();
-  for (const n of conv.notes) notes.set(n.id, n);
+  const notes = new Y.Map<unknown>();
+  for (const n of conv.notes) notes.set(n.id, recordToYMap(n));
   convMap.set("notes", notes);
   const frames = new Y.Map<Frame>();
   for (const f of conv.frames ?? []) frames.set(f.id, f);
@@ -180,9 +181,7 @@ export function syncConversationToYDoc(doc: Y.Doc, conv: Conversation): void {
     const meta = conversationMeta(conv);
     if (existing instanceof Y.Map) {
       for (const key of CONVERSATION_META_KEYS) {
-        if (JSON.stringify(existing.get(key)) !== JSON.stringify(meta[key])) {
-          existing.set(key, meta[key]);
-        }
+        writeShared(existing, key, meta[key]);
       }
       return;
     }
@@ -205,18 +204,18 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
   const rootMetaMap = doc.getMap("metadata");
 
   const projectId = (projectMap.get("id") as string) || "untitled-project";
-  const name = (projectMap.get("name") as string) || "Untitled Project";
-  const description = (projectMap.get("description") as string) || "";
+  const name = (readShared(projectMap.get("name")) as string) || "Untitled Project";
+  const description = (readShared(projectMap.get("description")) as string) || "";
   const author = (projectMap.get("author") as string) || "";
   const createdAt = (projectMap.get("createdAt") as string) || new Date().toISOString();
   const updatedAt = (projectMap.get("updatedAt") as string) || new Date().toISOString();
 
   const translated = translationReader(doc);
 
-  const actorsMap = doc.getMap<Actor>("actors");
+  const actorsMap = doc.getMap("actors");
   const actors: Actor[] = [];
   actorsMap.forEach((actor) => {
-    actors.push(translated(actor));
+    actors.push(translated(readShared<Actor>(actor)));
   });
 
   const pictureFiles: PictureFiles = {};
@@ -224,24 +223,25 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     pictureFiles[key] = file;
   });
 
-  const varsMap = doc.getMap<Variable>("variables");
+  const varsMap = doc.getMap("variables");
   const variables: Variable[] = [];
   varsMap.forEach((variable) => {
-    variables.push(variable);
+    variables.push(readShared<Variable>(variable));
   });
 
-  const itemsMap = doc.getMap<Item>("items");
+  const itemsMap = doc.getMap("items");
   const items: Item[] = [];
   if (itemsMap) {
     itemsMap.forEach((item) => {
-      items.push(translated(item));
+      items.push(translated(readShared<Item>(item)));
     });
   }
 
-  const docsMap = doc.getMap<NarrativeDocument>("documents");
+  const docsMap = doc.getMap("documents");
   const documents: NarrativeDocument[] = [];
   if (docsMap) {
-    docsMap.forEach((d) => {
+    docsMap.forEach((raw) => {
+      const d = readShared<NarrativeDocument>(raw);
       // Rooms can still hold documents with a removed category.
       const category = normalizeDocumentCategory(d.category);
       documents.push(category === d.category ? d : { ...d, category });
@@ -272,20 +272,20 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     const values = <T,>(key: string): T[] => {
       const out: T[] = [];
       const m = convMap.get(key);
-      if (m instanceof Y.Map) m.forEach((v) => out.push(v as T));
+      if (m instanceof Y.Map) m.forEach((v) => out.push(readShared<T>(v)));
       return out;
     };
     const meta = {
       id: convMap.get("id") as string,
       externalId: (convMap.get("externalId") as number) ?? null,
-      title: (convMap.get("title") as string) || "Untitled Conversation",
-      description: (convMap.get("description") as string) || "",
+      title: (readShared(convMap.get("title")) as string) || "Untitled Conversation",
+      description: (readShared(convMap.get("description")) as string) || "",
       actorId: (convMap.get("actorId") as string) ?? null,
       conversantId: (convMap.get("conversantId") as string) ?? null,
       locationId: (convMap.get("locationId") as string) ?? null,
       // Only conversations with a background carry the key, as in saved files.
       ...(convMap.get("moodboardId") ? { moodboardId: convMap.get("moodboardId") as string } : {}),
-      fields: (convMap.get("fields") as any) || [],
+      fields: (readShared(convMap.get("fields")) as any) || [],
       metadata: (convMap.get("metadata") as Record<string, unknown>) || {},
     };
     if (!convMap.has("entries") && convMap.has("nodes")) {
@@ -373,6 +373,10 @@ function childMap(
   return fresh;
 }
 
+export function hasEntryInYDoc(doc: Y.Doc, conversationId: string, entryId: string): boolean {
+  return childMap(doc, conversationId, "entries")?.has(entryId) ?? false;
+}
+
 /** Syncs one entry of a conversation into a shared Y.Doc. */
 export function syncEntryToYDoc(doc: Y.Doc, conversationId: string, entry: Entry): void {
   doc.transact(() => {
@@ -395,7 +399,10 @@ export function removeLinkFromYDoc(doc: Y.Doc, conversationId: string, linkId: s
 }
 
 export function syncNoteToYDoc(doc: Y.Doc, conversationId: string, note: Note): void {
-  doc.transact(() => childMap(doc, conversationId, "notes")?.set(note.id, note), "local_client");
+  doc.transact(() => {
+    const notes = childMap(doc, conversationId, "notes");
+    if (notes) writeRecord(notes, note);
+  }, "local_client");
 }
 
 export function removeNoteFromYDoc(doc: Y.Doc, conversationId: string, noteId: string): void {
@@ -441,6 +448,25 @@ export function upgradeYDocToEntryModel(doc: Y.Doc): boolean {
 }
 
 /**
+ * Rewrites the records of a room saved before they synced property by
+ * property, so the first two people to edit one don't replace each other's
+ * work. `isLocked` leaves out files this person may not change.
+ */
+export function upgradeYDocRecords(doc: Y.Doc, isLocked: (fileId: string) => boolean = () => false): void {
+  doc.transact(() => {
+    for (const root of ["actors", "variables", "items"]) upgradeRecords(doc.getMap(root));
+    upgradeRecords(doc.getMap("documents"), isLocked);
+    doc.getMap("conversations").forEach((conv, id) => {
+      if (!(conv instanceof Y.Map) || isLocked(id)) return;
+      for (const part of ["entries", "notes"]) {
+        const records = conv.get(part);
+        if (records instanceof Y.Map) upgradeRecords(records);
+      }
+    });
+  }, "local_client");
+}
+
+/**
  * Syncs a narrative document directly into a shared Y.Doc.
  */
 export function syncDocumentToYDoc(
@@ -448,8 +474,8 @@ export function syncDocumentToYDoc(
   narrativeDoc: NarrativeDocument
 ): void {
   doc.transact(() => {
-    const docsMap = doc.getMap<NarrativeDocument>("documents");
-    docsMap.set(narrativeDoc.id, narrativeDoc);
+    const docsMap = doc.getMap("documents");
+    writeRecord(docsMap, narrativeDoc);
   }, "local_client");
 }
 
@@ -458,7 +484,7 @@ export function syncDocumentToYDoc(
  */
 export function removeDocumentFromYDoc(doc: Y.Doc, documentId: string): void {
   doc.transact(() => {
-    const docsMap = doc.getMap<NarrativeDocument>("documents");
+    const docsMap = doc.getMap("documents");
     docsMap.delete(documentId);
   }, "local_client");
 }
@@ -482,7 +508,7 @@ const LOCATION_META_KEYS = [
 
 function locationToYMap(location: Location): Y.Map<unknown> {
   const map = new Y.Map<unknown>();
-  for (const key of LOCATION_META_KEYS) map.set(key, location[key] ?? null);
+  for (const key of LOCATION_META_KEYS) setShared(map, key, location[key] ?? null);
   const elements = new Y.Map<LocationElement>();
   for (const el of location.elements) elements.set(el.id, el);
   map.set("elements", elements);
@@ -506,7 +532,7 @@ function locationFromYMap(map: Y.Map<unknown>): Location {
   ordered.push(...[...byId.values()].sort((a, b) => a.zIndex - b.zIndex));
   const location = { elements: ordered } as Location;
   for (const key of LOCATION_META_KEYS) {
-    const value = map.get(key);
+    const value = readShared(map.get(key));
     if (value !== null && value !== undefined) (location as Record<string, unknown>)[key] = value;
   }
   return {
@@ -549,8 +575,7 @@ export function syncLocationToYDoc(doc: Y.Doc, location: Location): void {
       return;
     }
     for (const key of LOCATION_META_KEYS) {
-      const value = location[key] ?? null;
-      if (!sameJson(existing.get(key) ?? null, value)) existing.set(key, value);
+      writeShared(existing, key, location[key] ?? null);
     }
     let elements = existing.get("elements");
     if (!(elements instanceof Y.Map)) {
@@ -583,10 +608,10 @@ export function removeLocationFromYDoc(doc: Y.Doc, locationId: string): void {
  * Writes only the records that changed, so two people editing different actors
  * at the same moment don't undo each other.
  */
-function writeRecords<T extends { id: string }>(doc: Y.Doc, map: Y.Map<T>, records: T[]): void {
+function writeRecords(doc: Y.Doc, map: Y.Map<unknown>, records: { id: string }[]): void {
   const ids = new Set(records.map((r) => r.id));
   for (const id of Array.from(map.keys())) if (!ids.has(id)) map.delete(id);
-  for (const r of records) writeTranslatedRecord(doc, map as Y.Map<unknown>, r);
+  for (const r of records) writeTranslatedRecord(doc, map, r);
 }
 
 /**
@@ -594,22 +619,24 @@ function writeRecords<T extends { id: string }>(doc: Y.Doc, map: Y.Map<T>, recor
  */
 export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
   doc.transact(() => {
+    // Only what changed: writing the rest would undo what others changed meanwhile.
     const projectMap = doc.getMap("project");
-    projectMap.set("id", project.project.id);
-    projectMap.set("name", project.project.name);
-    projectMap.set("description", project.project.description);
-    projectMap.set("author", project.project.author);
-    projectMap.set("createdAt", project.project.createdAt);
-    projectMap.set("updatedAt", project.project.updatedAt);
-    doc.getMap("metadata").set("lua", project.lua ?? { customFunctions: [], enabledPacks: [] });
-    doc.getMap("metadata").set("exportSettings", project.metadata.exportSettings ?? {});
-    doc.getMap("metadata").set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
-    doc.getMap("metadata").set("relationshipStyles", project.relationshipStyles ?? []);
-    doc.getMap("metadata").set("localization", project.localization ?? { mainLanguage: "", languages: [] });
+    const settings = doc.getMap("metadata");
+    writeShared(projectMap, "id", project.project.id);
+    writeShared(projectMap, "name", project.project.name);
+    writeShared(projectMap, "description", project.project.description);
+    writeShared(projectMap, "author", project.project.author);
+    writeShared(projectMap, "createdAt", project.project.createdAt);
+    writeShared(projectMap, "updatedAt", project.project.updatedAt);
+    writeShared(settings, "lua", project.lua ?? { customFunctions: [], enabledPacks: [] });
+    writeShared(settings, "exportSettings", project.metadata.exportSettings ?? {});
+    writeShared(settings, "sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
+    writeShared(settings, "relationshipStyles", project.relationshipStyles ?? []);
+    writeShared(settings, "localization", project.localization ?? { mainLanguage: "", languages: [] });
 
-    writeRecords(doc, doc.getMap<Actor>("actors"), project.actors);
-    writeRecords(doc, doc.getMap<Variable>("variables"), project.variables);
-    writeRecords(doc, doc.getMap<Item>("items"), project.items ?? []);
+    writeRecords(doc, doc.getMap("actors"), project.actors);
+    writeRecords(doc, doc.getMap("variables"), project.variables);
+    writeRecords(doc, doc.getMap("items"), project.items ?? []);
   }, "local_client");
 }
 

@@ -14,7 +14,7 @@ import crypto from "crypto";
 import fs from "fs";
 import https from "https";
 import tls from "tls";
-import type { IncomingMessage, ServerResponse } from "http";
+import type { IncomingMessage, Server as HttpServer, ServerResponse } from "http";
 import type { Duplex } from "stream";
 import { WebSocketServer, type WebSocket } from "ws";
 
@@ -161,6 +161,36 @@ export function loadCertificate(certPath: string, keyPath: string, now = new Dat
   };
 }
 
+/** What to tell the user when a port can't be used, instead of a raw error. */
+function listenError(err: NodeJS.ErrnoException, port: number): Error {
+  if (err.code === "EADDRINUSE") return new Error(`Port ${port} is already in use.`);
+  if (err.code === "EACCES") return new Error(`This computer doesn't allow using port ${port}. Try one above 1024.`);
+  return err;
+}
+
+/**
+ * Starts a configured Hocuspocus instance over plain WS. Its own listen()
+ * doesn't handle a port that can't be opened: the error crashes the process.
+ */
+export function listenPlain(
+  instance: { listen(): Promise<unknown>; server?: { httpServer: Pick<HttpServer, "once" | "off"> } },
+  port: number
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const listening = instance.listen();
+    const httpServer = instance.server?.httpServer;
+    const onError = (err: NodeJS.ErrnoException) => {
+      instance.server = undefined;
+      reject(listenError(err, port));
+    };
+    httpServer?.once("error", onError);
+    listening.then(() => {
+      httpServer?.off("error", onError);
+      resolve();
+    }, reject);
+  });
+}
+
 /** The part of a Hocuspocus instance that listenSecure needs. */
 interface HocuspocusLike {
   hooks(name: string, payload: unknown): Promise<unknown>;
@@ -222,11 +252,7 @@ export function listenSecure(
   return new Promise((resolve, reject) => {
     const onError = (err: NodeJS.ErrnoException) => {
       instance.server = undefined;
-      reject(
-        err.code === "EADDRINUSE"
-          ? new Error(`Port ${options.port} is already in use.`)
-          : err
-      );
+      reject(listenError(err, options.port));
     };
     httpsServer.once("error", onError);
     httpsServer.listen({ port: options.port, host: options.host }, async () => {

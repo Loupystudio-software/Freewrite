@@ -16,6 +16,7 @@ import {
   Network,
   X,
 } from "lucide-react";
+import { locationUses } from "../../features/project/deleteEntity";
 import { CLOSE_PROJECT_KEYS, requestCloseProject } from "../../features/project/closeProject";
 import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
@@ -715,7 +716,7 @@ export function Sidebar({
                           e.stopPropagation();
                           void confirmAction({
                             title: "Delete location?",
-                            message: `"${loc.name}" and its layout will be removed.`,
+                            message: `"${loc.name}" and its layout will be removed.${locationUses(loc.id)}`,
                             confirmLabel: "Delete",
                             danger: true,
                           }).then((ok) => {

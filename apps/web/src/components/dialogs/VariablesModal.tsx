@@ -3,6 +3,9 @@ import { v4 as uuidv4 } from "uuid";
 import type { Variable } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { Plus, Trash2, X, Sliders, Check } from "lucide-react";
+import { confirmAction } from "../../stores/feedbackStore";
+import { playUiSound } from "../../features/audio/uiSounds";
+import { NumberInput } from "../fields/NumberInput";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { useShallow } from "zustand/react/shallow";
 
@@ -54,6 +57,18 @@ export function VariablesModal({ onClose }: Props) {
     setNewDesc("");
     handleTypeChange(newType);
     setError("");
+  };
+
+  const handleDelete = async (v: Variable) => {
+    const ok = await confirmAction({
+      title: "Delete variable?",
+      message: `"${v.name}" will be removed from the project. Conditions and scripts that use it are not changed.`,
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    removeVariable(v.id);
+    playUiSound("delete");
   };
 
   return (
@@ -121,10 +136,9 @@ export function VariablesModal({ onClose }: Props) {
                     <option value="true">true</option>
                   </select>
                 ) : newType === "number" ? (
-                  <input
-                    type="number"
+                  <NumberInput
                     value={Number(newVal)}
-                    onChange={(e) => setNewVal(Number(e.target.value))}
+                    onChange={setNewVal}
                     className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1.5 focus:outline-none focus:border-fw-accent text-fw-text"
                   />
                 ) : (
@@ -207,12 +221,9 @@ export function VariablesModal({ onClose }: Props) {
                               {String(v.initialValue)}
                             </button>
                           ) : v.type === "number" ? (
-                            <input
-                              type="number"
+                            <NumberInput
                               value={Number(v.initialValue)}
-                              onChange={(e) =>
-                                updateVariable(v.id, { initialValue: Number(e.target.value) })
-                              }
+                              onChange={(initialValue) => updateVariable(v.id, { initialValue })}
                               className="w-20 bg-fw-bg border border-fw-border rounded px-1.5 py-0.5 text-[11px] font-mono text-fw-text"
                             />
                           ) : (
@@ -231,7 +242,7 @@ export function VariablesModal({ onClose }: Props) {
                         </td>
                         <td className="py-2 px-3 text-right">
                           <button
-                            onClick={() => removeVariable(v.id)}
+                            onClick={() => handleDelete(v)}
                             className="p-1 text-fw-muted hover:text-fw-error rounded transition-colors"
                             title="Delete Variable"
                           >
