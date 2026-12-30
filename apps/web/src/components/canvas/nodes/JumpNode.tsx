@@ -6,15 +6,19 @@ import type { CanvasNodeData } from "../DialogueCanvas";
 
 /**
  * The end of a link into another conversation (DS4U IsConnector).
- * Clicking it opens the destination conversation on the target entry.
+ * Moves and selects like any node; a double-click opens the destination
+ * conversation on the target entry (DialogueCanvas onNodeDoubleClick).
  */
-export function JumpNodeComponent({ data }: NodeProps) {
+export function JumpNodeComponent({ data, selected }: NodeProps) {
   const handles = flowHandles(useCanvasFlow());
   const { targetTitle, targetText } = data as CanvasNodeData;
   return (
+    // nopan: on a read-only canvas, keeps the double-click from also zooming.
     <div
-      className="max-w-[220px] cursor-pointer rounded border border-dashed border-amber-500/70 bg-fw-panel px-2 py-1 text-[11px] text-amber-300 hover:border-amber-400"
-      title="Open the linked conversation"
+      className={`nopan max-w-[220px] rounded border border-dashed bg-fw-panel px-2 py-1 text-[11px] text-amber-300 transition-all ${
+        selected ? "border-amber-400 ring-2 ring-amber-400/40" : "border-amber-500/70 hover:border-amber-400"
+      }`}
+      title={targetTitle ? "Double-click to open the linked conversation" : "The linked conversation no longer exists"}
     >
       <Handle type="target" position={handles.target} className="!w-2 !h-2 !bg-amber-400 !border-2 !border-fw-canvas" />
       <div className="flex items-center gap-1">

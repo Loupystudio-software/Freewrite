@@ -4,6 +4,7 @@ import { isAutoLaidOut, type Conversation, type Entry, type Frame, type Link, ty
 import { useProjectStore } from "./projectStore";
 import { useDocumentStore } from "./documentStore";
 import { useSettingsStore } from "./settingsStore";
+import { jumpNodeId, savedJumpPosition, withJumpPosition } from "../features/canvas/jumpStubs";
 import { collaborationManager } from "../features/collaboration/collaborationManager";
 
 /** What the toolbar and context menu can add to a conversation. */
@@ -45,7 +46,7 @@ interface ConversationStoreState {
   /** Removes an entry (not START), a note or a node group (not the nodes in it), with the links to and from it. */
   removeNode: (nodeId: string) => void;
   moveNode: (nodeId: string, position: { x: number; y: number }) => void;
-  /** Moves several canvas items at once (a node group and what it holds). */
+  /** Moves several canvas items at once (a node group and what it holds), conversation links included. */
   moveNodes: (positions: Record<string, { x: number; y: number }>) => void;
   /**
    * Re-centers auto-laid-out entries (from an import) on the grid once their
@@ -58,8 +59,17 @@ interface ConversationStoreState {
   addFrame: (rect: { x: number; y: number; width: number; height: number }, title?: string) => string;
   updateFrame: (frameId: string, patch: Partial<Frame>) => void;
 
-  /** Links two entries; `destConversationId` for an entry of another conversation. */
-  addConnection: (sourceEntryId: string, destEntryId: string, destConversationId?: string | null) => void;
+  /**
+   * Links two entries; `destConversationId` for an entry of another
+   * conversation, whose canvas node goes to `position` when given. Returns the
+   * link's id, or null when nothing was added.
+   */
+  addConnection: (
+    sourceEntryId: string,
+    destEntryId: string,
+    destConversationId?: string | null,
+    position?: { x: number; y: number }
+  ) => string | null;
   removeConnection: (connectionId: string) => void;
   updateConnection: (connectionId: string, patch: Partial<Link>) => void;
 }
@@ -401,11 +411,21 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     const entries = moved(conv.entries, changedEntries);
     const notes = moved(conv.notes, changedNotes);
     const frames = moved(conv.frames ?? [], changedFrames);
-    if (!changedEntries.length && !changedNotes.length && !changedFrames.length) return;
-    useProjectStore.getState().updateConversation(activeConversationId, { entries, notes, frames });
+    const changedLinks: Link[] = [];
+    const links = conv.links.map((l) => {
+      const position = positions[jumpNodeId(l.id)];
+      const saved = savedJumpPosition(l);
+      if (!position || (saved && saved.x === position.x && saved.y === position.y)) return l;
+      const next = withJumpPosition(l, position);
+      changedLinks.push(next);
+      return next;
+    });
+    if (!changedEntries.length && !changedNotes.length && !changedFrames.length && !changedLinks.length) return;
+    useProjectStore.getState().updateConversation(activeConversationId, { entries, notes, frames, links });
     for (const e of changedEntries) collaborationManager.syncEntry(activeConversationId, e);
     for (const n of changedNotes) collaborationManager.syncNote(activeConversationId, n);
     for (const f of changedFrames) collaborationManager.syncFrame(activeConversationId, f);
+    for (const l of changedLinks) collaborationManager.syncLink(activeConversationId, l);
   },
 
   settleAutoLayout: (positions) => {
@@ -454,25 +474,27 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     collaborationManager.syncFrame(activeConversationId, target);
   },
 
-  addConnection: (sourceEntryId, destEntryId, destConversationId = null) => {
+  addConnection: (sourceEntryId, destEntryId, destConversationId = null, position) => {
     const { activeConversationId } = get();
     const conv = activeConv(activeConversationId);
-    if (!activeConversationId || !conv) return;
+    if (!activeConversationId || !conv) return null;
     const destConv = destConversationId && destConversationId !== conv.id ? destConversationId : null;
     const source = conv.entries.find((e) => e.id === sourceEntryId);
-    if (!source) return;
+    if (!source) return null;
     // Nothing links into START from its own conversation, notes take no links.
     if (!destConv) {
       const dest = conv.entries.find((e) => e.id === destEntryId);
-      if (!dest || dest.kind === "start") return;
+      if (!dest || dest.kind === "start") return null;
     }
     const exists = conv.links.some(
       (l) => l.sourceEntryId === sourceEntryId && l.destEntryId === destEntryId && (l.destConversationId ?? null) === destConv
     );
-    if (exists) return;
-    const link = newLink(sourceEntryId, destEntryId, destConv);
+    if (exists) return null;
+    const added = newLink(sourceEntryId, destEntryId, destConv);
+    const link = destConv && position ? withJumpPosition(added, position) : added;
     useProjectStore.getState().updateConversation(activeConversationId, { links: [...conv.links, link] });
     collaborationManager.syncLink(activeConversationId, link);
+    return link.id;
   },
 
   setSelectedConnectionId: (id) => {

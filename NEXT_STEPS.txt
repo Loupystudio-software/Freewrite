@@ -64,7 +64,8 @@ Dialogue System for Unity (DS4U), and Crowdin (CAT translation mode).
     - Direct linkage between dialogue nodes, conversations, and Locations.
 [x] DS4U group entries and links across conversations (schema 2.0.0):
     - Group entries gather links under one condition or script.
-    - Links can lead into another conversation; the canvas shows a jump stub.
+    - Links can lead into another conversation; the canvas shows a jump stub
+      that can be moved; double-click opens the conversation.
 [ ] Sub-Flows:
     - Sub-conversation containers to nest complex sub-branches.
 [ ] Namespaced Variables System:

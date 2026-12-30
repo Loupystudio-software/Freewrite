@@ -39,7 +39,7 @@ export const AUTO_LAYOUT_DEFAULTS: Required<AutoLayoutOptions> = {
   nodeSize: { width: 240, height: 100 },
 };
 
-/** Jump stubs for links into other conversations stack below-right of their source (DialogueCanvas JUMP_OFFSET). */
+/** Jump stubs for links into other conversations stack below-right of their source (jumpOffset in the web app). */
 const STUB_STEP = 56;
 
 const isPoint = (v: unknown): v is Point =>

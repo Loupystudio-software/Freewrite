@@ -282,8 +282,8 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
         {outgoing.length === 0 ? (
           !linking && (
             <div className="text-[10px] text-fw-muted italic">
-              No links. Drag from the bottom handle to an entry, or to empty space to create one, or use Link to… for
-              another conversation.
+              No links. Drag from the bottom handle to an entry, or to empty space to create one. Hold Ctrl while
+              dropping, or use Link to…, to pick an entry or another conversation.
             </div>
           )
         ) : (
@@ -460,7 +460,22 @@ export function FrameInspector({ frame }: { frame: Frame }) {
  * entries, then adds the link. Another conversation starts on its START,
  * DS4U's way of linking to a whole conversation.
  */
-function NewLinkForm({ node, conversation, onDone }: { node: Entry; conversation: Conversation; onDone: () => void }) {
+export function NewLinkForm({
+  node,
+  conversation,
+  position,
+  bare,
+  onDone,
+}: {
+  node: Entry;
+  conversation: Conversation;
+  /** Where to put the node of a link into another conversation; left out = beside the source. */
+  position?: { x: number; y: number };
+  /** No frame of its own, for use inside a popup. */
+  bare?: boolean;
+  /** Called with the id of the added link, or nothing when cancelled. */
+  onDone: (linkId?: string) => void;
+}) {
   const { addConnection, setSelectedConnectionId } = useConversationStore(
     useShallow((s) => ({ addConnection: s.addConnection, setSelectedConnectionId: s.setSelectedConnectionId }))
   );
@@ -490,12 +505,14 @@ function NewLinkForm({ node, conversation, onDone }: { node: Entry; conversation
       setSelectedConnectionId(exists.id);
       return;
     }
-    addConnection(node.id, target.entryId, destConv);
-    onDone();
+    onDone(addConnection(node.id, target.entryId, destConv, position) ?? undefined);
   };
 
   return (
-    <div ref={formRef} className="fw-pop-in mb-2 space-y-2 rounded border border-fw-accent/50 bg-fw-bg/60 p-2">
+    <div
+      ref={formRef}
+      className={bare ? "space-y-2" : "fw-pop-in mb-2 space-y-2 rounded border border-fw-accent/50 bg-fw-bg/60 p-2"}
+    >
       {target ? (
         <LinkTargetPicker project={project} conversation={conversation} source={node} value={target} onChange={setTarget} />
       ) : (
@@ -504,7 +521,7 @@ function NewLinkForm({ node, conversation, onDone }: { node: Entry; conversation
       <div className="flex justify-end gap-1.5">
         <button
           type="button"
-          onClick={onDone}
+          onClick={() => onDone()}
           className="px-2 py-0.5 rounded border border-fw-border text-fw-muted hover:text-fw-text"
         >
           Cancel
