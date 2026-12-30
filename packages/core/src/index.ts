@@ -7,6 +7,8 @@ export * from "./models/item.js";
 export * from "./assets/fileMatch.js";
 export * from "./assets/actorPictures.js";
 export * from "./models/customField.js";
+export * from "./models/localizationSettings.js";
+export * from "./localization/translations.js";
 export * from "./models/variable.js";
 export * from "./models/document.js";
 export * from "./models/location.js";

@@ -5,10 +5,14 @@ import {
   type FalseConditionAction,
   type Note,
   type Frame,
+  translatableTexts,
+  translationTitles,
 } from "@freewrite/core";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
 import { CustomFieldsEditor } from "../fields/CustomFieldsEditor";
+import { TranslationField } from "../translation/TranslationField";
+import { useProjectLanguages } from "../../stores/translationStore";
 import { LuaField } from "../lua/LuaField";
 import { SequenceField } from "../sequence/SequenceField";
 import { FRAME_COLORS, frameRgb } from "../canvas/nodes/FrameNode";
@@ -51,6 +55,15 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
     const e = conv?.entries.find((x) => x.id === destEntry);
     if (conv && conv.id !== conversation.id) return e?.kind === "start" ? `${conv.title} (START)` : `${conv.title}: ${entryLabel(e, 28)}`;
     return entryLabel(e);
+  };
+
+  const languages = useProjectLanguages();
+  const translated = React.useMemo(() => translationTitles({ kind: "entry", record: node }, languages), [node, languages]);
+  /** The same text in the language picked above the panel. */
+  const translation = (base: string, rows?: number) => {
+    const text = translatableTexts({ kind: "entry", record: node }).find((t) => t.base === base);
+    if (!text) return null;
+    return <TranslationField text={text} fields={node.fields} rows={rows} onChange={(fields) => updateNode(node.id, { fields })} />;
   };
 
   const [linking, setLinking] = React.useState(false);
@@ -126,6 +139,7 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
               placeholder="Short choice text..."
               className={input}
             />
+            {translation("Menu Text")}
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
@@ -156,6 +170,7 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
               placeholder="Spoken line..."
               className={`${input} py-1.5 resize-none leading-relaxed`}
             />
+            {translation("", 4)}
           </div>
         </>
       )}
@@ -204,18 +219,22 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
       />
 
       {!isGroup && (
-        <SequenceField
-          name="Sequence"
-          label={
-            <>
-              <Film size={12} className="text-purple-400" />
-              Sequence
-            </>
-          }
-          value={node.sequence || ""}
-          onChange={(sequence) => updateNode(node.id, { sequence })}
-          placeholder="Camera(Closeup, speaker, 2); Delay({{end}})"
-        />
+        <div>
+          <SequenceField
+            name="Sequence"
+            label={
+              <>
+                <Film size={12} className="text-purple-400" />
+                Sequence
+              </>
+            }
+            value={node.sequence || ""}
+            onChange={(sequence) => updateNode(node.id, { sequence })}
+            placeholder="Camera(Closeup, speaker, 2); Delay({{end}})"
+          />
+          {translation("Sequence", 2)}
+          {translation("Response Menu Sequence", 2)}
+        </div>
       )}
 
       {!isStart && (
@@ -304,6 +323,7 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
       <div className="pt-3 border-t border-fw-border">
         <CustomFieldsEditor
           fields={node.fields}
+          hide={(f) => translated.has(f.title)}
           onChange={(fields) => updateNode(node.id, { fields })}
           empty="No custom fields on this entry."
         />

@@ -17,6 +17,7 @@ import type { PictureFiles } from "../assets/actorPictures.js";
 import { normalizeDocumentCategory, type NarrativeDocument } from "../models/document.js";
 import type { Location, LocationElement } from "../models/location.js";
 import type { Moodboard, MoodboardFrame, MoodboardItem, MoodboardLink, MoodboardStroke } from "../models/moodboard.js";
+import { clearTranslations, translationReader, writeTranslatedRecord } from "./translationSync.js";
 import type { RelationshipGraph, RelationshipStyle } from "../models/relationship.js";
 
 /**
@@ -45,6 +46,9 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     rootMetaMap.set("exportSettings", project.metadata.exportSettings ?? {});
     rootMetaMap.set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
     rootMetaMap.set("relationshipStyles", project.relationshipStyles ?? []);
+    rootMetaMap.set("localization", project.localization ?? { mainLanguage: "", languages: [] });
+    // Every record below is written whole, translations included.
+    clearTranslations(doc);
 
     // Actors map
     const actorsMap = doc.getMap<Actor>("actors");
@@ -207,10 +211,12 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
   const createdAt = (projectMap.get("createdAt") as string) || new Date().toISOString();
   const updatedAt = (projectMap.get("updatedAt") as string) || new Date().toISOString();
 
+  const translated = translationReader(doc);
+
   const actorsMap = doc.getMap<Actor>("actors");
   const actors: Actor[] = [];
   actorsMap.forEach((actor) => {
-    actors.push(actor);
+    actors.push(translated(actor));
   });
 
   const pictureFiles: PictureFiles = {};
@@ -228,7 +234,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
   const items: Item[] = [];
   if (itemsMap) {
     itemsMap.forEach((item) => {
-      items.push(item);
+      items.push(translated(item));
     });
   }
 
@@ -295,7 +301,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     }
     conversations.push({
       ...meta,
-      entries: values<Entry>("entries"),
+      entries: values<Entry>("entries").map(translated),
       links: values<Link>("links"),
       notes: values<Note>("notes"),
       frames: values<Frame>("frames"),
@@ -341,6 +347,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     relationshipGraphs,
     relationshipStyles: (rootMetaMap.get("relationshipStyles") as RelationshipStyle[]) || [],
     lua: (rootMetaMap.get("lua") as Project["lua"]) || { customFunctions: [], enabledPacks: [] },
+    localization: (rootMetaMap.get("localization") as Project["localization"]) || { mainLanguage: "", languages: [] },
     sequencer: (rootMetaMap.get("sequencer") as Project["sequencer"]) || { enabledPacks: [], customCommands: [], shortcuts: [] },
     metadata: {
       applicationVersion: (rootMetaMap.get("applicationVersion") as string) || "0.1.0",
@@ -368,7 +375,10 @@ function childMap(
 
 /** Syncs one entry of a conversation into a shared Y.Doc. */
 export function syncEntryToYDoc(doc: Y.Doc, conversationId: string, entry: Entry): void {
-  doc.transact(() => childMap(doc, conversationId, "entries")?.set(entry.id, entry), "local_client");
+  doc.transact(() => {
+    const entries = childMap(doc, conversationId, "entries");
+    if (entries) writeTranslatedRecord(doc, entries, entry);
+  }, "local_client");
 }
 
 export function removeEntryFromYDoc(doc: Y.Doc, conversationId: string, entryId: string): void {
@@ -573,10 +583,10 @@ export function removeLocationFromYDoc(doc: Y.Doc, locationId: string): void {
  * Writes only the records that changed, so two people editing different actors
  * at the same moment don't undo each other.
  */
-function writeRecords<T extends { id: string }>(map: Y.Map<T>, records: T[]): void {
+function writeRecords<T extends { id: string }>(doc: Y.Doc, map: Y.Map<T>, records: T[]): void {
   const ids = new Set(records.map((r) => r.id));
   for (const id of Array.from(map.keys())) if (!ids.has(id)) map.delete(id);
-  for (const r of records) if (!sameJson(map.get(r.id), r)) map.set(r.id, r);
+  for (const r of records) writeTranslatedRecord(doc, map as Y.Map<unknown>, r);
 }
 
 /**
@@ -595,10 +605,11 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
     doc.getMap("metadata").set("exportSettings", project.metadata.exportSettings ?? {});
     doc.getMap("metadata").set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
     doc.getMap("metadata").set("relationshipStyles", project.relationshipStyles ?? []);
+    doc.getMap("metadata").set("localization", project.localization ?? { mainLanguage: "", languages: [] });
 
-    writeRecords(doc.getMap<Actor>("actors"), project.actors);
-    writeRecords(doc.getMap<Variable>("variables"), project.variables);
-    writeRecords(doc.getMap<Item>("items"), project.items ?? []);
+    writeRecords(doc, doc.getMap<Actor>("actors"), project.actors);
+    writeRecords(doc, doc.getMap<Variable>("variables"), project.variables);
+    writeRecords(doc, doc.getMap<Item>("items"), project.items ?? []);
   }, "local_client");
 }
 

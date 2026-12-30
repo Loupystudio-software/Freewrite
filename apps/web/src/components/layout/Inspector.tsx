@@ -12,6 +12,7 @@ import { ConversationInspector } from "../inspector/ConversationInspector";
 import { DocumentInspector } from "../inspector/DocumentInspector";
 import { LocationInspector } from "../inspector/LocationInspector";
 import { ConnectionInspector } from "../inspector/ConnectionInspector";
+import { LanguageSwitch } from "../translation/LanguageSwitch";
 import { PresenceAvatars } from "../presence/PresenceAvatars";
 import { useCanEditFile } from "../../features/collaboration/roles";
 import { useShallow } from "zustand/react/shallow";
@@ -125,6 +126,11 @@ export function Inspector() {
             : "Project"}
         </span>
       </div>
+
+      {/* Outside the fieldset: people who can't edit can still read translations. */}
+      {viewMode === "canvas" && selectedNode && "kind" in selectedNode && selectedNode.kind !== "group" && (
+        <LanguageSwitch className="px-3 py-1.5 border-b border-fw-border" />
+      )}
 
       {/* Keyed wrapper so each new subject slides in. A disabled fieldset
           turns every field inside read-only when the user can't edit. */}

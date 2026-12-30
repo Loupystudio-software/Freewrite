@@ -192,7 +192,8 @@ class CollaborationManager {
         state.project.items !== prevState.project.items ||
         state.project.lua !== prevState.project.lua ||
         state.project.sequencer !== prevState.project.sequencer ||
-        state.project.relationshipStyles !== prevState.project.relationshipStyles
+        state.project.relationshipStyles !== prevState.project.relationshipStyles ||
+        state.project.localization !== prevState.project.localization
       ) {
         if (this.guard("edit", null)) syncProjectGlobalsToYDoc(this.doc, state.project);
       }

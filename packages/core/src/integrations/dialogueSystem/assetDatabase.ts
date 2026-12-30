@@ -18,6 +18,7 @@ import {
 import { exportLinks, type EntryExportOptions, type EntryExportResult, type IdMaps } from "./entryExport.js";
 import type { EntryImportResult } from "./entryImport.js";
 import type { DbSettings } from "./interchange.js";
+import { withDetectedLanguages } from "../../localization/translations.js";
 import { autoLayoutEntryProject, exportPosition } from "../../layout/autoLayout.js";
 import {
   isBinaryUnityAsset,
@@ -520,6 +521,7 @@ export function importEntryProjectFromDS4UAsset(text: string): EntryImportResult
   });
   // canvasRect is for DS4U's 160x30 boxes; lay the conversations out for Freewrite.
   autoLayoutEntryProject(project);
+  withDetectedLanguages(project);
   return { project, warnings };
 }
 

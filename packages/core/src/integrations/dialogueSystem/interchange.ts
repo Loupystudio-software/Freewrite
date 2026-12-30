@@ -16,6 +16,7 @@ import {
   type FalseConditionAction,
   type LinkPriority,
 } from "../../models/entry.js";
+import { withDetectedLanguages } from "../../localization/translations.js";
 import { autoLayoutEntryProject, exportPosition } from "../../layout/autoLayout.js";
 import { buildIdMaps, exportLinks, participants, type EntryExportOptions } from "./entryExport.js";
 
@@ -528,5 +529,5 @@ export function dbToProject(db: DialogueDb, source: string): { project: EntryPro
     },
   });
   // DS4U positions are for 160x30 boxes; lay the conversations out for Freewrite.
-  return { project: autoLayoutEntryProject(project), warnings };
+  return { project: withDetectedLanguages(autoLayoutEntryProject(project)), warnings };
 }

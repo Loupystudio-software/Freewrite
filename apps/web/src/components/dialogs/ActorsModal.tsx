@@ -4,7 +4,12 @@ import { v4 as uuidv4 } from "uuid";
 import {
   type Actor,
   isRelationshipField,
+  translatableTexts,
+  translationTitles,
 } from "@freewrite/core";
+import { LanguageSwitch } from "../translation/LanguageSwitch";
+import { TranslationField } from "../translation/TranslationField";
+import { useProjectLanguages } from "../../stores/translationStore";
 import { CustomFieldsEditor } from "../fields/CustomFieldsEditor";
 import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEditor";
 import { ActorPicturesEditor } from "./ActorPicturesEditor";
@@ -69,6 +74,9 @@ export function ActorsModal({ onClose, focus }: Props) {
 
   const selectedActor = actors.find((a) => a.id === selectedActorId);
 
+  const languages = useProjectLanguages();
+  const translated = selectedActor ? translationTitles({ kind: "actor", record: selectedActor }, languages) : new Set<string>();
+
   const folders = useNameFolders("actors", filteredActors, selectedActor, search);
 
   const handleCreateActor = () => {
@@ -119,6 +127,7 @@ export function ActorsModal({ onClose, focus }: Props) {
               ({actors.length} {actors.length === 1 ? "actor" : "actors"})
             </span>
           </div>
+          <LanguageSwitch className="ml-auto mr-3" />
           <button
             onClick={onClose}
             className="p-1 text-fw-muted hover:text-fw-text rounded hover:bg-fw-border transition-colors"
@@ -263,6 +272,15 @@ export function ActorsModal({ onClose, focus }: Props) {
                       title={'"/" puts it in folders: "Village/Guard"'}
                       className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1.5 text-xs text-fw-text focus:outline-none focus:border-fw-accent"
                     />
+                    {translatableTexts({ kind: "actor", record: selectedActor }).map((t) => (
+                      <TranslationField
+                        key={t.base}
+                        text={t}
+                        fields={selectedActor.fields}
+                        showOriginal
+                        onChange={(fields) => updateActor(selectedActor.id, { fields })}
+                      />
+                    ))}
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-fw-muted uppercase tracking-wider mb-1">
@@ -391,7 +409,7 @@ export function ActorsModal({ onClose, focus }: Props) {
                   <CustomFieldsEditor
                     wide
                     fields={selectedActor.fields}
-                    hide={isRelationshipField}
+                    hide={(f) => isRelationshipField(f) || translated.has(f.title)}
                     onChange={(fields) => updateActor(selectedActor.id, { fields })}
                     empty="No custom fields yet. Add any actor attribute DS4U should know, such as Age or Faction."
                   />

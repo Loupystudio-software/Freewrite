@@ -54,7 +54,7 @@ export function SearchWindow() {
   const open = (row: SearchRow) => {
     set({ rowKey: row.key, active: { textKey: row.source.key, index: row.first } });
     closeWindow();
-    openTarget(row.source.target);
+    openTarget(row.source.target, row.source.language);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {

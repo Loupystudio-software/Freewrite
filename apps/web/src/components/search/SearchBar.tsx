@@ -33,7 +33,7 @@ export function SearchBar() {
       const next = matches[(from + matches.length) % matches.length];
       const sameText = next.row.source.key === active?.textKey;
       set({ active: { textKey: next.row.source.key, index: next.index }, rowKey: next.row.key });
-      if (!sameText) openTarget(next.row.source.target);
+      if (!sameText) openTarget(next.row.source.target, next.row.source.language);
     },
     [matches, found, position, active?.textKey, set]
   );
