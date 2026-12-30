@@ -4,6 +4,7 @@ import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { ExternalLink } from "lucide-react";
+import { CustomFieldsEditor } from "../fields/CustomFieldsEditor";
 import { EntityPicker, actorOptions } from "../naming/EntityPicker";
 import { useShallow } from "zustand/react/shallow";
 
@@ -108,6 +109,14 @@ export function ConversationInspector({ conversation }: ConversationInspectorPro
 
         <BackgroundPicker conversation={conversation} />
       </div>
+
+      <hr className="border-fw-border" />
+
+      <CustomFieldsEditor
+        fields={conversation.fields}
+        onChange={(fields) => updateConversation(conversation.id, { fields })}
+        empty="No custom fields on this conversation."
+      />
 
       <hr className="border-fw-border" />
 

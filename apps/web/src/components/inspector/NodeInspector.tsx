@@ -1,8 +1,6 @@
 import React from "react";
 import {
   type Conversation,
-  type CustomField,
-  type CustomFieldType,
   type Entry,
   type FalseConditionAction,
   type Note,
@@ -10,10 +8,11 @@ import {
 } from "@freewrite/core";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useProjectStore } from "../../stores/projectStore";
+import { CustomFieldsEditor } from "../fields/CustomFieldsEditor";
 import { LuaField } from "../lua/LuaField";
 import { SequenceField } from "../sequence/SequenceField";
 import { FRAME_COLORS, frameRgb } from "../canvas/nodes/FrameNode";
-import { Trash2, Code, Film, Plus, FileText, Sparkles, ArrowRight, Info, Link2 } from "lucide-react";
+import { Trash2, Code, Film, Sparkles, ArrowRight, Info, Link2 } from "lucide-react";
 import { LinkTargetPicker, defaultTarget, type LinkTarget } from "./LinkTargetPicker";
 import { EntityPicker, actorOptions } from "../naming/EntityPicker";
 import { shownActorName } from "../../features/naming/actorNames";
@@ -46,8 +45,6 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
 
   const convActor = project?.actors.find((a) => a.id === conversation.actorId);
   const conversationActor = convActor ? shownActorName(convActor) : conversation.actorId ? "?" : null;
-  const fields = node.fields ?? [];
-  const setFields = (next: CustomField[]) => updateNode(node.id, { fields: next });
   const outgoing = conversation.links.filter((l) => l.sourceEntryId === node.id);
   const target = (destConv: string | null, destEntry: string) => {
     const conv = destConv ? project?.conversations.find((c) => c.id === destConv) : conversation;
@@ -304,63 +301,13 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
         )}
       </div>
 
-      {!isStart && (
-        <div className="pt-3 border-t border-fw-border">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider flex items-center gap-1.5">
-              <FileText size={12} />
-              Custom fields
-            </span>
-            <button
-              onClick={() => setFields([...fields, { title: "New Field", type: "Text", value: "" }])}
-              className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 bg-fw-bg border border-fw-border rounded hover:bg-fw-panel text-fw-accent transition-colors"
-            >
-              <Plus size={10} /> Add
-            </button>
-          </div>
-          {fields.length === 0 ? (
-            <div className="text-[10px] text-fw-muted py-1.5 italic bg-fw-bg/40 px-2 rounded border border-dashed border-fw-border">
-              No custom fields on this entry.
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {fields.map((f, idx) => {
-                const patch = (p: Partial<CustomField>) => setFields(fields.map((x, i) => (i === idx ? { ...x, ...p } : x)));
-                return (
-                  <div key={idx} className="flex items-center gap-1.5 p-1 bg-fw-bg border border-fw-border rounded">
-                    <input
-                      type="text"
-                      value={f.title}
-                      placeholder="Field"
-                      onChange={(e) => patch({ title: e.target.value })}
-                      className="flex-1 min-w-0 bg-fw-panel border border-fw-border rounded px-1.5 py-0.5 text-[11px] focus:outline-none"
-                    />
-                    <select
-                      value={f.type}
-                      onChange={(e) => patch({ type: e.target.value as CustomFieldType })}
-                      className="bg-fw-panel border border-fw-border rounded px-1 py-0.5 text-[10px] focus:outline-none"
-                    >
-                      <option value="Text">Text</option>
-                      <option value="Number">Num</option>
-                      <option value="Boolean">Bool</option>
-                    </select>
-                    <input
-                      type="text"
-                      value={f.value}
-                      placeholder="Val"
-                      onChange={(e) => patch({ value: e.target.value })}
-                      className="flex-1 min-w-0 bg-fw-panel border border-fw-border rounded px-1.5 py-0.5 text-[11px] font-mono focus:outline-none"
-                    />
-                    <button onClick={() => setFields(fields.filter((_, i) => i !== idx))} className="p-1 text-fw-muted hover:text-red-400">
-                      <Trash2 size={11} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+      <div className="pt-3 border-t border-fw-border">
+        <CustomFieldsEditor
+          fields={node.fields}
+          onChange={(fields) => updateNode(node.id, { fields })}
+          empty="No custom fields on this entry."
+        />
+      </div>
     </div>
   );
 }

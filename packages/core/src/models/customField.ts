@@ -9,6 +9,8 @@ export const CustomFieldTypeSchema = z.enum([
   "Actor",
   "Item",
   "Location",
+  /** A translation: DS4U names these fields after a language ("fr", "Menu Text fr"). */
+  "Localization",
 ]);
 
 export type CustomFieldType = z.infer<typeof CustomFieldTypeSchema>;

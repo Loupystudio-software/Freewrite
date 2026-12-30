@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { v4 as uuidv4 } from "uuid";
-import type { CustomField } from "../../models/customField.js";
+import { CustomFieldTypeSchema, type CustomField } from "../../models/customField.js";
 import {
   ENTRY_SCHEMA_VERSION,
   EntryProjectSchema,
@@ -320,7 +320,7 @@ export function importEntryProjectFromChatMapperXML(xmlText: string): EntryImpor
         else if (key === "location") raw.location = value;
         else if (!KNOWN_ENTRY_FIELDS.has(key) && name) {
           const type = String(f["@_Type"] ?? "Text");
-          raw.fields.push({ title: name, type: (["Text", "Number", "Boolean", "Files", "Actor", "Item", "Location"].includes(type) ? type : "Text") as CustomField["type"], value });
+          raw.fields.push({ title: name, type: CustomFieldTypeSchema.catch("Text").parse(type), value });
         }
       }
       rawEntries.push(raw);
