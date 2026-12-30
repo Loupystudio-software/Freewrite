@@ -6,6 +6,7 @@
 
 import * as Y from "yjs";
 import type { CustomField } from "../models/customField.js";
+import { readShared, writeRecord, writeRecordAt } from "./recordSync.js";
 
 interface Record_ {
   id: string;
@@ -17,6 +18,16 @@ type Stored = { value: string; source?: string } | null;
 type Overrides = Map<string, Stored>;
 
 const MAP = "translations";
+
+/** Kept like a custom field, so two people can type in the same translation. Earlier versions kept a plain value. */
+function readStored(raw: unknown): Stored {
+  const { value, source } = readShared<{ value: string; source?: string } | null>(raw) ?? {};
+  return value === undefined ? null : { value, ...(source !== undefined ? { source } : {}) };
+}
+function writeStored(map: Y.Map<unknown>, key: string, next: Stored): void {
+  if (next) writeRecordAt(map, key, { type: "Localization", ...next });
+  else map.set(key, null);
+}
 const keyOf = (recordId: string, title: string) => `${recordId}/${title}`;
 const isTranslation = (f: CustomField) => f.type === "Localization";
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -24,6 +35,17 @@ const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringif
 /** A record without its translations, to tell whether anything else changed. */
 function withoutTranslations<T extends Record_>(record: T): T {
   return record.fields?.some(isTranslation) ? { ...record, fields: record.fields.filter((f) => !isTranslation(f)) } : record;
+}
+
+/**
+ * A changed record with the translations its shared copy already had. What the
+ * session wrote stays in the "translations" map only: added to the record too,
+ * by two people at once, a translation would show up twice.
+ */
+function withStoredTranslations<T extends Record_>(record: T, old: T): T {
+  if (!record.fields?.some(isTranslation)) return record;
+  const stored = new Map((old.fields ?? []).filter(isTranslation).map((f) => [f.title, f]));
+  return { ...record, fields: record.fields.flatMap((f) => (isTranslation(f) ? stored.get(f.title) ?? [] : f)) };
 }
 
 function apply<T extends Record_>(record: T, overrides: Overrides): T {
@@ -46,12 +68,12 @@ const applied = new WeakMap<object, { overrides: string; result: unknown }>();
 /** Puts the session's translations into records read from the shared document. */
 export function translationReader(doc: Y.Doc): <T extends Record_>(record: T) => T {
   const byRecord = new Map<string, Overrides>();
-  doc.getMap<Stored>(MAP).forEach((stored, key) => {
+  doc.getMap(MAP).forEach((stored, key) => {
     const at = key.indexOf("/");
     const id = key.slice(0, at);
     let overrides = byRecord.get(id);
     if (!overrides) byRecord.set(id, (overrides = new Map()));
-    overrides.set(key.slice(at + 1), stored);
+    overrides.set(key.slice(at + 1), readStored(stored));
   });
   return (record) => {
     const overrides = byRecord.get(record.id);
@@ -68,9 +90,9 @@ export function translationReader(doc: Y.Doc): <T extends Record_>(record: T) =>
 
 /** Writes one record, its translations apart. Call inside a transaction. */
 export function writeTranslatedRecord<T extends Record_>(doc: Y.Doc, map: Y.Map<unknown>, record: T): void {
-  const old = map.get(record.id) as T | undefined;
+  const old = readShared<T | undefined>(map.get(record.id));
   if (old === record) return;
-  const stored = doc.getMap<Stored>(MAP);
+  const stored = doc.getMap(MAP);
   const texts = new Map<string, Stored>();
   for (const f of record.fields ?? []) {
     if (isTranslation(f) && !texts.has(f.title)) texts.set(f.title, { value: f.value, ...(f.source !== undefined ? { source: f.source } : {}) });
@@ -81,13 +103,14 @@ export function writeTranslatedRecord<T extends Record_>(doc: Y.Doc, map: Y.Map<
   }
 
   // A new record carries its translations itself.
-  if (!old || !sameJson(withoutTranslations(old), withoutTranslations(record))) map.set(record.id, record);
+  if (!old) writeRecord(map, record);
+  else if (!sameJson(withoutTranslations(old), withoutTranslations(record))) writeRecord(map, withStoredTranslations(record, old));
 
   for (const title of new Set([...texts.keys(), ...before.keys()])) {
     const key = keyOf(record.id, title);
-    const current = stored.has(key) ? stored.get(key)! : old ? before.get(title) ?? null : undefined;
+    const current = stored.has(key) ? readStored(stored.get(key)) : old ? before.get(title) ?? null : undefined;
     const next = texts.get(title) ?? null;
-    if (current !== undefined && !sameJson(current, next)) stored.set(key, next);
+    if (current !== undefined && !sameJson(current, next)) writeStored(stored, key, next);
   }
   // Written in the session, gone from the record now.
   const prefix = `${record.id}/`;

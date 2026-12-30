@@ -1,9 +1,10 @@
 // One way in for every "open a file" path: the sidebar button, the welcome
 // page's buttons, recent/pinned files and drag-and-drop.
-import { importEntryProjectFromDS4UAsset } from "@freewrite/core";
+import { deserialize, importEntryProjectFromDS4UAsset } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { toast } from "../../stores/feedbackStore";
 import { playUiSound } from "../audio/uiSounds";
+import { confirmReplaceProject } from "../project/replaceProject";
 import { openProjectFile } from "../storage/fileSystemAccess";
 import { flushQuickNotes } from "./quickNotes";
 import { recordProject, recordRecent, readRecent, type RecentFile } from "./recentFiles";
@@ -17,15 +18,18 @@ export function isAbort(e: unknown): boolean {
   return err?.name === "AbortError" || err?.message === "AbortError";
 }
 
-/** Loads file contents as the current project. Throws on a bad file. */
-export function loadFileContents(raw: string, name: string, handle: FileSystemFileHandle | null): void {
+/**
+ * Loads file contents as the current project, after asking about unsaved
+ * changes to the open one. Resolves false when that one stays. Throws on a bad file.
+ */
+export async function loadFileContents(raw: string, name: string, handle: FileSystemFileHandle | null): Promise<boolean> {
   const store = useProjectStore.getState();
   if (name.toLowerCase().endsWith(".asset")) {
     // A DS4U database opens as a new, unsaved Freewrite project; it goes
     // back to Unity with Export/Import > Download .asset.
     const { project, warnings } = importEntryProjectFromDS4UAsset(raw);
-    useProjectStore.setState({ project, isDirty: true, saveStatus: "unsaved", lastSaved: null, fileHandle: null, migrationWarnings: [] });
-    store.revalidate();
+    if (!(await confirmReplaceProject(name))) return false;
+    store.openUnsaved(project);
     if (warnings.length) toast(`Opened with ${warnings.length} warning(s): ${warnings[0]}`, "warning");
     void recordRecent({
       key: `asset:${name}`,
@@ -40,8 +44,11 @@ export function loadFileContents(raw: string, name: string, handle: FileSystemFi
         locations: project.locations?.length ?? 0,
       },
     });
-    return;
+    return true;
   }
+  // Checked before asking, so a bad file never costs a session or a save.
+  if (useProjectStore.getState().project) deserialize(raw);
+  if (!(await confirmReplaceProject(name))) return false;
   store.loadProject(raw);
   if (handle) {
     // Recorded by initRecentFiles when the handle lands.
@@ -50,6 +57,7 @@ export function loadFileContents(raw: string, name: string, handle: FileSystemFi
     const project = useProjectStore.getState().project;
     if (project) void recordProject(project, name, null, raw);
   }
+  return true;
 }
 
 function reportFailure(e: unknown): void {
@@ -63,7 +71,7 @@ export async function pickAndOpenFile(): Promise<void> {
   try {
     void flushQuickNotes(); // Done long before a file is picked.
     const { raw, handle, name } = await openProjectFile();
-    loadFileContents(raw, name, handle);
+    await loadFileContents(raw, name, handle);
   } catch (e) {
     reportFailure(e);
   }
@@ -74,7 +82,7 @@ export async function openRecentFile(entry: RecentFile): Promise<boolean> {
   try {
     await flushQuickNotes(); // It may be this very file.
     const { raw, handle, fromSnapshot } = await readRecent(entry);
-    loadFileContents(raw, entry.fileName, handle);
+    if (!(await loadFileContents(raw, entry.fileName, handle))) return false;
     playUiSound("open");
     if (fromSnapshot) toast(`Opened the copy of "${entry.fileName}" kept by this browser. Save it to write a file.`, "info");
     return true;
@@ -121,7 +129,7 @@ export async function openDroppedFile(dropped: ReturnType<typeof takeDroppedFile
     await flushQuickNotes();
     // Read through the handle: a File taken before a save can't be read after it.
     const current = handle ? await handle.getFile() : file;
-    loadFileContents(await current.text(), file.name, handle);
+    if (!(await loadFileContents(await current.text(), file.name, handle))) return false;
     playUiSound("open");
     return true;
   } catch (e) {

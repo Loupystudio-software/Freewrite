@@ -186,7 +186,7 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
       const localWs = `${res.secure ? "wss" : "ws"}://localhost:${res.port}`;
       setServerUrl(localWs);
       if (andConnect && status !== "connected") {
-        await collaborationManager.connect(roomName.trim() || "my-project", localWs, null, {
+        await collaborationManager.connect(roomName.trim() || "my-project", localWs, roomPassword || null, {
           hosting: true,
         });
       }
@@ -584,7 +584,7 @@ export function CollaborationModal({ onClose, prefill = null }: Props) {
                 </div>
                 <div>
                   <label className="text-fw-muted block mb-1">
-                    Room Password <span className="text-fw-muted/70">(if the host set one)</span>
+                    Room Password <span className="text-fw-muted/70">(needed to join; opening a new room sets it)</span>
                   </label>
                   <input
                     type="password"

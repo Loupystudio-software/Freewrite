@@ -4,6 +4,7 @@ import {
   initYDocFromProject,
   extractProjectFromYDoc,
   syncEntryToYDoc,
+  hasEntryInYDoc,
   removeEntryFromYDoc,
   syncLinkToYDoc,
   removeLinkFromYDoc,
@@ -25,6 +26,8 @@ import {
   syncPictureFilesToYDoc,
   syncConversationToYDoc,
   removeConversationFromYDoc,
+  upgradeYDocRecords,
+  textChange,
   type Project,
   type Entry,
   type Link,
@@ -41,7 +44,7 @@ import {
   type Conversation,
 } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
-import { toast } from "../../stores/feedbackStore";
+import { chooseAction, toast } from "../../stores/feedbackStore";
 import { APP_VERSION, versionMismatchWarning } from "../version/version";
 import { roleCan, roleCanEditFile, type Permission, type Role } from "./roles";
 import {
@@ -165,6 +168,29 @@ export const COLOR_PALETTE = [
   "#2dd4bf", // teal
 ];
 
+/** The object behind a project's texts, to tell whether two hold the same content. */
+const contentOf = (p: Project) => JSON.stringify([p.project.name, p.actors, p.items, p.variables, p.conversations, p.documents, p.locations, p.moodboards]);
+
+/**
+ * Notes where the caret is in the field being typed in. When someone else's
+ * letters land in the same field, the browser moves the caret to the end of
+ * it; the returned function puts it back once the field shows the new text.
+ */
+function keepCaret(): () => void {
+  const field = document.activeElement;
+  if (!(field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === "text"))) return () => {};
+  const { value, selectionStart, selectionEnd, selectionDirection } = field;
+  if (selectionStart === null || selectionEnd === null) return () => {};
+  // React shows a store change in a microtask queued before this one.
+  return () =>
+    queueMicrotask(() => {
+      if (document.activeElement !== field || field.value === value) return;
+      const { at, removed, inserted } = textChange(value, field.value);
+      const moved = (pos: number) => (pos <= at ? pos : pos >= at + removed ? pos + inserted.length - removed : at + inserted.length);
+      field.setSelectionRange(moved(selectionStart), moved(selectionEnd), selectionDirection ?? undefined);
+    });
+}
+
 class CollaborationManager {
   private doc: Y.Doc | null = null;
   private provider: HocuspocusProvider | null = null;
@@ -174,8 +200,29 @@ class CollaborationManager {
   private hasSynced = false;
   private autoSelectHandler: ((project: Project) => void) | null = null;
 
+  /** What happens to the room when this person opens another project during a session. */
+  private nextProject: "leave" | "share" = "leave";
+
+  /** Call right before opening another project during a session, to give it to the room. */
+  public shareNextProject(): void {
+    this.nextProject = "share";
+  }
+
+  /** The open project was replaced by another: never mix the two in the room. */
+  private projectReplaced(project: Project | null): void {
+    const share = this.nextProject === "share";
+    this.nextProject = "leave";
+    if (!this.doc) return;
+    if (share && project && this.hasSynced && this.can("files")) this.replaceRoomWith(project, this.doc);
+    else this.disconnect();
+  }
+
   constructor() {
     useProjectStore.subscribe((state, prevState) => {
+      if (state.loadId !== prevState.loadId) {
+        this.projectReplaced(state.project);
+        return;
+      }
       if (
         !this.doc ||
         !this.hasSynced ||
@@ -383,6 +430,7 @@ class CollaborationManager {
   }
 
   public setRoomPassword(password: string | null): void {
+    this.password = password;
     this.provider?.sendStateless(JSON.stringify({ t: "setPassword", password }));
   }
 
@@ -525,12 +573,15 @@ class CollaborationManager {
    * `hosting`: joining the server this app just started. The first time a room
    * is joined after starting, the open project replaces whatever the room held
    * from an earlier session; a host always brings their own project.
+   *
+   * `rejoin`: the open project is the room's own, so nothing is asked before
+   * the room's version replaces it.
    */
   public async connect(
     roomName: string,
     serverUrl = "ws://localhost:1234",
     password: string | null = null,
-    options: { hosting?: boolean } = {}
+    options: { hosting?: boolean; rejoin?: boolean } = {}
   ): Promise<void> {
     if (this.provider) {
       this.disconnect();
@@ -611,8 +662,7 @@ class CollaborationManager {
         this.disconnect();
       },
       onStateless: ({ payload }) => this.handleServerMessage(payload),
-      onSynced: () => {
-        this.hasSynced = true;
+      onSynced: async () => {
         const project = useProjectStore.getState().project;
         const projectMap = doc.getMap("project");
         const convsMap = doc.getMap("conversations");
@@ -633,6 +683,18 @@ class CollaborationManager {
 
         const replacing = replaceRoom && !!project;
         replaceRoom = false;
+        const firstSync = !this.hasSynced;
+        if (firstSync && hasRemoteData && !replacing && !options.rejoin) {
+          if (this.askingToJoin) return;
+          this.askingToJoin = true;
+          const join = await this.confirmJoin(roomName).finally(() => (this.askingToJoin = false));
+          if (this.provider !== provider) return;
+          if (!join) {
+            this.disconnect();
+            return;
+          }
+        }
+        this.hasSynced = true;
         if (replacing && project) {
           // Starting a server: the host's open project becomes the room,
           // replacing what an earlier session left under the same name.
@@ -641,9 +703,12 @@ class CollaborationManager {
         } else if (hasRemoteData) {
           // A room still on schema 1.0.0 is rewritten as DS4U entries. Every
           // client writes the same result, so it doesn't matter who goes first.
-          if (this.can("edit")) upgradeYDocToEntryModel(doc);
+          if (this.can("edit")) {
+            upgradeYDocToEntryModel(doc);
+            upgradeYDocRecords(doc, (fileId) => !this.canEditFile(fileId));
+          }
           // Remote room already has data -> replicate into local store
-          this.applyRemoteDocToStore(true);
+          this.applyRemoteDocToStore(true, "joined");
         } else if (project) {
           // Fresh empty room -> seed with local project
           initYDocFromProject(project, doc);
@@ -668,12 +733,37 @@ class CollaborationManager {
     doc.getMap("session").observe(() => this.notifyRoom());
 
     // Listen to Y.Doc changes
-    doc.on("update", (_update: Uint8Array, origin: unknown) => {
+    doc.on("update", (_update: Uint8Array, origin: unknown, _doc: Y.Doc, transaction: Y.Transaction) => {
       // Ignore local transactions or pre-sync partial frames
       if (origin === "local_client" || !this.hasSynced) return;
+      // Locks and session settings aren't part of the project.
+      const outside = new Set<unknown>([doc.getMap("locks"), doc.getMap("session")]);
+      if (Array.from(transaction.changed.keys()).every((type) => outside.has(type))) return;
       const hadNoProject = !useProjectStore.getState().project;
       this.applyRemoteDocToStore(hadNoProject);
     });
+  }
+
+  private askingToJoin = false;
+
+  /**
+   * The room holds a project, which takes the place of the one open here. Asks
+   * first when that one has changes that aren't saved. False to stay out.
+   */
+  private async confirmJoin(roomName: string): Promise<boolean> {
+    const { project, isDirty, saveToHandle } = useProjectStore.getState();
+    if (!project || !isDirty) return true;
+    const choice = await chooseAction({
+      title: "Save your project before joining?",
+      message: `The room "${roomName}" already has a project, which will replace "${project.project.name}" here. Your changes that haven't been saved will be lost if you join without saving.`,
+      confirmLabel: "Save and join",
+      alternateLabel: "Join without saving",
+      alternateDanger: true,
+    });
+    if (choice !== "confirm") return choice === "alternate";
+    await saveToHandle().catch(() => {}); // useAppFeedback reports the failure.
+    // Still dirty when the save failed or its picker was closed: stay out.
+    return !useProjectStore.getState().isDirty;
   }
 
   /** Overwrites the whole room with a project: files, globals, and locks on files it lacks. */
@@ -761,7 +851,7 @@ class CollaborationManager {
     const { roomId, serverUrl, password } = this;
     setTimeout(() => {
       this.resyncing = false;
-      if (this.roomId === roomId) void this.connect(roomId, serverUrl, password);
+      if (this.roomId === roomId) void this.connect(roomId, serverUrl, password, { rejoin: true });
     }, 50);
   }
 
@@ -779,7 +869,7 @@ class CollaborationManager {
       this.revertScheduled = true;
       queueMicrotask(() => {
         this.revertScheduled = false;
-        this.applyRemoteDocToStore();
+        this.applyRemoteDocToStore(false, "reverted");
         toast(
           fileId && this.isLocked(fileId) && this.can("edit")
             ? "That file is locked."
@@ -816,6 +906,7 @@ class CollaborationManager {
 
   public syncEntry(conversationId: string, entry: Entry): void {
     if (!this.doc || this.isApplyingRemoteUpdate || !this.guard("edit", conversationId)) return;
+    if (!hasEntryInYDoc(this.doc, conversationId, entry.id)) this.ownEntries.add(entry.id);
     syncEntryToYDoc(this.doc, conversationId, entry);
   }
 
@@ -928,8 +1019,13 @@ class CollaborationManager {
 
   // --- Internal Updates ---
 
-  private applyRemoteDocToStore(autoSelectIfNeeded = false): void {
+  /**
+   * Shows the room's project. `why` says where the change came from: someone's
+   * edit, joining the room, or a refused local change being undone.
+   */
+  private applyRemoteDocToStore(autoSelectIfNeeded = false, why: "edited" | "joined" | "reverted" = "edited"): void {
     if (!this.doc) return;
+    let renumber: Project | null = null;
     try {
       this.isApplyingRemoteUpdate = true;
       this.lastRemoteChangeAt = performance.now();
@@ -944,18 +1040,68 @@ class CollaborationManager {
         remoteProject.relationshipGraphs.length > 0;
 
       if (hasData) {
+        const local = useProjectStore.getState();
+        const another = local.project?.project.id !== remoteProject.project.id;
+        const restoreCaret = keepCaret();
         useProjectStore.setState({
           project: remoteProject,
-          isDirty: false,
-          saveStatus: "saved",
+          ...(another
+            ? // Someone else's project: it must never be saved over the file open here before.
+              { fileHandle: null, lastSaved: null, isDirty: false, saveStatus: "unsaved" as const }
+            : why === "reverted" || (why === "joined" && local.project && contentOf(local.project) === contentOf(remoteProject))
+              ? {}
+              : // Changes made by others aren't in the file on this computer yet.
+                { isDirty: true, saveStatus: "unsaved" as const }),
         });
+        restoreCaret();
         useProjectStore.getState().scheduleRevalidate();
-        if (autoSelectIfNeeded && this.autoSelectHandler) {
+        if (another && why === "edited" && local.project) {
+          toast(`The room now holds another project: "${remoteProject.project.name}".`, "info");
+        }
+        if ((autoSelectIfNeeded || another) && this.autoSelectHandler) {
           this.autoSelectHandler(remoteProject);
         }
+        renumber = remoteProject;
       }
     } finally {
       this.isApplyingRemoteUpdate = false;
+    }
+    if (renumber && this.ownEntries.size) this.renumberOwnEntries(renumber);
+  }
+
+  /** Entries this person added in this session, whose number someone else may have picked too. */
+  private ownEntries = new Set<string>();
+
+  /**
+   * Two people adding an entry at the same moment both take the next number.
+   * The one with the higher id gives it up; only the person who added an entry
+   * renumbers it, so nobody does it twice.
+   */
+  private renumberOwnEntries(project: Project): void {
+    for (const conv of project.conversations) {
+      if (!conv.entries.some((e) => this.ownEntries.has(e.id)) || !this.canEditFile(conv.id)) continue;
+      const keeper = new Map<number, string>();
+      let highest = 0;
+      for (const e of conv.entries) {
+        if (typeof e.externalId !== "number") continue;
+        highest = Math.max(highest, e.externalId);
+        const first = keeper.get(e.externalId);
+        if (first === undefined || e.id < first) {
+          keeper.set(e.externalId, e.id);
+        }
+      }
+      for (const e of conv.entries) {
+        if (!this.ownEntries.has(e.id) || typeof e.externalId !== "number" || keeper.get(e.externalId) === e.id) continue;
+        const externalId = ++highest;
+        queueMicrotask(() => {
+          const now = useProjectStore.getState().project?.conversations.find((c) => c.id === conv.id);
+          const current = now?.entries.find((x) => x.id === e.id);
+          if (!now || !current || current.externalId !== e.externalId) return;
+          const renumbered = { ...current, externalId };
+          useProjectStore.getState().updateConversation(conv.id, { entries: now.entries.map((x) => (x.id === e.id ? renumbered : x)) });
+          this.syncEntry(conv.id, renumbered);
+        });
+      }
     }
   }
 

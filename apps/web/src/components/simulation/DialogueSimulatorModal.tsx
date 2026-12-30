@@ -26,11 +26,14 @@ import {
   PencilLine,
   Image as ImageIcon,
   Languages,
+  AlertTriangle,
 } from "lucide-react";
 import { languageLabel, useProjectLanguages, useShownLanguage } from "../../stores/translationStore";
 import { SimulatorWatches } from "./SimulatorWatches";
 import { ActorPortrait } from "./ActorPortrait";
 import { PortraitFolderBar } from "./PortraitFolderBar";
+import { useConversationStore } from "../../stores/conversationStore";
+import { NumberInput } from "../fields/NumberInput";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { RichSegments } from "../richtext/RichTextPreview";
 import { parsePlayedText, sliceVisible, visibleLength } from "../../features/richtext/richText";
@@ -355,6 +358,37 @@ export function DialogueSimulatorModal({ conversation, project: original, onClos
           </div>
         )}
 
+        {/* Scripts and conditions that failed: without this they'd just do nothing. */}
+        {!!simState?.issues.length && (
+          <div role="alert" className="bg-fw-error/10 border-b border-fw-error/40 px-4 py-2 text-xs text-fw-error shrink-0 max-h-28 overflow-y-auto space-y-1">
+            {simState.issues.map((issue) => (
+              <div key={`${issue.kind}:${issue.entryId}:${issue.message}`} className="flex items-start gap-2">
+                <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                <span className="min-w-0 break-words">
+                  <span className="font-semibold">
+                    {issue.kind === "script" ? "Script failed" : "Condition failed, so the entry was skipped"}
+                    {issue.entryNumber !== null ? ` (entry ${issue.entryNumber}` : " (entry"}
+                    {issue.conversationId !== conversation.id
+                      ? ` of “${project.conversations.find((c) => c.id === issue.conversationId)?.title ?? ""}”`
+                      : ""}
+                    ):
+                  </span>{" "}
+                  <span className="font-mono">{issue.message}</span>{" "}
+                  <button
+                    onClick={() => {
+                      useConversationStore.getState().focusNode(issue.conversationId, issue.entryId);
+                      onClose();
+                    }}
+                    className="underline hover:text-fw-text transition-colors"
+                  >
+                    Show entry
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Simulator Body */}
         <div className="flex-1 flex overflow-hidden">
           {/* Main Stage: Dialogue Feed & Controls */}
@@ -645,12 +679,9 @@ export function DialogueSimulatorModal({ conversation, project: original, onClos
                             {String(currentVal)}
                           </button>
                         ) : v.type === "number" ? (
-                          <input
-                            type="number"
+                          <NumberInput
                             value={Number(currentVal)}
-                            onChange={(e) =>
-                              handleVariableChange(v.name, Number(e.target.value))
-                            }
+                            onChange={(value) => handleVariableChange(v.name, value)}
                             className="w-16 bg-fw-panel border border-fw-border rounded px-1.5 py-0.5 text-[11px] font-mono text-fw-text text-right"
                           />
                         ) : (

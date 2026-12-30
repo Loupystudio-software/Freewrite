@@ -21,7 +21,8 @@ const { captureEmbed } = require("./embedCapture.cjs");
 // Website link cards in Markdown (issue #107).
 const { fetchLinkPreview, createLinkPreviewCache } = require("./linkPreview.cjs");
 // Secure (WSS) hosting: certificate checks and an https listener (issue #17).
-const { loadCertificate, listenSecure, CertificateError } = require("../../server/src/secureHosting.ts");
+const { loadRoom, storeRoom } = require("../../server/src/roomFiles.ts");
+const { loadCertificate, listenPlain, listenSecure, CertificateError } = require("../../server/src/secureHosting.ts");
 
 // Replaced at build time by build.cjs (scripts/version.cjs).
 const FREEWRITE_VERSION = typeof __FREEWRITE_VERSION__ === "string" ? __FREEWRITE_VERSION__ : "unknown";
@@ -254,36 +255,21 @@ async function startCollabServer(requestedPort, options = {}) {
       await policy.onRequest(data);
     },
     async onLoadDocument(data) {
-      const safeName = data.documentName.replace(/[^a-zA-Z0-9_-]/g, "_");
-      const filePath = path.join(dataDir, `${safeName}.ydoc`);
-      if (fs.existsSync(filePath)) {
-        try {
-          const buffer = fs.readFileSync(filePath);
-          Y.applyUpdate(data.document, new Uint8Array(buffer));
-        } catch (err) {
-          console.error(`Failed to load ${safeName}:`, err);
-        }
-      }
+      loadRoom(Y, dataDir, data.documentName, data.document);
       return data.document;
     },
     async onStoreDocument(data) {
-      const safeName = data.documentName.replace(/[^a-zA-Z0-9_-]/g, "_");
-      const filePath = path.join(dataDir, `${safeName}.ydoc`);
-      try {
-        const update = Y.encodeStateAsUpdate(data.document);
-        fs.writeFileSync(filePath, Buffer.from(update));
-      } catch (err) {
-        console.error(`Failed to store ${safeName}:`, err);
-      }
+      storeRoom(Y, dataDir, data.documentName, data.document);
     },
   });
 
   probeToken = crypto.randomBytes(16).toString("hex");
+  // A port that can't be opened comes back as the error the dialog shows.
   if (tls) {
     await listenSecure(server, { port, cert: tls.cert, key: tls.key });
     collabTls = { info: tls.info, fingerprint: electronFingerprint(tls.cert) };
   } else {
-    await server.listen();
+    await listenPlain(server, port);
     collabTls = null;
   }
   collabServer = server;

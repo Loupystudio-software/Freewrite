@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { guardProjectFiles } from "../../features/collaboration/fileAccess";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
+import { confirmReplaceProject } from "../../features/project/replaceProject";
 import { useProjectStore } from "../../stores/projectStore";
 import { useModalSound } from "../../features/audio/useModalSound";
 
@@ -16,9 +17,9 @@ export function NewProjectDialog({ onClose }: Props) {
   const [author, setAuthor] = useState(() => collaborationManager.getLocalUser().name);
   const [error, setError] = useState("");
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!name.trim()) { setError("Project name is required."); return; }
-    if (!guardProjectFiles("new")) return;
+    if (!guardProjectFiles("new") || !(await confirmReplaceProject(name.trim()))) return;
     createProject(name.trim(), author.trim());
     onClose();
   };
@@ -34,7 +35,7 @@ export function NewProjectDialog({ onClose }: Props) {
               className="w-full bg-fw-bg border border-fw-border rounded-sm px-3 py-1.5 text-sm text-fw-text focus:outline-none focus:border-fw-accent"
               value={name}
               onChange={(e) => { setName(e.target.value); setError(""); }}
-              onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); if (e.key === "Escape") onClose(); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleCreate(); } if (e.key === "Escape") onClose(); }}
               autoFocus
             />
             {error && <p className="text-xs text-fw-error mt-1">{error}</p>}
@@ -46,7 +47,7 @@ export function NewProjectDialog({ onClose }: Props) {
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
               placeholder="Optional"
-              onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); if (e.key === "Escape") onClose(); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleCreate(); } if (e.key === "Escape") onClose(); }}
             />
           </div>
         </div>
@@ -58,7 +59,7 @@ export function NewProjectDialog({ onClose }: Props) {
             Cancel
           </button>
           <button
-            onClick={handleCreate}
+            onClick={() => void handleCreate()}
             className="px-3 py-1.5 text-xs bg-fw-accent text-white rounded-sm hover:bg-fw-accent-hover transition-colors"
           >
             Create

@@ -160,6 +160,20 @@ const value = (record, title) => record.fields.find((f) => f.title === title)?.v
     assert.equal(core.getTranslation(e.fields, textOf("entry", e, ""), "de").outdated, true);
   });
 
+  run("two people typing in the same translation keep every letter", () => {
+    const p = load();
+    const { id } = spoken(p);
+    const conv = p.conversations[0].id;
+    const { a, b, sync } = room(p);
+    core.syncEntryToYDoc(a, conv, translate("entry", inDoc(a, id), "", "fr", "Bonjour"));
+    sync();
+    core.syncEntryToYDoc(a, conv, translate("entry", inDoc(a, id), "", "fr", "Oh, Bonjour"));
+    core.syncEntryToYDoc(b, conv, translate("entry", inDoc(b, id), "", "fr", "Bonjour!"));
+    sync();
+    assert.equal(value(inDoc(a, id), "fr"), "Oh, Bonjour!");
+    assert.equal(value(inDoc(b, id), "fr"), "Oh, Bonjour!");
+  });
+
   run("a removed translation stays removed, and can be written again", () => {
     const p = load();
     const { id } = spoken(p);

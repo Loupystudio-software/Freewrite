@@ -33,6 +33,7 @@ import { previewVoice } from "../../features/audio/typingVoice";
 import { clearWallpaper, setWallpaperFile, useBackdropStore } from "../../features/backdrop/backdrop";
 import { toast } from "../../stores/feedbackStore";
 import { saveHideTitleBar, useWindowChrome } from "../../features/window/windowChrome";
+import { canUseProjectFiles } from "../../features/collaboration/fileAccess";
 import { useProjectStore } from "../../stores/projectStore";
 import {
   collaborationManager,
@@ -426,7 +427,7 @@ function LocalTab() {
 
 /** Restarts the desktop app to apply window settings, once nothing is unsaved. */
 function restartForWindowSettings() {
-  if (useProjectStore.getState().isDirty) {
+  if (useProjectStore.getState().isDirty && canUseProjectFiles()) {
     toast("Save your project first, then restart.", "error");
     return;
   }

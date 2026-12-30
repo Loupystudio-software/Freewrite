@@ -143,36 +143,62 @@ interface UpdateEffects {
   touchesSession: boolean;
 }
 
-/** Replays an update on a copy of the room to see what it would change. */
-function analyzeUpdate(Y: YModule, current: YType.Doc, update: Uint8Array): UpdateEffects {
-  const effects: UpdateEffects = {
-    touchedFiles: new Set(),
-    deletedFiles: new Set(),
-    touchesLocks: false,
-    touchesSession: false,
-  };
-  const copy = new Y.Doc();
-  Y.applyUpdate(copy, Y.encodeStateAsUpdate(current));
-  for (const root of FILE_ROOTS) {
-    const map = copy.getMap(root);
-    map.observeDeep((events) => {
-      for (const event of events) {
-        if (event.target === map) {
-          event.changes.keys.forEach((change, key) => {
-            effects.touchedFiles.add(`${root}:${key}`);
-            if (change.action === "delete") effects.deletedFiles.add(`${root}:${key}`);
-          });
-        } else if (typeof event.path[0] === "string") {
-          effects.touchedFiles.add(`${root}:${event.path[0]}`);
-        }
-      }
+/**
+ * Tells what updates would change, by replaying them on a copy of the room.
+ * The copy is kept up to date rather than made again for every update, which
+ * takes longer than a keystroke on a big project. It holds a refused update
+ * the room doesn't, so it is dropped then (refused()).
+ */
+class UpdateAnalyzer {
+  private copy: YType.Doc | null = null;
+  private effects = UpdateAnalyzer.none();
+
+  constructor(private Y: YModule, private room: YType.Doc) {
+    room.on("update", (update: Uint8Array) => {
+      if (this.copy) Y.applyUpdate(this.copy, update);
     });
+    room.on("destroy", () => this.refused());
   }
-  copy.getMap("locks").observeDeep(() => (effects.touchesLocks = true));
-  copy.getMap("session").observeDeep(() => (effects.touchesSession = true));
-  Y.applyUpdate(copy, update);
-  copy.destroy();
-  return effects;
+
+  private static none(): UpdateEffects {
+    return { touchedFiles: new Set(), deletedFiles: new Set(), touchesLocks: false, touchesSession: false };
+  }
+
+  private makeCopy(): YType.Doc {
+    const copy = new this.Y.Doc();
+    this.Y.applyUpdate(copy, this.Y.encodeStateAsUpdate(this.room));
+    for (const root of FILE_ROOTS) {
+      const map = copy.getMap(root);
+      map.observeDeep((events) => {
+        for (const event of events) {
+          if (event.target === map) {
+            event.changes.keys.forEach((change, key) => {
+              this.effects.touchedFiles.add(`${root}:${key}`);
+              if (change.action === "delete") this.effects.deletedFiles.add(`${root}:${key}`);
+            });
+          } else if (typeof event.path[0] === "string") {
+            this.effects.touchedFiles.add(`${root}:${event.path[0]}`);
+          }
+        }
+      });
+    }
+    copy.getMap("locks").observeDeep(() => (this.effects.touchesLocks = true));
+    copy.getMap("session").observeDeep(() => (this.effects.touchesSession = true));
+    return copy;
+  }
+
+  analyze(update: Uint8Array): UpdateEffects {
+    this.copy ??= this.makeCopy();
+    this.effects = UpdateAnalyzer.none();
+    this.Y.applyUpdate(this.copy, update);
+    return this.effects;
+  }
+
+  /** The room did not take the last analyzed update. */
+  refused(): void {
+    this.copy?.destroy();
+    this.copy = null;
+  }
 }
 
 /** Why an update from this role is not allowed, or null if it is. */
@@ -211,6 +237,13 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max
 export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): Partial<Extension> {
   const rooms = new Map<string, RoomState>();
   const serverVersion = options.version || "unknown";
+
+  const analyzers = new WeakMap<YType.Doc, UpdateAnalyzer>();
+  const analyzerOf = (doc: YType.Doc) => {
+    let analyzer = analyzers.get(doc);
+    if (!analyzer) analyzers.set(doc, (analyzer = new UpdateAnalyzer(Y, doc)));
+    return analyzer;
+  };
 
   const roomInfo = (room: RoomState, ctx: ConnectionContext) =>
     JSON.stringify({
@@ -321,11 +354,12 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
 
       let room = rooms.get(data.documentName);
       if (!room) {
-        // The first person to open a room becomes its host.
+        // The first person to open a room becomes its host, and the
+        // password they came with (if any) is the room's.
         room = {
           hostUserId: userId,
           hostKey,
-          password: null,
+          password: str(token.password, 128) || null,
           defaultRole: "writer",
           roles: new Map(),
           names: new Map(),
@@ -336,7 +370,7 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
 
       // Host identity needs the secret key the host's app generated, not just the id.
       const isHost = userId === room.hostUserId && !!hostKey && hostKey === room.hostKey;
-      if (!isHost && room.password !== null && token.password !== room.password) {
+      if (!isHost && room.password !== null && str(token.password, 128) !== room.password) {
         throw new Error("Wrong room password");
       }
 
@@ -365,9 +399,16 @@ export function createRoomPolicy(Y: YModule, options: RoomPolicyOptions = {}): P
       }
       if (!update) return;
 
-      const effects = analyzeUpdate(Y, data.document, update);
-      const reason = violation(effects, ctx.role, lockedFiles(data.document));
+      const analyzer = analyzerOf(data.document);
+      let reason: string | null;
+      try {
+        reason = violation(analyzer.analyze(update), ctx.role, lockedFiles(data.document));
+      } catch (err) {
+        analyzer.refused();
+        throw err;
+      }
       if (!reason) return;
+      analyzer.refused();
 
       // Drop just this message: Hocuspocus skips updates from read-only
       // connections, and applies the message right after this hook resolves,

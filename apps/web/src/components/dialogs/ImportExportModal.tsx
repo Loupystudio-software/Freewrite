@@ -10,6 +10,7 @@ import {
   validateProject,
   type Project,
 } from "@freewrite/core";
+import { confirmReplaceProject } from "../../features/project/replaceProject";
 import { useProjectStore } from "../../stores/projectStore";
 import { downloadProjectFile } from "../../features/storage/fileSystemAccess";
 import {
@@ -135,16 +136,12 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
     reader.readAsText(file);
   };
 
-  const handleConfirmImport = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleConfirmImport = async (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!importedPreview || !guardProjectFiles("import", e.currentTarget)) return;
-    // Set project in Zustand store
-    useProjectStore.setState({
-      project: importedPreview.project,
-      isDirty: false,
-      saveStatus: "saved",
-      lastSaved: new Date(),
-    });
-    useProjectStore.getState().revalidate();
+    const { project: imported } = importedPreview;
+    if (!(await confirmReplaceProject(imported.project.name || "the import"))) return;
+    // A new project without a file: saving asks where, and never overwrites the one that was open.
+    useProjectStore.getState().openUnsaved(imported);
     onClose();
   };
 
