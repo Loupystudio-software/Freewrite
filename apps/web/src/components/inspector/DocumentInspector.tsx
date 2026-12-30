@@ -165,7 +165,7 @@ export function DocumentInspector({ document }: DocumentInspectorProps) {
       <hr className="border-fw-border" />
 
       {/* Custom Fields (Articy Template Properties) */}
-      <CustomFieldsEditor fields={document.fields} onChange={(fields) => updateDocument(document.id, { fields })} remote={remoteFields} />
+      <CustomFieldsEditor kind="document" fields={document.fields} onChange={(fields) => updateDocument(document.id, { fields })} remote={remoteFields} />
     </div>
   );
 }

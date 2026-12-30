@@ -1,7 +1,8 @@
 import React from "react";
 import { FileText, Plus, Trash2 } from "lucide-react";
-import { CustomFieldTypeSchema, type CustomField, type CustomFieldType } from "@freewrite/core";
+import { CustomFieldTypeSchema, presetField, presetsFor, type CustomField, type CustomFieldType, type FieldOwnerKind } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
+import { useFieldPresets } from "../../features/fields/fieldPresets";
 import type { FieldEditor } from "../../features/presence/presence";
 import { RemoteField } from "../presence/RemoteField";
 import { EntityPicker } from "../naming/EntityPicker";
@@ -43,7 +44,8 @@ function EntityValue({ field, onChange }: { field: CustomField; onChange: (value
   );
 }
 
-function FieldValue({ field, onChange }: { field: CustomField; onChange: (value: string) => void }) {
+/** The control that fits a field's type. */
+export function FieldValue({ field, onChange, placeholder = "Value" }: { field: CustomField; onChange: (value: string) => void; placeholder?: string }) {
   const label = `Value of ${field.title}`;
   switch (field.type) {
     case "Boolean":
@@ -73,7 +75,7 @@ function FieldValue({ field, onChange }: { field: CustomField; onChange: (value:
           aria-invalid={bad || undefined}
           title={bad ? "This is not a number. DS4U reads it as 0." : undefined}
           value={field.value}
-          placeholder={field.type === "Files" ? "[file.png;other.png]" : "Value"}
+          placeholder={field.type === "Files" ? "[file.png;other.png]" : placeholder}
           onChange={(e) => onChange(e.target.value)}
           className={`w-full ${box}${bad ? " !border-red-500" : ""}`}
         />
@@ -84,6 +86,8 @@ function FieldValue({ field, onChange }: { field: CustomField; onChange: (value:
 
 interface CustomFieldsEditorProps {
   fields: CustomField[] | undefined;
+  /** What has the fields, to offer the project's presets for it. */
+  kind: FieldOwnerKind;
   onChange: (fields: CustomField[]) => void;
   /** Fields edited somewhere else (relationships). They keep their place in the list. */
   hide?: (field: CustomField) => boolean;
@@ -95,8 +99,9 @@ interface CustomFieldsEditorProps {
 }
 
 /** The custom fields of any asset: name, DS4U type, and a control that fits the type. */
-export function CustomFieldsEditor({ fields: given, onChange, hide, wide, empty, remote }: CustomFieldsEditorProps) {
+export function CustomFieldsEditor({ fields: given, kind, onChange, hide, wide, empty, remote }: CustomFieldsEditorProps) {
   const fields = given ?? [];
+  const presets = presetsFor(useFieldPresets(), kind, fields);
   const patch = (index: number, p: Partial<CustomField>) => onChange(fields.map((f, i) => (i === index ? { ...f, ...p } : f)));
   const setType = (index: number, type: CustomFieldType) => {
     const value = type === "Boolean" ? (isTrue(fields[index].value) ? "True" : "False") : fields[index].value;
@@ -119,6 +124,21 @@ export function CustomFieldsEditor({ fields: given, onChange, hide, wide, empty,
           <Plus size={10} /> Add field
         </button>
       </div>
+      {presets.length > 0 && (
+        <div className="flex flex-wrap gap-1 mb-2">
+          {presets.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onChange([...fields, presetField(p)])}
+              title={`Add the ${p.title} field`}
+              className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 border border-dashed border-fw-border rounded text-fw-muted hover:text-fw-text hover:border-fw-accent transition-colors"
+            >
+              <Plus size={9} /> {p.title}
+            </button>
+          ))}
+        </div>
+      )}
       {shown.length === 0 ? (
         <div className="text-[11px] text-fw-muted py-1.5 px-2 italic bg-fw-bg/40 rounded border border-dashed border-fw-border">
           {empty ?? "No custom fields."}

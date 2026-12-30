@@ -11,6 +11,7 @@ import { NewDocumentDialog } from "../dialogs/NewDocumentDialog";
 import { NewLocationDialog } from "../dialogs/NewLocationDialog";
 import { VariablesModal } from "../dialogs/VariablesModal";
 import { ScriptingSettingsModal } from "../dialogs/ScriptingSettingsModal";
+import { TranslationWindow } from "../translation/TranslationWindow";
 import { LanguagesModal } from "../translation/LanguagesModal";
 import { useTranslationStore } from "../../stores/translationStore";
 import { ActorsModal } from "../dialogs/ActorsModal";
@@ -139,7 +140,8 @@ export function AppShell() {
     setShowVariablesModal(type === "variable");
     setShowScriptingModal(type === "luaFunction" || type === "sequencerCommand" || type === "sequenceShortcut");
   }, [dialogFocus]);
-  const languagesOpen = useTranslationStore((s) => s.windowOpen);
+  const languagesOpen = useTranslationStore((s) => s.languagesOpen);
+  const translationOpen = useTranslationStore((s) => s.tableOpen);
   // Another project: forget the search.
   const projectId = useProjectStore((s) => s.project?.project.id);
   useEffect(() => useSearchStore.getState().reset(), [projectId]);
@@ -248,7 +250,7 @@ export function AppShell() {
         onNewProject={() => setShowNewProject(true)}
         onOpenActors={() => setShowActorsModal(true)}
         onOpenQuests={() => setShowQuestsModal(true)}
-        onOpenLanguages={() => useTranslationStore.getState().setWindowOpen(true)}
+        onOpenTranslation={() => useTranslationStore.getState().setTableOpen(true)}
         onOpenVariables={() => setShowVariablesModal(true)}
         onOpenScripting={() => setShowScriptingModal(true)}
         onOpenSimulator={() => setShowSimulatorModal(true)}
@@ -330,8 +332,9 @@ export function AppShell() {
         />
       )}
 
-      {/* Last, so it opens over the actor and quest windows. */}
-      {hasProject && languagesOpen && <LanguagesModal onClose={() => useTranslationStore.getState().setWindowOpen(false)} />}
+      {hasProject && translationOpen && <TranslationWindow />}
+      {/* Last, so it opens over the windows that lead to it. */}
+      {hasProject && languagesOpen && <LanguagesModal onClose={() => useTranslationStore.getState().setLanguagesOpen(false)} />}
 
       {hasProject && searchActive && !searchOpen && <SearchBar />}
       {hasProject && searchOpen && <SearchWindow />}

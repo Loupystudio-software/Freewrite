@@ -1,3 +1,4 @@
+import { newRecordFields } from "../features/fields/fieldPresets";
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
 import type {
@@ -101,7 +102,7 @@ export const useLocationStore = create<LocationStoreState>((set, get) => ({
       color: "#60a5fa",
       backgroundColor: "#14161b",
       elements: [],
-      fields: [],
+      fields: newRecordFields("location"),
       metadata: {},
     };
     useProjectStore.getState().addLocation(newLoc);

@@ -55,6 +55,8 @@ interface ProjectState {
   updateLuaSettings: (patch: Partial<Project["lua"]>) => void;
   /** Third-party sequencer packs, custom sequencer commands and shortcuts. */
   updateSequencerSettings: (patch: Partial<Project["sequencer"]>) => void;
+  /** Custom fields offered where fields are added. */
+  updateFieldPresets: (presets: Project["fieldPresets"]) => void;
   /** Languages the project is translated into (issue #194). */
   updateLocalization: (patch: Partial<Project["localization"]>) => void;
   addActor: (actor: Actor) => void;
@@ -303,6 +305,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const current = project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] };
     const updated: Project = { ...project, sequencer: { ...current, ...patch } };
     set({ project: updated, isDirty: true, saveStatus: "unsaved" });
+  },
+
+  updateFieldPresets: (fieldPresets) => {
+    const { project } = get();
+    if (project) set({ project: { ...project, fieldPresets }, isDirty: true, saveStatus: "unsaved" });
   },
 
   updateLocalization: (patch) => {

@@ -1,3 +1,4 @@
+import { newRecordFields } from "../../features/fields/fieldPresets";
 import { v4 as uuidv4 } from "uuid";
 import type { Conversation, Entry, Link, Project } from "@freewrite/core";
 import { findActorByName } from "../../features/naming/actorNames";
@@ -74,7 +75,7 @@ export function convertSectionToConversation(
     links,
     notes: [],
     frames: [],
-    fields: [],
+    fields: newRecordFields("conversation"),
     metadata: {},
   };
 }

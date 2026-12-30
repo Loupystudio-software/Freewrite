@@ -8,8 +8,12 @@ interface TranslationState {
   setLanguage: (code: string | null) => void;
   /** Shows a language if the project has it (a search result in a translation). */
   showLanguage: (code: string) => void;
-  windowOpen: boolean;
-  setWindowOpen: (open: boolean) => void;
+  /** The translation window: every text of the project. */
+  tableOpen: boolean;
+  setTableOpen: (open: boolean) => void;
+  /** The list of languages. */
+  languagesOpen: boolean;
+  setLanguagesOpen: (open: boolean) => void;
 }
 
 export const useTranslationStore = create<TranslationState>((set) => ({
@@ -18,8 +22,10 @@ export const useTranslationStore = create<TranslationState>((set) => ({
   showLanguage: (code) => {
     if (useProjectStore.getState().project?.localization?.languages.some((l) => l.code === code)) set({ language: code });
   },
-  windowOpen: false,
-  setWindowOpen: (windowOpen) => set({ windowOpen }),
+  tableOpen: false,
+  setTableOpen: (tableOpen) => set({ tableOpen }),
+  languagesOpen: false,
+  setLanguagesOpen: (languagesOpen) => set({ languagesOpen }),
 }));
 
 const NONE: ProjectLanguage[] = [];

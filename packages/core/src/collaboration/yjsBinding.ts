@@ -47,6 +47,7 @@ export function initYDocFromProject(project: Project, existingDoc?: Y.Doc): Y.Do
     rootMetaMap.set("exportSettings", project.metadata.exportSettings ?? {});
     rootMetaMap.set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
     rootMetaMap.set("relationshipStyles", project.relationshipStyles ?? []);
+    rootMetaMap.set("fieldPresets", project.fieldPresets ?? []);
     rootMetaMap.set("localization", project.localization ?? { mainLanguage: "", languages: [] });
     // Every record below is written whole, translations included.
     clearTranslations(doc);
@@ -347,6 +348,7 @@ export function extractProjectFromYDoc(doc: Y.Doc): Project {
     relationshipGraphs,
     relationshipStyles: (rootMetaMap.get("relationshipStyles") as RelationshipStyle[]) || [],
     lua: (rootMetaMap.get("lua") as Project["lua"]) || { customFunctions: [], enabledPacks: [] },
+    fieldPresets: (rootMetaMap.get("fieldPresets") as Project["fieldPresets"]) || [],
     localization: (rootMetaMap.get("localization") as Project["localization"]) || { mainLanguage: "", languages: [] },
     sequencer: (rootMetaMap.get("sequencer") as Project["sequencer"]) || { enabledPacks: [], customCommands: [], shortcuts: [] },
     metadata: {
@@ -632,6 +634,7 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
     writeShared(settings, "exportSettings", project.metadata.exportSettings ?? {});
     writeShared(settings, "sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
     writeShared(settings, "relationshipStyles", project.relationshipStyles ?? []);
+    writeShared(settings, "fieldPresets", project.fieldPresets ?? []);
     writeShared(settings, "localization", project.localization ?? { mainLanguage: "", languages: [] });
 
     writeRecords(doc, doc.getMap("actors"), project.actors);
