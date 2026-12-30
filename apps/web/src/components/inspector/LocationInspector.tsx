@@ -1,13 +1,13 @@
 import React from "react";
-import { Plus, Trash2, ExternalLink } from "lucide-react";
+import { Trash2, ExternalLink } from "lucide-react";
 import type {
-  CustomField,
   Location,
   LocationElement,
   LocationLinkedEntityType,
   Project,
 } from "@freewrite/core";
 import { useLocationStore } from "../../stores/locationStore";
+import { CustomFieldsEditor } from "../fields/CustomFieldsEditor";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { DEFAULT_MAP_BACKGROUNDS } from "../../features/theme/themes";
@@ -247,26 +247,6 @@ export function LocationInspector({
   }
 
   // Location Properties (when no element is selected)
-  const handleAddField = () => {
-    const nextFields: CustomField[] = [
-      ...(location.fields || []),
-      { title: "New Field", type: "Text", value: "" },
-    ];
-    updateLocation(location.id, { fields: nextFields });
-  };
-
-  const handleUpdateField = (idx: number, patch: Partial<CustomField>) => {
-    const nextFields = (location.fields || []).map((f, i) =>
-      i === idx ? { ...f, ...patch } : f
-    );
-    updateLocation(location.id, { fields: nextFields });
-  };
-
-  const handleRemoveField = (idx: number) => {
-    const nextFields = (location.fields || []).filter((_, i) => i !== idx);
-    updateLocation(location.id, { fields: nextFields });
-  };
-
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
       <div>
@@ -360,51 +340,7 @@ export function LocationInspector({
       <hr className="border-fw-border" />
 
       {/* Custom Fields */}
-      <div>
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="text-fw-muted font-semibold uppercase text-[10px] tracking-wider">
-            Custom Fields
-          </span>
-          <button
-            onClick={handleAddField}
-            className="text-fw-accent hover:text-fw-accent-hover flex items-center gap-0.5 text-[11px]"
-          >
-            <Plus size={12} /> Add
-          </button>
-        </div>
-        <div className="space-y-2">
-          {(location.fields || []).map((field, idx) => (
-            <div
-              key={idx}
-              className="p-2 bg-fw-bg border border-fw-border rounded-sm space-y-1.5"
-            >
-              <div className="flex items-center gap-1">
-                <input
-                  value={field.title}
-                  onChange={(e) =>
-                    handleUpdateField(idx, { title: e.target.value })
-                  }
-                  className="flex-1 bg-fw-panel border border-fw-border rounded-sm px-1.5 py-0.5 text-[11px] text-fw-text focus:outline-none"
-                />
-                <button
-                  onClick={() => handleRemoveField(idx)}
-                  className="text-fw-muted hover:text-fw-error p-0.5"
-                >
-                  <Trash2 size={11} />
-                </button>
-              </div>
-              <input
-                value={field.value}
-                onChange={(e) =>
-                  handleUpdateField(idx, { value: e.target.value })
-                }
-                className="w-full bg-fw-panel border border-fw-border rounded-sm px-1.5 py-0.5 text-[11px] text-fw-text focus:outline-none"
-                placeholder="Value..."
-              />
-            </div>
-          ))}
-        </div>
-      </div>
+      <CustomFieldsEditor fields={location.fields} onChange={(fields) => updateLocation(location.id, { fields })} />
     </div>
   );
 }

@@ -5,10 +5,9 @@ import {
   type Item,
   type ItemQuestState,
   ItemQuestStateEnum,
-  type CustomField,
-  type CustomFieldType,
   isRelationshipField,
 } from "@freewrite/core";
+import { CustomFieldsEditor } from "../fields/CustomFieldsEditor";
 import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEditor";
 import { useRelationshipStore, PROJECT_GRAPH_ID } from "../../stores/relationshipStore";
 import { INDENT, PathTree } from "../naming/PathTree";
@@ -21,7 +20,6 @@ import {
   Trash2,
   X,
   Search,
-  FileText,
   CheckCircle,
   Network,
 } from "lucide-react";
@@ -97,28 +95,6 @@ export function QuestsModal({ onClose, focus }: Props) {
         setSelectedItemId(remaining.length > 0 ? remaining[0].id : null);
       }
     });
-  };
-
-  const handleAddField = () => {
-    if (!selectedItem) return;
-    const newFields = [
-      ...(selectedItem.fields || []),
-      { title: "New Field", type: "Text" as CustomFieldType, value: "" },
-    ];
-    updateItem(selectedItem.id, { fields: newFields });
-  };
-
-  const handleUpdateField = (index: number, patch: Partial<CustomField>) => {
-    if (!selectedItem) return;
-    const updated = [...(selectedItem.fields || [])];
-    updated[index] = { ...updated[index], ...patch };
-    updateItem(selectedItem.id, { fields: updated });
-  };
-
-  const handleDeleteField = (index: number) => {
-    if (!selectedItem) return;
-    const updated = (selectedItem.fields || []).filter((_, i) => i !== index);
-    updateItem(selectedItem.id, { fields: updated });
   };
 
   return (
@@ -383,74 +359,13 @@ export function QuestsModal({ onClose, focus }: Props) {
                 </div>
 
                 <div className="pt-2 border-t border-fw-border">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-semibold text-fw-muted uppercase tracking-wider flex items-center gap-1.5">
-                      <FileText size={13} />
-                      Custom Fields (DS4U)
-                    </span>
-                    <button
-                      onClick={handleAddField}
-                      className="flex items-center gap-1 text-[11px] px-2 py-0.5 bg-fw-panel border border-fw-border rounded hover:bg-fw-bg text-fw-accent transition-colors"
-                    >
-                      <Plus size={11} />
-                      Add Field
-                    </button>
-                  </div>
-
-                  {(!selectedItem.fields || selectedItem.fields.every(isRelationshipField)) ? (
-                    <div className="text-[11px] text-fw-muted py-2 italic bg-fw-panel/40 px-3 rounded border border-dashed border-fw-border">
-                      No custom fields. Click "Add Field" to attach custom quest trackers or item stats.
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {selectedItem.fields.map((f, idx) => isRelationshipField(f) ? null : (
-                        <div
-                          key={idx}
-                          className="flex items-center gap-2 p-1.5 bg-fw-panel border border-fw-border rounded"
-                        >
-                          <input
-                            type="text"
-                            value={f.title}
-                            placeholder="Field Name"
-                            onChange={(e) =>
-                              handleUpdateField(idx, { title: e.target.value })
-                            }
-                            className="flex-1 bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs focus:outline-none focus:border-fw-accent"
-                          />
-                          <select
-                            value={f.type}
-                            onChange={(e) =>
-                              handleUpdateField(idx, {
-                                type: e.target.value as CustomFieldType,
-                              })
-                            }
-                            className="bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs focus:outline-none focus:border-fw-accent"
-                          >
-                            <option value="Text">Text</option>
-                            <option value="Number">Number</option>
-                            <option value="Boolean">Boolean</option>
-                            <option value="Files">Files</option>
-                          </select>
-                          <input
-                            type="text"
-                            value={f.value}
-                            placeholder="Value"
-                            onChange={(e) =>
-                              handleUpdateField(idx, { value: e.target.value })
-                            }
-                            className="flex-1 bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs focus:outline-none focus:border-fw-accent font-mono"
-                          />
-                          <button
-                            onClick={() => handleDeleteField(idx)}
-                            className="p-1 text-fw-muted hover:text-red-400 transition-colors"
-                            title="Remove field"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <CustomFieldsEditor
+                    wide
+                    fields={selectedItem.fields}
+                    hide={isRelationshipField}
+                    onChange={(fields) => updateItem(selectedItem.id, { fields })}
+                    empty="No custom fields yet. Add quest trackers or item stats."
+                  />
                 </div>
               </div>
             )}

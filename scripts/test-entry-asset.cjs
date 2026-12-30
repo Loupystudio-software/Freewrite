@@ -71,11 +71,11 @@ test("maps entries, groups, Passthrough, scripts and links", () => {
   assert.strictEqual(e1.dialogueText, "Ahoy! Have you seen my lantern?");
   assert.strictEqual(e1.actorId, project.actors[1].id);
   assert.match(e1.conditions, /CurrentQuestState\("Find the Lantern"\) == "active"/);
-  // The entry Title is kept but not shown; a Localization field is shown as text.
+  // The entry Title is kept but not shown; translations keep their type.
   assert.ok(!e1.fields.some((f) => f.title === "Title"));
   assert.deepStrictEqual(e1.fields.find((f) => f.title === "Dialogue Text fr"), {
     title: "Dialogue Text fr",
-    type: "Text",
+    type: "Localization",
     value: "Ohé ! Avez-vous vu ma lanterne ?",
   });
   const e3 = byExt(rheaConv, 3);
@@ -209,5 +209,22 @@ for (const extra of (process.env.DS4U_ASSET || "").split(path.delimiter).filter(
     assert.strictEqual(exportEntryProjectToDS4UAsset(reload(res.project)).content, text);
   });
 }
+
+test("every custom field type survives, translations as Localization (#194)", () => {
+  const { project } = importEntryProjectFromDS4UAsset(fixture);
+  const all = core.CustomFieldTypeSchema.options.map((type) => ({ title: type === "Localization" ? "fr" : `My ${type}`, type, value: "1" }));
+  const conv = project.conversations[0];
+  const start = conv.entries.find((e) => e.kind === "start");
+  const owners = (p) => [p.actors[0], p.items[0], p.locations[0], p.conversations[0], p.conversations[0].entries.find((e) => e.id === start.id || e.kind === "start")];
+  for (const o of owners(project)) o.fields = [...o.fields, ...all];
+  const { content } = exportEntryProjectToDS4UAsset(project);
+  assert.ok(/title: fr\n\s+value: 1\n\s+type: 4\n\s+typeString: CustomFieldType_Localization/.test(content));
+  const back = importEntryProjectFromDS4UAsset(content).project;
+  for (const o of owners(back)) for (const f of all) assert.deepStrictEqual(o.fields.find((x) => x.title === f.title), f);
+
+  // Files saved before the Localization type existed hold translations as Text.
+  for (const o of owners(back)) o.fields = o.fields.map((f) => (f.type === "Localization" ? { ...f, type: "Text" } : f));
+  assert.strictEqual(exportEntryProjectToDS4UAsset(back).content, content);
+});
 
 console.log(`${passed} passed`);

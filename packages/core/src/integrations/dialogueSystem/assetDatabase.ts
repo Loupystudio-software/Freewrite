@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import type { Actor } from "../../models/actor.js";
-import type { CustomField, CustomFieldType } from "../../models/customField.js";
+import { CustomFieldTypeSchema, type CustomField, type CustomFieldType } from "../../models/customField.js";
 import type { Item } from "../../models/item.js";
 import { ItemQuestStateEnum } from "../../models/item.js";
 import { LocationSchema, type Location } from "../../models/location.js";
@@ -54,7 +54,7 @@ export const DS4U_DATABASE_SCRIPT_GUID = "935899b62f48ae5498594680ed17d133";
 
 /** DS4U FieldType enum. */
 const FIELD_TYPES = ["Text", "Number", "Boolean", "Files", "Localization", "Actor", "Item", "Location", "Custom"] as const;
-const FREEWRITE_FIELD_TYPES = new Set<string>(["Text", "Number", "Boolean", "Files", "Actor", "Item", "Location"]);
+const FREEWRITE_FIELD_TYPES = new Set<string>(CustomFieldTypeSchema.options);
 
 interface DSField {
   title: string;
@@ -557,7 +557,7 @@ interface OwnedField {
   type: number;
 }
 
-const DS_TYPE_OF: Record<CustomFieldType, number> = { Text: 0, Number: 1, Boolean: 2, Files: 3, Actor: 5, Item: 6, Location: 7 };
+const DS_TYPE_OF: Record<CustomFieldType, number> = { Text: 0, Number: 1, Boolean: 2, Files: 3, Localization: 4, Actor: 5, Item: 6, Location: 7 };
 
 /**
  * A record's field list: Freewrite's values in the order the record had,
@@ -580,9 +580,10 @@ function writeFields(owned: Record<string, OwnedField | undefined>, custom: Cust
   };
   const pushCustom = (c: CustomField) => {
     const t = meta?.fieldTypes[c.title] ?? template.find((x) => x.title === c.title);
-    // Keep the original type (Localization, a custom drawer...) while the
+    // Keep the original type (a custom drawer...) while the
     // field still has the Freewrite type it was read as.
-    const keep = t && freewriteType(t.type) === c.type;
+    // Projects saved before Freewrite knew Localization hold those as Text.
+    const keep = t && (freewriteType(t.type) === c.type || (freewriteType(t.type) === "Localization" && c.type === "Text"));
     out.push({
       title: c.title,
       value: c.value,
