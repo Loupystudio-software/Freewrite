@@ -46,10 +46,35 @@ function entryFields(node: Entry): Record<string, boolean | number | string> {
   return out;
 }
 
+/** How long one script or condition may run before it counts as an endless loop. */
+const MAX_RUN_MS = 2000;
+/** Lua instructions between two looks at the clock. */
+const CLOCK_EVERY = 10_000;
+
 export class DS4ULuaRuntime {
   private L: any;
   private alerts: string[] = [];
   private functionErrors: string[] = [];
+  private deadline = 0;
+
+  /**
+   * Runs Lua code, with its result or error message left on the stack. Code
+   * that doesn't end is stopped with an error: it runs on the page's only
+   * thread, so an endless loop would freeze the app and lose unsaved work.
+   */
+  private run(code: string): number {
+    this.deadline = Date.now() + MAX_RUN_MS;
+    const stop = (L: any) => {
+      if (Date.now() < this.deadline) return;
+      // From here on every instruction fails, so a pcall() in the script can't keep the loop going.
+      lua.lua_sethook(L, stop, lua.LUA_MASKCOUNT, 1);
+      lauxlib.luaL_error(L, to_luastring(`stopped after ${MAX_RUN_MS / 1000} seconds (endless loop?)`));
+    };
+    lua.lua_sethook(this.L, stop, lua.LUA_MASKCOUNT, CLOCK_EVERY);
+    const status = lauxlib.luaL_dostring(this.L, to_luastring(code));
+    lua.lua_sethook(this.L, null, 0, 0);
+    return status;
+  }
 
   /** Custom or pack functions whose simulator code failed to load. */
   public getFunctionErrors(): string[] {
@@ -306,7 +331,7 @@ export class DS4ULuaRuntime {
     for (const fn of projectLuaFunctions(project?.lua)) {
       const stub = simulatorStub(fn);
       if (!stub) continue;
-      const status = lauxlib.luaL_dostring(this.L, to_luastring(stub));
+      const status = this.run(stub);
       if (status !== 0) {
         const err = to_jsstring(lua.lua_tostring(this.L, -1));
         lua.lua_pop(this.L, 1);
@@ -566,7 +591,7 @@ export class DS4ULuaRuntime {
     }
 
     const wrapped = `return (${condition.trim()})`;
-    const status = lauxlib.luaL_dostring(this.L, to_luastring(wrapped));
+    const status = this.run(wrapped);
 
     if (status !== 0) {
       const err = to_jsstring(lua.lua_tostring(this.L, -1));
@@ -597,7 +622,7 @@ export class DS4ULuaRuntime {
     // Clear alert buffer before script
     this.runRawScript("__fw_alerts = {}");
 
-    const status = lauxlib.luaL_dostring(this.L, to_luastring(scriptCode.trim()));
+    const status = this.run(scriptCode.trim());
     if (status !== 0) {
       const err = to_jsstring(lua.lua_tostring(this.L, -1));
       lua.lua_pop(this.L, 1);
@@ -652,11 +677,11 @@ export class DS4ULuaRuntime {
 
     let trimmed = code.trim();
     // Try evaluating as expression first if it doesn't contain statement keywords
-    let status = lauxlib.luaL_dostring(this.L, to_luastring(`return (${trimmed})`));
+    let status = this.run(`return (${trimmed})`);
     if (status !== 0) {
       // Pop error from expression attempt and try as raw statement
       lua.lua_pop(this.L, 1);
-      status = lauxlib.luaL_dostring(this.L, to_luastring(trimmed));
+      status = this.run(trimmed);
     }
 
     if (status !== 0) {
@@ -739,7 +764,7 @@ export class DS4ULuaRuntime {
   }
 
   private runRawScript(script: string): void {
-    const status = lauxlib.luaL_dostring(this.L, to_luastring(script));
+    const status = this.run(script);
     if (status !== 0) {
       const err = to_jsstring(lua.lua_tostring(this.L, -1));
       lua.lua_pop(this.L, 1);

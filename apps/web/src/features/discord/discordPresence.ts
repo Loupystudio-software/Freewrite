@@ -122,14 +122,12 @@ async function joinFromDiscord(secret: string): Promise<void> {
     useDiscordStore.setState({ pending: target });
     return;
   }
-  const dirty = useProjectStore.getState().isDirty;
   const inRoom = cm.status !== "disconnected";
   const ok = await confirmAction({
     title: `Join "${target.room}"?`,
     message: [
       "You were invited from Discord.",
       inRoom ? "You will leave the room you're in." : "",
-      dirty ? "Your open project has unsaved changes: save it first if you want to keep them." : "",
     ]
       .filter(Boolean)
       .join(" "),

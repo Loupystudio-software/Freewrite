@@ -7,6 +7,7 @@ import {
   isRelationshipField,
   translatableTexts,
   translationTitles,
+  countReferencesTo,
 } from "@freewrite/core";
 import { LanguageSwitch } from "../translation/LanguageSwitch";
 import { TranslationField } from "../translation/TranslationField";
@@ -31,6 +32,7 @@ import {
   Network,
 } from "lucide-react";
 import { confirmAction } from "../../stores/feedbackStore";
+import { deleteActor } from "../../features/project/deleteEntity";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { useShallow } from "zustand/react/shallow";
@@ -54,8 +56,8 @@ const PRESET_COLORS = [
 
 export function ActorsModal({ onClose, focus }: Props) {
   useModalSound();
-  const { project, addActor, updateActor, removeActor } = useProjectStore(
-    useShallow((s) => ({ project: s.project, addActor: s.addActor, updateActor: s.updateActor, removeActor: s.removeActor }))
+  const { project, addActor, updateActor } = useProjectStore(
+    useShallow((s) => ({ project: s.project, addActor: s.addActor, updateActor: s.updateActor }))
   );
   const actors = project?.actors || [];
 
@@ -100,14 +102,17 @@ export function ActorsModal({ onClose, focus }: Props) {
   };
 
   const handleDeleteActor = (id: string, name: string) => {
+    const uses = project ? countReferencesTo(project, "actor", id) : 0;
     void confirmAction({
       title: "Delete actor?",
-      message: `"${name}" will be removed from the project.`,
+      message: `"${name}" will be removed from the project.${
+        uses ? ` It is used in ${uses} ${uses === 1 ? "place" : "places"}: its lines go to their conversation's actor.` : ""
+      }`,
       confirmLabel: "Delete",
       danger: true,
     }).then((ok) => {
       if (!ok) return;
-      removeActor(id);
+      deleteActor(id);
       playUiSound("delete");
       if (selectedActorId === id) {
         const remaining = actors.filter((a) => a.id !== id);

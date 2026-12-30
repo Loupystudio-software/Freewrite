@@ -63,6 +63,19 @@ export function validateProject(project: Project): ValidationResult {
   for (const i of project.items ?? []) checkFields(i.fields, `"${i.name}"`, i.id, "item");
   for (const l of project.locations ?? []) checkFields(l.fields, `"${l.name}"`, l.id, "location");
 
+  // Speakers and places that were deleted.
+  const locationIds = new Set((project.locations ?? []).map((l) => l.id));
+  const checkRefs = (r: { actorId?: string | null; conversantId?: string | null; locationId?: string | null }, owner: string, entityId: string, entityType: string) => {
+    if ([r.actorId, r.conversantId].some((id) => id && !actorIds.has(id)))
+      warnings.push({ code: "MISSING_ACTOR", message: `${owner} uses an actor that no longer exists.`, entityId, entityType });
+    if (r.locationId && !locationIds.has(r.locationId))
+      warnings.push({ code: "MISSING_LOCATION", message: `${owner} uses a location that no longer exists.`, entityId, entityType });
+  };
+  for (const l of project.locations ?? []) {
+    if (l.parentId && !locationIds.has(l.parentId))
+      warnings.push({ code: "MISSING_LOCATION", message: `"${l.name}" is inside a location that no longer exists.`, entityId: l.id, entityType: "location" });
+  }
+
   // Conversation checks
   const convIds = new Set<string>();
   const entriesByConv = new Map(project.conversations.map((c) => [c.id, new Set(c.entries.map((e) => e.id))] as const));
@@ -86,6 +99,7 @@ export function validateProject(project: Project): ValidationResult {
       warnings.push({ code: "EMPTY_CONVERSATION_TITLE", message: "A conversation has no title.", entityId: conv.id, entityType: "conversation" });
     }
     checkFields(conv.fields, `"${conv.title}"`, conv.id, "conversation");
+    checkRefs(conv, `"${conv.title}"`, conv.id, "conversation");
 
     const starts = conv.entries.filter((e) => e.kind === "start");
     if (starts.length === 0) {
@@ -95,11 +109,20 @@ export function validateProject(project: Project): ValidationResult {
     }
 
     const entryIds = new Set<string>();
+    const numbers = new Set<number>();
     for (const entry of conv.entries) {
       if (entryIds.has(entry.id)) {
         errors.push({ code: "DUPLICATE_NODE_ID", message: `Duplicate entry ID ${entry.id} in conversation "${conv.title}"`, entityId: entry.id, entityType: "node" });
       }
       entryIds.add(entry.id);
+      checkRefs(entry, `An entry in "${conv.title}"`, entry.id, "node");
+      if (typeof entry.externalId === "number") {
+        // Dialogue System for Unity finds entries by number: links would lead to the wrong one.
+        if (numbers.has(entry.externalId)) {
+          errors.push({ code: "DUPLICATE_ENTRY_NUMBER", message: `Two entries in "${conv.title}" have the number ${entry.externalId}.`, entityId: entry.id, entityType: "node" });
+        }
+        numbers.add(entry.externalId);
+      }
       checkFields(entry.fields, `an entry in "${conv.title}"`, entry.id, "node");
       if (entry.kind === "entry" && isEmptyEntry(entry)) {
         warnings.push({ code: "EMPTY_DIALOGUE_TEXT", message: `An entry in "${conv.title}" has no text, sequence or script.`, entityId: entry.id, entityType: "node" });

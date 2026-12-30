@@ -4,7 +4,8 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createRoomPolicy } from "./roomPolicy.js";
-import { CertificateError, listenSecure, loadCertificate } from "./secureHosting.js";
+import { loadRoom, storeRoom } from "./roomFiles.js";
+import { CertificateError, listenPlain, listenSecure, loadCertificate } from "./secureHosting.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,25 +33,11 @@ export const server = Server.configure({
   // Roles, room password, file locks and host-only session settings.
   ...createRoomPolicy(Y, { version: VERSION }),
   async onLoadDocument(data: { documentName: string; document: Y.Doc }) {
-    const filePath = path.join(DATA_DIR, `${data.documentName}.ydoc`);
-    if (fs.existsSync(filePath)) {
-      try {
-        const buffer = fs.readFileSync(filePath);
-        Y.applyUpdate(data.document, new Uint8Array(buffer));
-      } catch (err) {
-        console.error(`Failed to load persisted document ${data.documentName}:`, err);
-      }
-    }
+    loadRoom(Y, DATA_DIR, data.documentName, data.document);
     return data.document;
   },
   async onStoreDocument(data: { documentName: string; document: Y.Doc }) {
-    const filePath = path.join(DATA_DIR, `${data.documentName}.ydoc`);
-    try {
-      const update = Y.encodeStateAsUpdate(data.document);
-      fs.writeFileSync(filePath, Buffer.from(update));
-    } catch (err) {
-      console.error(`Failed to store persisted document ${data.documentName}:`, err);
-    }
+    storeRoom(Y, DATA_DIR, data.documentName, data.document);
   },
 });
 
@@ -76,7 +63,11 @@ if (TLS_CERT || TLS_KEY) {
     process.exit(1);
   }
 } else {
-  server.listen().then(() => {
+  try {
+    await listenPlain(server, PORT);
     console.log(`[Freewrite Server ${VERSION}] Hocuspocus collaboration server listening on ws://localhost:${PORT}`);
-  });
+  } catch (err) {
+    console.error(`[Freewrite Server] Could not start: ${(err as Error).message}`);
+    process.exit(1);
+  }
 }

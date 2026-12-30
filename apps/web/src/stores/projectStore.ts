@@ -17,6 +17,7 @@ import {
   type RelationshipGraph,
   type RelationshipStyle,
   type ValidationResult,
+  withoutReferencesTo,
 } from "@freewrite/core";
 import {
   saveProjectFile,
@@ -30,6 +31,8 @@ export type SaveStatus = "saved" | "saving" | "unsaved" | "failed" | "none";
 
 interface ProjectState {
   project: Project | null;
+  /** Goes up each time another project takes the place of the open one. */
+  loadId: number;
   isDirty: boolean;
   saveStatus: SaveStatus;
   lastSaved: Date | null;
@@ -39,6 +42,8 @@ interface ProjectState {
 
   createProject: (name: string, author?: string) => void;
   loadProject: (raw: string) => void;
+  /** Opens a project that was never saved as a Freewrite file (an import): unsaved, without a file. */
+  openUnsaved: (project: Project) => void;
   updateProjectMeta: (patch: Partial<Project["project"]>) => void;
   addConversation: (conversation: Conversation) => void;
   updateConversation: (id: string, patch: Partial<Conversation>) => void;
@@ -56,7 +61,8 @@ interface ProjectState {
   updateLocalization: (patch: Partial<Project["localization"]>) => void;
   addActor: (actor: Actor) => void;
   updateActor: (id: string, patch: Partial<Actor>) => void;
-  removeActor: (id: string) => void;
+  /** Also clears what pointed at the actor, in the files `canChange` allows. */
+  removeActor: (id: string, canChange?: (fileId: string) => boolean) => void;
   /** Stores a picture for an actor in the project (see core assets/actorPictures). */
   setPictureFile: (key: string, file: PictureFiles[string]) => void;
   /** Drops stored pictures no actor uses any more. */
@@ -69,7 +75,8 @@ interface ProjectState {
   removeDocument: (id: string) => void;
   addLocation: (location: Location) => void;
   updateLocation: (id: string, patch: Partial<Location>) => void;
-  removeLocation: (id: string) => void;
+  /** Also clears what pointed at the location, in the files `canChange` allows. */
+  removeLocation: (id: string, canChange?: (fileId: string) => boolean) => void;
   /**
    * Replaces the moodboard list. Moodboards play no part in validation, so
    * this skips it: drawing calls it on every stroke.
@@ -112,8 +119,61 @@ function scheduleValidation(): void {
   }, VALIDATE_DELAY_MS);
 }
 
+let lastSave: Promise<void> = Promise.resolve();
+/** One save at a time, so an older one can't finish last and overwrite a newer one. */
+function queueSave(asNewFile: boolean): Promise<void> {
+  const run = lastSave.then(() => save(asNewFile));
+  lastSave = run.catch(() => {});
+  return run;
+}
+
+async function save(asNewFile: boolean): Promise<void> {
+  const { getState: get, setState: set } = useProjectStore;
+  const { project, loadId, fileHandle, saveStatus: before } = get();
+  if (!project) return;
+  set({ saveStatus: "saving" });
+  // What the user did while the file was being written must not be marked as saved.
+  const settle = (status: SaveStatus) => {
+    const now = get();
+    if (now.loadId !== loadId || !now.project) return;
+    if (now.project === project) set({ saveStatus: status });
+    else set({ saveStatus: "unsaved", isDirty: true });
+  };
+  try {
+    const content = serialize(project);
+    let handle = asNewFile ? null : fileHandle;
+    if (handle) {
+      await saveProjectFile(handle, content);
+    } else if (hasFSA()) {
+      handle = await saveProjectFileAs(content, projectFileName(project));
+      if (!handle) {
+        settle(before === "saving" ? "unsaved" : before); // The picker was closed.
+        return;
+      }
+    } else {
+      // Firefox and Safari can't write to a file: a download is their save.
+      downloadProjectFile(content, projectFileName(project));
+    }
+    cacheProject(project.project.id, content).catch(console.error);
+    const now = get();
+    // Another project was opened or this one closed meanwhile: its state isn't ours to change.
+    if (now.loadId !== loadId || !now.project) return;
+    const upToDate = now.project === project;
+    set({
+      fileHandle: handle ?? now.fileHandle,
+      lastSaved: new Date(),
+      isDirty: !upToDate,
+      saveStatus: upToDate ? "saved" : "unsaved",
+    });
+  } catch (e) {
+    if (get().loadId === loadId && get().project) set({ saveStatus: "failed" });
+    throw e;
+  }
+}
+
 export const useProjectStore = create<ProjectState>((set, get) => ({
   project: null,
+  loadId: 0,
   isDirty: false,
   saveStatus: "none",
   lastSaved: null,
@@ -129,6 +189,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     cacheProject(project.project.id, content).catch(console.error);
     set({
       project,
+      loadId: get().loadId + 1,
       isDirty: false,
       saveStatus: "unsaved",
       lastSaved: null,
@@ -145,6 +206,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       const validationResult = validateProject(project);
       set({
         project,
+        loadId: get().loadId + 1,
         isDirty: false,
         saveStatus: "saved",
         lastSaved: new Date(),
@@ -156,6 +218,20 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       set({ saveStatus: "failed" });
       throw e;
     }
+  },
+
+  openUnsaved: (project) => {
+    cancelValidation();
+    set({
+      project,
+      loadId: get().loadId + 1,
+      isDirty: true,
+      saveStatus: "unsaved",
+      lastSaved: null,
+      fileHandle: null,
+      validationResult: validateProject(project),
+      migrationWarnings: [],
+    });
   },
 
   updateProjectMeta: (patch) => {
@@ -289,13 +365,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     scheduleValidation();
   },
 
-  removeActor: (id) => {
+  removeActor: (id, canChange) => {
     const { project } = get();
     if (!project) return;
-    const updated: Project = {
-      ...project,
-      actors: project.actors.filter((a) => a.id !== id),
-    };
+    const cleaned = withoutReferencesTo(project, "actor", id, canChange);
+    const updated: Project = { ...cleaned, actors: cleaned.actors.filter((a) => a.id !== id) };
     updated.pictureFiles = pruneUnusedPictures(project.pictureFiles ?? {}, updated.actors);
     set({ project: updated, isDirty: true, saveStatus: "unsaved" });
     scheduleValidation();
@@ -410,13 +484,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     scheduleValidation();
   },
 
-  removeLocation: (id) => {
+  removeLocation: (id, canChange) => {
     const { project } = get();
     if (!project) return;
-    const updated: Project = {
-      ...project,
-      locations: (project.locations || []).filter((loc) => loc.id !== id),
-    };
+    const cleaned = withoutReferencesTo(project, "location", id, canChange);
+    const updated: Project = { ...cleaned, locations: cleaned.locations.filter((loc) => loc.id !== id) };
     set({ project: updated, isDirty: true, saveStatus: "unsaved" });
     scheduleValidation();
   },
@@ -453,55 +525,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   markDirty: () => set({ isDirty: true, saveStatus: "unsaved" }),
 
-  saveToHandle: async () => {
-    const { project, fileHandle } = get();
-    if (!project) return;
-    set({ saveStatus: "saving" });
-    try {
-      const content = serialize(project);
-      if (fileHandle) {
-        await saveProjectFile(fileHandle, content);
-      } else {
-        const handle = await saveProjectFileAs(content, projectFileName(project));
-        if (handle) {
-          await cacheProject(project.project.id, content);
-          set({ fileHandle: handle, saveStatus: "saved", lastSaved: new Date(), isDirty: false });
-          return;
-        }
-        set({ saveStatus: "unsaved" });
-        return;
-      }
-      await cacheProject(project.project.id, content);
-      set({ saveStatus: "saved", lastSaved: new Date(), isDirty: false });
-    } catch (e) {
-      set({ saveStatus: "failed" });
-      throw e;
-    }
-  },
+  saveToHandle: () => queueSave(false),
 
-  saveAs: async () => {
-    const { project } = get();
-    if (!project) return;
-    set({ saveStatus: "saving" });
-    try {
-      const content = serialize(project);
-      if (hasFSA()) {
-        const handle = await saveProjectFileAs(content, projectFileName(project));
-        if (handle) {
-          await cacheProject(project.project.id, content);
-          set({ fileHandle: handle, saveStatus: "saved", lastSaved: new Date(), isDirty: false });
-        } else {
-          set({ saveStatus: "unsaved" });
-        }
-      } else {
-        downloadProjectFile(content, projectFileName(project));
-        set({ saveStatus: "saved", lastSaved: new Date(), isDirty: false });
-      }
-    } catch (e) {
-      set({ saveStatus: "failed" });
-      throw e;
-    }
-  },
+  saveAs: () => queueSave(true),
 
   downloadProject: () => {
     const { project } = get();
