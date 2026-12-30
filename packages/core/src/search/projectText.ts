@@ -59,6 +59,8 @@ export interface ProjectText {
   target: TextTarget;
   /** How many earlier texts of the same owner are identical, in the order the editor shows them. */
   twin: number;
+  /** Language code, for a translation: the editor only shows it while that language is picked. */
+  language?: string;
 }
 
 export function collectProjectTexts(project: Project): ProjectText[] {
@@ -67,17 +69,22 @@ export function collectProjectTexts(project: Project): ProjectText[] {
   /** Adds the texts of one owner (an entry, a section, an actor...). */
   const owner = (file: ProjectText["file"], id: string, target: TextTarget) => {
     const seen = new Map<string, number>();
-    const add = (kind: SearchKind, name: string, where: string, text: string | null | undefined) => {
+    const add = (kind: SearchKind, name: string, where: string, text: string | null | undefined, language?: string) => {
       if (!text) return;
       const twin = seen.get(text) ?? 0;
       seen.set(text, twin + 1);
-      out.push({ key: `${file.id}/${id}/${name}`, kind, file, where, text, target, twin });
+      out.push({ key: `${file.id}/${id}/${name}`, kind, file, where, text, target, twin, ...(language ? { language } : {}) });
     };
     const fields = (list: CustomField[] | undefined, prefix: string) =>
       (list ?? []).forEach((f, i) => {
         if (isRelationshipField(f)) {
           // Stored as "Actor:3|Sister|75": only the style is something a person wrote.
           add("field", `field${i}`, `${prefix}Relationship`, parseRelationshipValue(f.value)?.style);
+          return;
+        }
+        if (f.type === "Localization") {
+          // Its name is only the original's plus the language.
+          add("field", `field${i}`, prefix + f.title, f.value, f.title.split(" ").pop());
           return;
         }
         add("field", `field${i}.title`, `${prefix}Field name`, f.title);

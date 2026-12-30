@@ -19,6 +19,8 @@ export const CustomFieldSchema = z.object({
   title: NameSchema,
   type: CustomFieldTypeSchema.default("Text"),
   value: z.string().default(""),
+  /** For a translation: the original text it was written for, to notice when that changes. Not exported. */
+  source: z.string().optional(),
 });
 
 export type CustomField = z.infer<typeof CustomFieldSchema>;

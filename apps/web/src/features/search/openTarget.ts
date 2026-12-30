@@ -5,9 +5,11 @@ import { useLocationStore } from "../../stores/locationStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { useRelationshipStore } from "../../stores/relationshipStore";
 import { useSearchStore } from "../../stores/searchStore";
+import { useTranslationStore } from "../../stores/translationStore";
 
 /** Opens the place a text lives in, and selects what holds it. */
-export function openTarget(target: TextTarget): void {
+export function openTarget(target: TextTarget, language?: string): void {
+  if (language) useTranslationStore.getState().showLanguage(language);
   // Closes the dialogs a previous jump opened; AppShell opens the target's own.
   useSearchStore.getState().set({ dialogFocus: { target } });
   const conversations = useConversationStore.getState();

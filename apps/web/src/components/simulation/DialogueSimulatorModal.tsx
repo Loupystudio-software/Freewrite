@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import type { Conversation, Project } from "@freewrite/core";
 import {
+  localizeProject,
   EntrySimulationEngine,
   type EntrySimulationInput,
   type EntrySimulationState,
@@ -24,7 +25,9 @@ import {
   Film,
   PencilLine,
   Image as ImageIcon,
+  Languages,
 } from "lucide-react";
+import { languageLabel, useProjectLanguages, useShownLanguage } from "../../stores/translationStore";
 import { SimulatorWatches } from "./SimulatorWatches";
 import { ActorPortrait } from "./ActorPortrait";
 import { PortraitFolderBar } from "./PortraitFolderBar";
@@ -141,8 +144,12 @@ interface Props {
   onClose: () => void;
 }
 
-export function DialogueSimulatorModal({ conversation, project, onClose }: Props) {
+export function DialogueSimulatorModal({ conversation, project: original, onClose }: Props) {
   useModalSound();
+  const languages = useProjectLanguages();
+  // Starts in the language being translated.
+  const [language, setLanguage] = useState<string | null>(useShownLanguage()?.code ?? null);
+  const project = useMemo(() => localizeProject(original, language), [original, language]);
   const showPortraits = useSettingsStore((s) => s.simulatorPortraits);
   const togglePortraits = useSettingsStore((s) => s.toggleSimulatorPortraits);
   const [engine, setEngine] = useState<EntrySimulationEngine | null>(null);
@@ -171,7 +178,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
 
   useEffect(() => {
     initSimulation();
-  }, [conversation.id]);
+  }, [conversation.id, language]);
 
   useEffect(() => {
     historyEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -280,6 +287,28 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
           </div>
 
           <div className="flex items-center gap-2">
+            {languages.length > 0 && (
+              <label className="flex items-center gap-1.5 text-xs text-fw-muted" title="Play in this language. Lines without a translation show the original.">
+                <Languages size={12} />
+                <select
+                  aria-label="Language to play in"
+                  value={language ?? ""}
+                  onChange={(e) => {
+                    setLanguage(e.target.value || null);
+                    // Space should go back to "Continue".
+                    e.currentTarget.blur();
+                  }}
+                  className="bg-fw-bg border border-fw-border rounded px-2 py-1 text-xs text-fw-text focus:outline-none focus:border-fw-accent"
+                >
+                  <option value="">{original.localization?.mainLanguage || "Original"}</option>
+                  {languages.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {languageLabel(l)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button
               onClick={(e) => {
                 togglePortraits();

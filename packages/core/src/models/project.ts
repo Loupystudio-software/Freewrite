@@ -8,6 +8,7 @@ import { LocationSchema } from "./location.js";
 import { MoodboardSchema } from "./moodboard.js";
 import { RelationshipGraphSchema, RelationshipStyleSchema } from "./relationship.js";
 import { LuaSettingsSchema } from "./luaSettings.js";
+import { LocalizationSettingsSchema } from "./localizationSettings.js";
 import { SequencerSettingsSchema } from "./sequencerSettings.js";
 
 /** What every schema version shares: project info, database and settings. */
@@ -38,6 +39,8 @@ export const ProjectBaseSchema = z.object({
   lua: LuaSettingsSchema.default({}),
   /** Third-party sequencer packs, custom commands and shortcuts. */
   sequencer: SequencerSettingsSchema.default({}),
+  /** The languages the project is translated into (issue #194). */
+  localization: LocalizationSettingsSchema.default({}),
   metadata: z.object({
     applicationVersion: z.string(),
     exportSettings: z.record(z.unknown()).default({}),

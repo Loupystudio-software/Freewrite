@@ -11,6 +11,8 @@ import { NewDocumentDialog } from "../dialogs/NewDocumentDialog";
 import { NewLocationDialog } from "../dialogs/NewLocationDialog";
 import { VariablesModal } from "../dialogs/VariablesModal";
 import { ScriptingSettingsModal } from "../dialogs/ScriptingSettingsModal";
+import { LanguagesModal } from "../translation/LanguagesModal";
+import { useTranslationStore } from "../../stores/translationStore";
 import { ActorsModal } from "../dialogs/ActorsModal";
 import { QuestsModal } from "../dialogs/QuestsModal";
 import { DialogueSimulatorModal } from "../simulation/DialogueSimulatorModal";
@@ -137,6 +139,7 @@ export function AppShell() {
     setShowVariablesModal(type === "variable");
     setShowScriptingModal(type === "luaFunction" || type === "sequencerCommand" || type === "sequenceShortcut");
   }, [dialogFocus]);
+  const languagesOpen = useTranslationStore((s) => s.windowOpen);
   // Another project: forget the search.
   const projectId = useProjectStore((s) => s.project?.project.id);
   useEffect(() => useSearchStore.getState().reset(), [projectId]);
@@ -245,6 +248,7 @@ export function AppShell() {
         onNewProject={() => setShowNewProject(true)}
         onOpenActors={() => setShowActorsModal(true)}
         onOpenQuests={() => setShowQuestsModal(true)}
+        onOpenLanguages={() => useTranslationStore.getState().setWindowOpen(true)}
         onOpenVariables={() => setShowVariablesModal(true)}
         onOpenScripting={() => setShowScriptingModal(true)}
         onOpenSimulator={() => setShowSimulatorModal(true)}
@@ -325,6 +329,9 @@ export function AppShell() {
           onClose={() => setShowImportExportModal(false)}
         />
       )}
+
+      {/* Last, so it opens over the actor and quest windows. */}
+      {hasProject && languagesOpen && <LanguagesModal onClose={() => useTranslationStore.getState().setWindowOpen(false)} />}
 
       {hasProject && searchActive && !searchOpen && <SearchBar />}
       {hasProject && searchOpen && <SearchWindow />}

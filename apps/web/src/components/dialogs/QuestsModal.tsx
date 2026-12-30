@@ -6,7 +6,12 @@ import {
   type ItemQuestState,
   ItemQuestStateEnum,
   isRelationshipField,
+  translatableTexts,
+  translationTitles,
 } from "@freewrite/core";
+import { LanguageSwitch } from "../translation/LanguageSwitch";
+import { TranslationField } from "../translation/TranslationField";
+import { useProjectLanguages } from "../../stores/translationStore";
 import { CustomFieldsEditor } from "../fields/CustomFieldsEditor";
 import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEditor";
 import { useRelationshipStore, PROJECT_GRAPH_ID } from "../../stores/relationshipStore";
@@ -59,6 +64,23 @@ export function QuestsModal({ onClose, focus }: Props) {
 
   const selectedItem = items.find((it) => it.id === selectedItemId);
 
+  const languages = useProjectLanguages();
+  const translated = selectedItem ? translationTitles({ kind: "item", record: selectedItem }, languages) : new Set<string>();
+  const translation = (bases: (base: string) => boolean, rows?: number, showOriginal?: boolean) =>
+    selectedItem &&
+    translatableTexts({ kind: "item", record: selectedItem })
+      .filter((t) => bases(t.base))
+      .map((t) => (
+        <TranslationField
+          key={t.base}
+          text={t}
+          fields={selectedItem.fields}
+          rows={rows}
+          showOriginal={showOriginal || t.base === "Display Name"}
+          onChange={(fields) => updateItem(selectedItem.id, { fields })}
+        />
+      ));
+
   const folders = useNameFolders("quests", filteredItems, selectedItem, search);
 
   const handleCreateItem = (isItem: boolean) => {
@@ -109,6 +131,7 @@ export function QuestsModal({ onClose, focus }: Props) {
               ({items.length} {items.length === 1 ? "entry" : "entries"})
             </span>
           </div>
+          <LanguageSwitch className="ml-auto mr-3" />
           <button
             onClick={onClose}
             className="p-1 text-fw-muted hover:text-fw-text rounded hover:bg-fw-border transition-colors"
@@ -255,6 +278,7 @@ export function QuestsModal({ onClose, focus }: Props) {
                       }
                       className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1.5 text-xs text-fw-text focus:outline-none focus:border-fw-accent"
                     />
+                    {translation((b) => b === "Name" || b === "Display Name")}
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-fw-muted uppercase tracking-wider mb-1">
@@ -291,6 +315,7 @@ export function QuestsModal({ onClose, focus }: Props) {
                     }
                     className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1.5 text-xs text-fw-text focus:outline-none focus:border-fw-accent resize-none"
                   />
+                  {translation((b) => b === "Description", 2)}
                 </div>
 
                 {!selectedItem.isItem && (
@@ -309,6 +334,7 @@ export function QuestsModal({ onClose, focus }: Props) {
                         }
                         className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1.5 text-xs text-fw-text focus:outline-none focus:border-fw-accent resize-none"
                       />
+                      {translation((b) => b === "Success Description", 2)}
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-fw-muted uppercase tracking-wider mb-1">
@@ -324,9 +350,12 @@ export function QuestsModal({ onClose, focus }: Props) {
                         }
                         className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1.5 text-xs text-fw-text focus:outline-none focus:border-fw-accent resize-none"
                       />
+                      {translation((b) => b === "Failure Description", 2)}
                     </div>
                   </div>
                 )}
+
+                {translation((b) => /^Entry \d+$/.test(b), 1, true)}
 
                 {/* Custom User Fields */}
                 <div className="pt-2 border-t border-fw-border">
@@ -362,7 +391,7 @@ export function QuestsModal({ onClose, focus }: Props) {
                   <CustomFieldsEditor
                     wide
                     fields={selectedItem.fields}
-                    hide={isRelationshipField}
+                    hide={(f) => isRelationshipField(f) || translated.has(f.title)}
                     onChange={(fields) => updateItem(selectedItem.id, { fields })}
                     empty="No custom fields yet. Add quest trackers or item stats."
                   />

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces, Palette } from "lucide-react";
+import { Save, Download, Settings, Users, Sliders, Play, Wifi, ArrowDownUp, User, Compass, Braces, Palette, Languages } from "lucide-react";
 import { ROLE_LABELS, useMyRole } from "../../features/collaboration/roles";
 import { guardProjectFiles, useCanUseProjectFiles, HOST_ONLY_HINT } from "../../features/collaboration/fileAccess";
 import { useProjectStore } from "../../stores/projectStore";
@@ -21,6 +21,7 @@ interface Props {
   onNewProject: () => void;
   onOpenActors: () => void;
   onOpenQuests: () => void;
+  onOpenLanguages: () => void;
   onOpenVariables: () => void;
   onOpenScripting: () => void;
   onOpenSimulator: () => void;
@@ -32,6 +33,7 @@ export function TopBar({
   onNewProject,
   onOpenActors,
   onOpenQuests,
+  onOpenLanguages,
   onOpenVariables,
   onOpenScripting,
   onOpenSimulator,
@@ -51,6 +53,7 @@ export function TopBar({
         actors: p.actors.length,
         items: p.items?.length || 0,
         variables: p.variables.length,
+        languages: p.localization?.languages.length ?? 0,
         scripting:
           (p.lua?.customFunctions.length ?? 0) +
           (p.lua?.enabledPacks.length ?? 0) +
@@ -271,6 +274,21 @@ export function TopBar({
             <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
               {project.variables}
             </span>
+          </button>
+
+          {/* Languages the project is translated into (issue #194) */}
+          <button
+            onClick={onOpenLanguages}
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
+            title="Languages the project is translated into"
+          >
+            <Languages size={13} className="text-sky-400" />
+            <span className="fw-tb-label">Languages</span>
+            {project.languages > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-fw-panel border border-fw-border text-[10px] text-fw-muted">
+                {project.languages}
+              </span>
+            )}
           </button>
 
           {/* Scripting: project-wide Lua and sequencer settings (packs, custom functions/commands, shortcuts) */}
