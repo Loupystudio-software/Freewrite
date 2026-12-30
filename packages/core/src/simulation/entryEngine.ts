@@ -128,8 +128,6 @@ export class EntrySimulationEngine {
   private questions: InputQuestion[] = [];
   private asking: { from: Candidate; random: "any" | "noDuplicate" | undefined } | null = null;
   private lastRandomPick = new Map<string, string>();
-  /** Portraits changed by SetPortrait(), by actor id. */
-  private portraits = new Map<string, ActorPicture>();
 
   constructor(
     project: EntryProject,
@@ -197,7 +195,6 @@ export class EntrySimulationEngine {
     this.state.pendingInput = null;
     this.questions = [];
     this.asking = null;
-    this.portraits.clear();
     if (!start) {
       this.finish("Conversation has no START entry.");
       return this.getState();
@@ -420,7 +417,11 @@ export class EntrySimulationEngine {
     return random;
   }
 
-  /** SetPortrait(actor, default | pic=N | texture name) commands of a sequence. */
+  /**
+   * SetPortrait(actor, default | pic=N | pic=Variable | texture name) commands
+   * of a sequence. Like DS4U, they set Actor["Name"].Current_Portrait, which
+   * scripts can read and change too.
+   */
   private runPortraitCommands(sequence: string): void {
     if (!/setportrait/i.test(sequence)) return;
     for (const row of parseSequence(sequence)) {
@@ -429,28 +430,29 @@ export class EntrySimulationEngine {
       const actor =
         this.project.actors.find((a) => a.name === who) ?? this.project.actors.find((a) => luaIndex(a.name) === luaIndex(who));
       if (!actor) continue;
-      const picture = portraitFromCommand(actor, what);
-      if (picture) this.portraits.set(actor.id, picture);
-      else this.portraits.delete(actor.id);
+      const variable = what.match(/^pic\s*=\s*(\D.*)$/i)?.[1];
+      const value = variable ? `pic=${Number(this.lua.getVariable(variable.trim())) || 0}` : what;
+      this.lua.setActorField(actor.name, "Current_Portrait", value.toLowerCase() === "default" ? "" : value);
     }
   }
 
   /**
-   * The speaker's picture on a line: [pic=N], or [pica=N] / [picc=N] when the
-   * conversation's actor / conversant speaks, else the current portrait.
+   * The speaker's picture on a line: [pic=N] from their own pictures, [pica=N]
+   * from those of the conversation's actor, else their current portrait.
+   * [picc=N] is about the listener, who isn't shown.
    */
   private linePortrait(conv: EntryConversation, entry: Entry, text: string): ActorPicture | null {
-    const speakerId = entry.actorId ?? conv.actorId;
-    const actor = this.project.actors.find((a) => a.id === speakerId);
+    const find = (id: string | null | undefined) => this.project.actors.find((a) => a.id === id);
+    const actor = find(entry.actorId ?? conv.actorId);
     if (!actor) return null;
     const pictures = actorPictures(actor);
-    let picked: ActorPicture | undefined;
-    for (const [, tag, n] of text.matchAll(/\[(pic[ac]?)\s*=\s*(\d+)\s*\]/gi)) {
-      const owner = { pica: conv.actorId, picc: conv.conversantId }[tag.toLowerCase()] ?? (tag.length === 3 ? actor.id : null);
-      if (owner === actor.id) picked = pictures[Number(n) - 1] ?? picked;
-      if (tag.length === 3 && picked) break;
-    }
-    return picked ?? this.portraits.get(actor.id) ?? pictures[0] ?? null;
+    const tagged = (tag: "pic" | "pica", from: ActorPicture[]) => {
+      const n = text.match(new RegExp(`\\[${tag}\\s*=\\s*(\\d+)\\s*\\]`, "i"))?.[1];
+      return n ? from[Number(n) - 1] : undefined;
+    };
+    const primary = find(conv.actorId);
+    const picked = tagged("pic", pictures) ?? (primary && tagged("pica", actorPictures(primary)));
+    return picked ?? portraitFromCommand(actor, this.lua.getActorField(actor.name, "Current_Portrait") ?? "") ?? pictures[0] ?? null;
   }
 
   private offer(player: Candidate[]): void {

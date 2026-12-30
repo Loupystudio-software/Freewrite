@@ -570,6 +570,16 @@ export function removeLocationFromYDoc(doc: Y.Doc, locationId: string): void {
 }
 
 /**
+ * Writes only the records that changed, so two people editing different actors
+ * at the same moment don't undo each other.
+ */
+function writeRecords<T extends { id: string }>(map: Y.Map<T>, records: T[]): void {
+  const ids = new Set(records.map((r) => r.id));
+  for (const id of Array.from(map.keys())) if (!ids.has(id)) map.delete(id);
+  for (const r of records) if (!sameJson(map.get(r.id), r)) map.set(r.id, r);
+}
+
+/**
  * Syncs project metadata, actors, variables, and items into a shared Y.Doc.
  */
 export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
@@ -586,25 +596,9 @@ export function syncProjectGlobalsToYDoc(doc: Y.Doc, project: Project): void {
     doc.getMap("metadata").set("sequencer", project.sequencer ?? { enabledPacks: [], customCommands: [], shortcuts: [] });
     doc.getMap("metadata").set("relationshipStyles", project.relationshipStyles ?? []);
 
-    const actorsMap = doc.getMap<Actor>("actors");
-    actorsMap.clear();
-    for (const actor of project.actors) {
-      actorsMap.set(actor.id, actor);
-    }
-
-    const varsMap = doc.getMap<Variable>("variables");
-    varsMap.clear();
-    for (const variable of project.variables) {
-      varsMap.set(variable.id, variable);
-    }
-
-    const itemsMap = doc.getMap<Item>("items");
-    itemsMap.clear();
-    if (project.items) {
-      for (const it of project.items) {
-        itemsMap.set(it.id, it);
-      }
-    }
+    writeRecords(doc.getMap<Actor>("actors"), project.actors);
+    writeRecords(doc.getMap<Variable>("variables"), project.variables);
+    writeRecords(doc.getMap<Item>("items"), project.items ?? []);
   }, "local_client");
 }
 

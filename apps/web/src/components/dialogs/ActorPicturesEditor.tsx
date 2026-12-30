@@ -64,9 +64,11 @@ export function ActorPicturesEditor({ actor, project }: { actor: Actor; project:
       // A web address would keep winning over its file name, so the file replaces it.
       const keepName = picture.name && !isWebAddress(picture.name);
       const { updateActor, setPictureFile, project: current } = useProjectStore.getState();
-      if (!current) return;
+      // Someone else may have changed the actor while the file was read.
+      const latest = current?.actors.find((a) => a.id === actor.id);
+      if (!current || !latest) return;
       const next = keepName || (!picture.name && picture.guid) ? picture : { ...picture, name: freeName(file.name, current) };
-      if (next !== picture) updateActor(actor.id, renameActorPicture(actor, picture.number, next.name));
+      if (next !== picture) updateActor(actor.id, renameActorPicture(latest, picture.number, next.name));
       setPictureFile(pictureKey(next), { name: file.name, url });
     } catch (e) {
       toast((e as Error).message, "error");

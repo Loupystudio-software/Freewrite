@@ -399,10 +399,21 @@ export class DS4ULuaRuntime {
 
   /** Display name set by ChangeActorName(), if any. */
   public getActorDisplayName(actorName: string): string | undefined {
+    return this.getActorField(actorName, "Display_Name");
+  }
+
+  /** A text field of an actor as scripts left it; undefined when empty or not text. */
+  public getActorField(actorName: string, field: string): string | undefined {
     const res = this.runLua(
-      `(Actor[${JSON.stringify(actorName)}] or Actor[${JSON.stringify(luaIndex(actorName))}] or {}).Display_Name`
+      `(Actor[${JSON.stringify(actorName)}] or Actor[${JSON.stringify(luaIndex(actorName))}] or {}).${field}`
     );
     return res.success && typeof res.result === "string" && res.result ? res.result : undefined;
+  }
+
+  public setActorField(actorName: string, field: string, value: string): void {
+    this.runRawScript(
+      `local a = Actor[${JSON.stringify(actorName)}] or Actor[${JSON.stringify(luaIndex(actorName))}]; if a then a.${field} = ${JSON.stringify(value)} end`
+    );
   }
 
   /**

@@ -1,7 +1,8 @@
 // Actor pictures, matching them to files (#189), and portraits in the simulator.
 const path = require("path");
 const assert = require("assert");
-const Y = require(require.resolve("yjs", { paths: [path.join(__dirname, "../packages/core")] }));
+// The same Yjs copy as core: a second one breaks its type checks.
+const Y = require(path.join(__dirname, "../packages/core/node_modules/yjs/dist/yjs.mjs"));
 const core = require(path.join(__dirname, "../packages/core/dist/index.js"));
 
 let passed = 0;
@@ -107,8 +108,8 @@ function play(lines, mitsuki = { portrait: "Art/base.png", pictures: ["Art/sad.p
     metadata: { applicationVersion: "test" },
     conversations: [{ id: id(900), title: "C", actorId: PC, conversantId: NPC, entries, links }],
   });
-  const e = new core.EntrySimulationEngine(p, id(900));
   const run = () => {
+    const e = new core.EntrySimulationEngine(p, id(900));
     let s = e.start();
     while (s.status === "running" || s.status === "waiting_for_choice")
       s = s.status === "running" ? e.next() : e.choose(s.availableChoices[0].targetNodeId);
@@ -129,10 +130,10 @@ test("[pic=N] changes one line, whoever is numbered wrong keeps the portrait", (
   ]);
 });
 
-test("[pica=N] is the conversation's actor, [picc=N] its conversant", () => {
-  assert.deepStrictEqual(play([{ dialogueText: "[pica=2]x" }, { dialogueText: "[picc=2]x" }, { dialogueText: "[picc=2][pic=3]x" }]), [
+test("[pica=N] uses the conversation actor's pictures; [picc=N] is the listener's", () => {
+  assert.deepStrictEqual(play([{ dialogueText: "[pica=1]x" }, { dialogueText: "[picc=2]x" }, { dialogueText: "[pica=1][pic=3]x" }]), [
+    "okami",
     "Art/base.png",
-    "Art/sad.png",
     "Art/angry.png",
   ]);
 });
@@ -149,6 +150,19 @@ test("SetPortrait() lasts until changed, also from silent entries and other spea
     { sequence: "SetPortrait(Nobody, pic=2); SetPortrait(Mitsuki, default)" },
   ]);
   assert.deepStrictEqual(got, ["Art/sad.png", "Art/sad.png", "Art/angry.png", "okami", "Art/angry.png", "Smug", "Art/base.png"]);
+});
+
+test("SetPortrait() takes a variable, and scripts share Current_Portrait with it", () => {
+  assert.deepStrictEqual(
+    play([
+      { sequence: "SetPortrait(Mitsuki, pic=Mood)" },
+      { script: 'Actor["Mitsuki"].Current_Portrait = "pic=2"' },
+      { sequence: "SetPortrait(Mitsuki, pic=Nothing)" },
+      { sequence: "SetPortrait(Mitsuki, Portraits/Angry)" },
+      { script: 'Actor["Mitsuki"].Current_Portrait = nil' },
+    ]),
+    ["Art/angry.png", "Art/sad.png", "Art/base.png", "Art/angry.png", "Art/base.png"]
+  );
 });
 
 test("actors without pictures have no portrait", () => {
@@ -168,6 +182,33 @@ test("stored pictures sync between collaborators, and only when they change", ()
   core.syncPictureFilesToYDoc(doc, { "b.png": { name: "b.png", url: "data:b" } });
   Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
   assert.deepStrictEqual(Object.keys(core.extractProjectFromYDoc(other).pictureFiles), ["b.png"]);
+});
+
+test("two people editing different actors at the same moment both keep their change", () => {
+  const p = core.createEmptyProject("P");
+  p.actors = [actor(), actor({ id: PC, name: "Okami" })];
+  const a = core.initYDocFromProject(p);
+  const b = new Y.Doc();
+  Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+  const edit = (doc, id, name) => {
+    const mine = core.extractProjectFromYDoc(doc);
+    const actors = mine.actors.map((x) => (x.id === id ? { ...x, portrait: name } : x));
+    core.syncProjectGlobalsToYDoc(doc, { ...mine, actors });
+    core.syncPictureFilesToYDoc(doc, { ...mine.pictureFiles, [name]: { name, url: `data:${name}` } });
+  };
+  edit(a, NPC, "a.png");
+  edit(b, PC, "b.png");
+  const [fromA, fromB] = [Y.encodeStateAsUpdate(a), Y.encodeStateAsUpdate(b)];
+  Y.applyUpdate(a, fromB);
+  Y.applyUpdate(b, fromA);
+  for (const doc of [a, b]) {
+    const got = core.extractProjectFromYDoc(doc);
+    assert.deepStrictEqual(got.actors.map((x) => x.portrait), ["a.png", "b.png"]);
+    assert.deepStrictEqual(Object.keys(got.pictureFiles).sort(), ["a.png", "b.png"]);
+  }
+  // Deleting still works.
+  core.syncProjectGlobalsToYDoc(a, { ...core.extractProjectFromYDoc(a), actors: [p.actors[0]] });
+  assert.strictEqual(core.extractProjectFromYDoc(a).actors.length, 1);
 });
 
 console.log(`\n${passed} tests passed`);
