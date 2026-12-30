@@ -106,6 +106,15 @@ export interface FreewriteDesktop {
   onDiscordJoinRequest?: (callback: (user: DiscordUser) => void) => () => void;
   onDiscordStatus?: (callback: (status: DiscordStatus) => void) => () => void;
   /** A page framed by a website section refused to be framed (X-Frame-Options / frame-ancestors). */
+  /**
+   * A picture (JPEG) of part of the window, to stand in for a paused website
+   * (#185). Null while the named frame plays something. `rect` is the part
+   * really taken, rounded to whole pixels.
+   */
+  captureEmbed?: (
+    rect: { x: number; y: number; width: number; height: number },
+    frameName: string
+  ) => Promise<{ data: Uint8Array; rect: { x: number; y: number; width: number; height: number } } | null>;
   onEmbedBlocked?: (callback: (event: { url: string }) => void) => () => void;
   /** Card data for a web page, read by the main process (#107); null when it has none. */
   getLinkPreview?: (url: string) => Promise<LinkPreview | null>;
