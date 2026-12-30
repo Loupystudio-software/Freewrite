@@ -104,6 +104,7 @@ test("public room without password: public party with Join", () => {
   assert.strictEqual(a.party.id, partyId(room.joinUrl, "harbor"));
   assert.ok(!a.party.id.includes("203"));
   assert.deepStrictEqual(decodeJoinSecret(a.secrets.join), { url: room.joinUrl, room: "harbor", hasPassword: false });
+  assert.deepStrictEqual(a.supported_platforms, ["desktop"], "Join is for the desktop app, not the Activity (#108)");
 });
 
 test("password or non-public rooms: private party, invites still carry the room", () => {
@@ -116,6 +117,8 @@ test("password or non-public rooms: private party, invites still carry the room"
   assert.strictEqual(b.party.privacy, 0);
   const c = buildActivity({ ...base, room: { ...room, joinUrl: null } });
   assert.strictEqual(c.secrets, undefined);
+  assert.deepStrictEqual(a.supported_platforms, ["desktop"], "invites too");
+  assert.strictEqual(c.supported_platforms, undefined);
   assert.ok(c.party);
 });
 

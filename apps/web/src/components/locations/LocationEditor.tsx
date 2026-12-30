@@ -151,6 +151,26 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     setZoom(nextZoom);
     setPan(nextPan);
   };
+  // Center on an element asked for from outside the map (search).
+  const focusElementId = useLocationStore((s) => s.focusElementId);
+  useEffect(() => {
+    if (!focusElementId) return;
+    const el = location.elements.find((e) => e.id === focusElementId);
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (el && rect) {
+      const xs = el.points.length ? el.points.map((p) => p.x) : [el.x, el.x + el.width];
+      const ys = el.points.length ? el.points.map((p) => p.y) : [el.y, el.y + el.height];
+      const { zoom: z } = viewRef.current;
+      const next = {
+        x: rect.width / 2 - ((Math.min(...xs) + Math.max(...xs)) / 2) * z,
+        y: rect.height / 2 - ((Math.min(...ys) + Math.max(...ys)) / 2) * z,
+      };
+      viewRef.current = { zoom: z, pan: next };
+      setPan(next);
+    }
+    useLocationStore.getState().clearFocusElement();
+  }, [focusElementId, location.elements]);
+
   const zoomIn = () => zoomAt((z) => z + 0.15);
   const zoomOut = () => zoomAt((z) => z - 0.15);
 

@@ -21,6 +21,9 @@ interface DocumentStoreState {
   openDocument: (id: string) => void;
   closeDocument: () => void;
   setActiveSectionId: (id: string | null) => void;
+  /** Section shown unfolded whatever its stored state, so opening a search match changes nothing. */
+  revealedSectionId: string | null;
+  revealSection: (id: string | null) => void;
 
   createDocument: (title: string, category?: DocumentCategory) => string;
   updateDocument: (id: string, patch: Partial<NarrativeDocument>) => void;
@@ -61,6 +64,7 @@ function getDocFromProject(docId: string): NarrativeDocument | undefined {
 export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
   activeDocumentId: null,
   activeSectionId: null,
+  revealedSectionId: null,
   viewMode: "canvas",
 
   setViewMode: (mode) => set({ viewMode: mode }),
@@ -71,6 +75,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
       activeDocumentId: id,
       activeSectionId: doc?.sections[0]?.id ?? null,
       viewMode: "document",
+      revealedSectionId: null,
     });
   },
 
@@ -78,6 +83,8 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
     set({ activeDocumentId: null, activeSectionId: null, viewMode: "canvas" }),
 
   setActiveSectionId: (id) => set({ activeSectionId: id }),
+
+  revealSection: (id) => set(id ? { revealedSectionId: id, activeSectionId: id } : { revealedSectionId: null }),
 
   createDocument: (title, category = "gdd") => {
     const project = useProjectStore.getState().project;

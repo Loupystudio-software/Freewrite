@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import type { DialogFocus } from "../../stores/searchStore";
 import { v4 as uuidv4 } from "uuid";
 import {
   type Item,
@@ -29,11 +30,13 @@ import { useShallow } from "zustand/react/shallow";
 
 interface Props {
   onClose: () => void;
+  /** Opened from the search: what to show. */
+  focus?: DialogFocus | null;
 }
 
 const QUEST_STATES: ItemQuestState[] = ItemQuestStateEnum.options;
 
-export function QuestsModal({ onClose }: Props) {
+export function QuestsModal({ onClose, focus }: Props) {
   useModalSound();
   const { project, addItem, updateItem, removeItem } = useProjectStore(
     useShallow((s) => ({ project: s.project, addItem: s.addItem, updateItem: s.updateItem, removeItem: s.removeItem }))
@@ -44,6 +47,11 @@ export function QuestsModal({ onClose }: Props) {
     items.length > 0 ? items[0].id : null
   );
   const [search, setSearch] = useState("");
+  useEffect(() => {
+    if (focus?.target.type !== "item") return;
+    setSelectedItemId(focus.target.id);
+    setSearch("");
+  }, [focus]);
 
   const filteredItems = items.filter((it) =>
     it.name.toLowerCase().includes(search.toLowerCase())

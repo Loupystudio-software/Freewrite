@@ -37,6 +37,9 @@ import { isCloseProjectKey, requestCloseProject } from "../../features/project/c
 let closeConfirmed = false;
 import { useAppFeedback } from "../../features/feedback/useAppFeedback";
 import { useShallow } from "zustand/react/shallow";
+import { useSearchStore } from "../../stores/searchStore";
+import { SearchWindow } from "../search/SearchWindow";
+import { SearchBar } from "../search/SearchBar";
 
 export function AppShell() {
   const [showNewProject, setShowNewProject] = useState(false);
@@ -121,6 +124,37 @@ export function AppShell() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+
+  // Search (issue #200): a match opens in place of whatever dialog was up.
+  const searchOpen = useSearchStore((s) => s.windowOpen);
+  const searchActive = useSearchStore((s) => !!s.active);
+  const dialogFocus = useSearchStore((s) => s.dialogFocus);
+  useEffect(() => {
+    if (!dialogFocus) return;
+    const { type } = dialogFocus.target;
+    setShowActorsModal(type === "actor");
+    setShowQuestsModal(type === "item");
+    setShowVariablesModal(type === "variable");
+    setShowScriptingModal(type === "luaFunction" || type === "sequencerCommand" || type === "sequenceShortcut");
+  }, [dialogFocus]);
+  // Another project: forget the search.
+  const projectId = useProjectStore((s) => s.project?.project.id);
+  useEffect(() => useSearchStore.getState().reset(), [projectId]);
+
+  // Ctrl+F opens it. Over other dialogs it stays out of the way, except for
+  // the ones it can open itself.
+  const searchableDialog = showActorsModal || showQuestsModal || showVariablesModal || showScriptingModal;
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "f") return;
+      if (!useProjectStore.getState().project) return;
+      e.preventDefault();
+      if (e.repeat || (!searchableDialog && document.querySelector(".fw-modal-backdrop"))) return;
+      useSearchStore.getState().openWindow();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [searchableDialog]);
 
   // Close project (issue #151): F5 or Ctrl+R go back to the welcome screen
   // instead of reloading the page, while a project is open. On the welcome
@@ -264,15 +298,15 @@ export function AppShell() {
       {showNewLocation && (
         <NewLocationDialog onClose={() => setShowNewLocation(false)} />
       )}
-      {showScriptingModal && <ScriptingSettingsModal onClose={() => setShowScriptingModal(false)} />}
+      {showScriptingModal && <ScriptingSettingsModal focus={dialogFocus} onClose={() => setShowScriptingModal(false)} />}
       {showVariablesModal && (
         <VariablesModal onClose={() => setShowVariablesModal(false)} />
       )}
       {showActorsModal && (
-        <ActorsModal onClose={() => setShowActorsModal(false)} />
+        <ActorsModal focus={dialogFocus} onClose={() => setShowActorsModal(false)} />
       )}
       {showQuestsModal && (
-        <QuestsModal onClose={() => setShowQuestsModal(false)} />
+        <QuestsModal focus={dialogFocus} onClose={() => setShowQuestsModal(false)} />
       )}
       {showCollaborationModal && (
         <CollaborationModal
@@ -291,6 +325,9 @@ export function AppShell() {
           onClose={() => setShowImportExportModal(false)}
         />
       )}
+
+      {hasProject && searchActive && !searchOpen && <SearchBar />}
+      {hasProject && searchOpen && <SearchWindow />}
 
       <IdleOverlay />
       <ConfirmDialog />

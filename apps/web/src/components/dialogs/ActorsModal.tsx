@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import type { DialogFocus } from "../../stores/searchStore";
 import { v4 as uuidv4 } from "uuid";
 import {
   type Actor,
@@ -28,6 +29,8 @@ import { useShallow } from "zustand/react/shallow";
 
 interface Props {
   onClose: () => void;
+  /** Opened from the search: what to show. */
+  focus?: DialogFocus | null;
 }
 
 const PRESET_COLORS = [
@@ -41,7 +44,7 @@ const PRESET_COLORS = [
   "#84cc16", // Lime
 ];
 
-export function ActorsModal({ onClose }: Props) {
+export function ActorsModal({ onClose, focus }: Props) {
   useModalSound();
   const { project, addActor, updateActor, removeActor } = useProjectStore(
     useShallow((s) => ({ project: s.project, addActor: s.addActor, updateActor: s.updateActor, removeActor: s.removeActor }))
@@ -52,6 +55,11 @@ export function ActorsModal({ onClose }: Props) {
     actors.length > 0 ? actors[0].id : null
   );
   const [search, setSearch] = useState("");
+  useEffect(() => {
+    if (focus?.target.type !== "actor") return;
+    setSelectedActorId(focus.target.id);
+    setSearch("");
+  }, [focus]);
 
   const filteredActors = actors.filter((a) =>
     a.name.toLowerCase().includes(search.toLowerCase())
