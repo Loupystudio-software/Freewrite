@@ -18,18 +18,6 @@ export function flowHandles(flow: GraphFlow): { target: Position; source: Positi
   }
 }
 
-/** Where the stub of a link into another conversation sits, relative to its source entry. */
-export function jumpOffset(flow: GraphFlow, index: number): { x: number; y: number } {
-  switch (flow) {
-    case "right":
-      return { x: 330, y: 20 + index * 56 };
-    case "left":
-      return { x: -260, y: 20 + index * 56 };
-    default:
-      return { x: 300, y: 110 + index * 56 };
-  }
-}
-
 /**
  * Top-left corner of an entry created by dropping a link at `pos`, so the new
  * entry continues the flow from the drop point.

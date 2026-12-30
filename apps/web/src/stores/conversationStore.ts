@@ -4,6 +4,7 @@ import { isAutoLaidOut, type Conversation, type Entry, type Frame, type Link, ty
 import { useProjectStore } from "./projectStore";
 import { useDocumentStore } from "./documentStore";
 import { useSettingsStore } from "./settingsStore";
+import { jumpNodeId, savedJumpPosition, withJumpPosition } from "../features/canvas/jumpStubs";
 import { collaborationManager } from "../features/collaboration/collaborationManager";
 
 /** What the toolbar and context menu can add to a conversation. */
@@ -45,7 +46,7 @@ interface ConversationStoreState {
   /** Removes an entry (not START), a note or a node group (not the nodes in it), with the links to and from it. */
   removeNode: (nodeId: string) => void;
   moveNode: (nodeId: string, position: { x: number; y: number }) => void;
-  /** Moves several canvas items at once (a node group and what it holds). */
+  /** Moves several canvas items at once (a node group and what it holds), conversation links included. */
   moveNodes: (positions: Record<string, { x: number; y: number }>) => void;
   /**
    * Re-centers auto-laid-out entries (from an import) on the grid once their
@@ -401,11 +402,21 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     const entries = moved(conv.entries, changedEntries);
     const notes = moved(conv.notes, changedNotes);
     const frames = moved(conv.frames ?? [], changedFrames);
-    if (!changedEntries.length && !changedNotes.length && !changedFrames.length) return;
-    useProjectStore.getState().updateConversation(activeConversationId, { entries, notes, frames });
+    const changedLinks: Link[] = [];
+    const links = conv.links.map((l) => {
+      const position = positions[jumpNodeId(l.id)];
+      const saved = savedJumpPosition(l);
+      if (!position || (saved && saved.x === position.x && saved.y === position.y)) return l;
+      const next = withJumpPosition(l, position);
+      changedLinks.push(next);
+      return next;
+    });
+    if (!changedEntries.length && !changedNotes.length && !changedFrames.length && !changedLinks.length) return;
+    useProjectStore.getState().updateConversation(activeConversationId, { entries, notes, frames, links });
     for (const e of changedEntries) collaborationManager.syncEntry(activeConversationId, e);
     for (const n of changedNotes) collaborationManager.syncNote(activeConversationId, n);
     for (const f of changedFrames) collaborationManager.syncFrame(activeConversationId, f);
+    for (const l of changedLinks) collaborationManager.syncLink(activeConversationId, l);
   },
 
   settleAutoLayout: (positions) => {

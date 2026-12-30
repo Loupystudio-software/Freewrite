@@ -41,7 +41,8 @@ import {
 } from "../../features/collaboration/roles";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
-import { GraphFlowContext, dropPosition, jumpOffset, useGraphFlow, type GraphFlow } from "../../features/canvas/flow";
+import { GraphFlowContext, dropPosition, useGraphFlow, type GraphFlow } from "../../features/canvas/flow";
+import { jumpNodeId, jumpStubs, withoutFollowingStubs } from "../../features/canvas/jumpStubs";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { gridNudge, snapBoxCenter, snapBoxOffset, type Point } from "../../features/canvas/grid";
 import { collaborationManager } from "../../features/collaboration/collaborationManager";
@@ -125,11 +126,11 @@ function insideBox(outer: Box, inner: Box, whole: boolean): boolean {
   return cx >= outer.x && cy >= outer.y && cx <= outer.x + outer.w && cy <= outer.y + outer.h;
 }
 
-/** Ids of the entries, notes and smaller node groups inside a node group. */
-export function frameMembers(conv: Conversation, frame: Frame, sizeOf: SizeOf = DEFAULT_SIZE): string[] {
+/** Ids of the entries, notes, conversation links and smaller node groups inside a node group. */
+export function frameMembers(conv: Conversation, frame: Frame, sizeOf: SizeOf = DEFAULT_SIZE, flow: GraphFlow = "down"): string[] {
   const outer = frameBox(frame);
   const ids: string[] = [];
-  for (const item of [...conv.entries, ...conv.notes]) {
+  for (const item of [...conv.entries, ...conv.notes, ...jumpStubs(conv, flow)]) {
     const { w, h } = sizeOf(item.id);
     if (insideBox(outer, { x: item.position.x, y: item.position.y, w, h }, false)) ids.push(item.id);
   }
@@ -214,6 +215,7 @@ function coreNodesToRF(
   conv: Conversation,
   project: Pick<Project, "actors" | "conversations"> | null,
   selectedNodeId: string | null,
+  selectedLinkId: string | null,
   fx?: CanvasFx,
   remote?: RemoteSelections,
   sizeOf: SizeOf = DEFAULT_SIZE,
@@ -247,7 +249,7 @@ function coreNodesToRF(
     dragHandle: ".fw-frame-handle",
     data: {
       coreNode: frame,
-      memberCount: frameMembers(conv, frame, sizeOf).filter((id) => !(conv.frames ?? []).some((f) => f.id === id)).length,
+      memberCount: frameMembers(conv, frame, sizeOf, flow).filter((id) => !(conv.frames ?? []).some((f) => f.id === id)).length,
     } satisfies CanvasNodeData,
     selected: frame.id === selectedNodeId,
     connectable: false,
@@ -279,22 +281,14 @@ function coreNodesToRF(
     });
   }
 
-  // Links into other conversations end in a stub below their source entry.
-  const stubsPerSource = new Map<string, number>();
-  const entriesById = new Map(conv.entries.map((e) => [e.id, e]));
-  for (const link of conv.links) {
-    if (!link.destConversationId || link.destConversationId === conv.id) continue;
-    const source = entriesById.get(link.sourceEntryId);
-    if (!source) continue;
-    const n = stubsPerSource.get(source.id) ?? 0;
-    stubsPerSource.set(source.id, n + 1);
+  // Links into other conversations end in a stub, beside their source entry until moved.
+  for (const { id, link, position } of jumpStubs(conv, flow)) {
     const target = project?.conversations.find((c) => c.id === link.destConversationId);
     const dest = target?.entries.find((e) => e.id === link.destEntryId);
     nodes.push({
-      id: `jump:${link.id}`,
+      id,
       type: "jump",
-      // Beside the source, clear of the entries usually placed after it.
-      position: (({ x, y }) => ({ x: source.position.x + x, y: source.position.y + y }))(jumpOffset(flow, n)),
+      position,
       data: {
         coreNode: null,
         link,
@@ -302,10 +296,9 @@ function coreNodesToRF(
         targetText: dest ? (dest.kind === "start" ? "From the START" : dest.menuText || dest.dialogueText || dest.description) : undefined,
         targetConversationId: target?.id,
       } satisfies CanvasNodeData,
-      draggable: false,
+      // The stub and its line are one link: they are selected together.
+      selected: link.id === selectedLinkId,
       connectable: false,
-      deletable: false,
-      selectable: false,
     });
   }
   return nodes;
@@ -328,7 +321,7 @@ function coreConnectionsToRF(conv: Conversation, fx?: CanvasFx, selectedId?: str
     return {
       id: link.id,
       source: link.sourceEntryId,
-      target: external ? `jump:${link.id}` : link.destEntryId,
+      target: external ? jumpNodeId(link.id) : link.destEntryId,
       type: "smoothstep",
       selected,
       style: {
@@ -470,7 +463,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   } | null>(null);
 
   const initialNodes = useMemo(
-    () => coreNodesToRF(conversation, project, selectedNodeId, undefined, undefined, DEFAULT_SIZE, flow),
+    () => coreNodesToRF(conversation, project, selectedNodeId, selectedConnectionId, undefined, undefined, DEFAULT_SIZE, flow),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
@@ -703,9 +696,9 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
 
   // Synchronize when conversation data updates externally
   useEffect(() => {
-    const next = coreNodesToRF(conversation, project, selectedNodeId, fx.current, remoteSelections, sizeOf, flow);
+    const next = coreNodesToRF(conversation, project, selectedNodeId, selectedConnectionId, fx.current, remoteSelections, sizeOf, flow);
     setNodes((prev) => reuseUnchanged(prev, next));
-  }, [conversation, project, selectedNodeId, setNodes, fxVersion, remoteSelections, sizeOf, flow]);
+  }, [conversation, project, selectedNodeId, selectedConnectionId, setNodes, fxVersion, remoteSelections, sizeOf, flow]);
 
   // Handles moved to other sides: React Flow has to measure them again before edges follow.
   const lastFlow = useRef(flow);
@@ -759,14 +752,14 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       const start = new Map<string, { x: number; y: number }>();
       const byId = new Map(getNodes().map((n) => [n.id, n]));
       for (const frame of frames) {
-        for (const id of frameMembers(conversation, frame, sizeOf)) {
+        for (const id of frameMembers(conversation, frame, sizeOf, flow)) {
           const member = byId.get(id);
           if (member && !draggedIds.has(id)) start.set(id, { ...member.position });
         }
       }
       if (start.size) carried.current = { anchorId: node.id, anchor: { ...node.position }, start };
     },
-    [conversation, getNodes, sizeOf]
+    [conversation, getNodes, sizeOf, flow]
   );
 
   const onNodeDrag = useCallback(
@@ -795,7 +788,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       const off = dragSnapOffset(node.id, node.position);
       const round = (p: { x: number; y: number }) => ({ x: Math.round(p.x + off.x), y: Math.round(p.y + off.y) });
       for (const n of dragged.length ? dragged : [node]) {
-        if (n.type !== "jump") positions[n.id] = round(n.position);
+        positions[n.id] = round(n.position);
       }
       const c = carried.current;
       if (c) {
@@ -805,14 +798,29 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         for (const [id, from] of c.start) positions[id] = round({ x: from.x + dx, y: from.y + dy });
         carried.current = null;
       }
-      moveNodes(positions);
+      moveNodes(withoutFollowingStubs(conversation.links, positions));
     },
-    [moveNodes, dragSnapOffset]
+    [conversation.links, moveNodes, dragSnapOffset]
+  );
+
+  // A box selection is dragged by its outline, which React Flow reports apart
+  // from node drags; without these the move would not be saved.
+  const onSelectionDragStart = useCallback(
+    (e: unknown, dragged: Node[]) => dragged.length && onNodeDragStart(e, dragged[0], dragged),
+    [onNodeDragStart]
+  );
+  const onSelectionDrag = useCallback(
+    (e: unknown, dragged: Node[]) => dragged.length && onNodeDrag(e, dragged[0]),
+    [onNodeDrag]
+  );
+  const onSelectionDragStop = useCallback(
+    (e: unknown, dragged: Node[]) => dragged.length && onNodeDragStop(e, dragged[0], dragged),
+    [onNodeDragStop]
   );
 
   /** Wraps a node group around the selected nodes (Ctrl+G, or the context menu). */
   const groupSelection = useCallback(() => {
-    const picked = getNodes().filter((n) => n.selected && n.type !== "jump");
+    const picked = getNodes().filter((n) => n.selected);
     if (!picked.length) return false;
     const x0 = Math.min(...picked.map((n) => n.position.x));
     const y0 = Math.min(...picked.map((n) => n.position.y));
@@ -995,6 +1003,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const onNodesDelete = useCallback(
     (deletedNodes: Node[]) => {
       for (const n of deletedNodes) {
+        // A conversation link goes with its line, in onEdgesDelete.
         if (n.type !== "jump") removeNode(n.id);
       }
     },
@@ -1051,14 +1060,22 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
       if (node.type === "jump") {
-        const data = node.data as CanvasNodeData;
-        if (data.targetConversationId && data.link) focusNode(data.targetConversationId, data.link.destEntryId);
-        return;
+        setSelectedConnectionId((node.data as CanvasNodeData).link?.id ?? null);
+      } else {
+        setSelectedNodeId(node.id);
       }
-      setSelectedNodeId(node.id);
       setContextMenu(null);
     },
-    [setSelectedNodeId, focusNode]
+    [setSelectedNodeId, setSelectedConnectionId]
+  );
+
+  const onNodeDoubleClick = useCallback(
+    (_: React.MouseEvent, node: Node) => {
+      if (node.type !== "jump") return;
+      const { targetConversationId, link } = node.data as CanvasNodeData;
+      if (targetConversationId && link) focusNode(targetConversationId, link.destEntryId);
+    },
+    [focusNode]
   );
 
   const onEdgeClick = useCallback(
@@ -1188,6 +1205,9 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         onNodeDragStart={onNodeDragStart}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
+        onSelectionDragStart={onSelectionDragStart}
+        onSelectionDrag={onSelectionDrag}
+        onSelectionDragStop={onSelectionDragStop}
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
         onConnect={onConnect}
@@ -1197,6 +1217,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
         nodesConnectable={editable}
         edgesReconnectable={editable}
         onNodeClick={onNodeClick}
+        onNodeDoubleClick={onNodeDoubleClick}
         onEdgeClick={onEdgeClick}
         onPaneClick={onPaneClick}
         onPaneContextMenu={onPaneContextMenu}
@@ -1272,7 +1293,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
           y={contextMenu.y}
           onAddNode={editable ? handleAddNodeFromContext : undefined}
           onGroupSelection={
-            editable && nodes.some((n) => n.selected && n.type !== "jump") ? () => groupSelection() : undefined
+            editable && nodes.some((n) => n.selected) ? () => groupSelection() : undefined
           }
           onFitView={() => fitView({ duration: isMotionReduced() ? 0 : 300 })}
           onClose={() => setContextMenu(null)}
