@@ -8,6 +8,7 @@ import { LocationSchema } from "./location.js";
 import { MoodboardSchema } from "./moodboard.js";
 import { RelationshipGraphSchema, RelationshipStyleSchema } from "./relationship.js";
 import { LuaSettingsSchema } from "./luaSettings.js";
+import { FieldPresetSchema } from "./fieldPreset.js";
 import { LocalizationSettingsSchema } from "./localizationSettings.js";
 import { SequencerSettingsSchema } from "./sequencerSettings.js";
 
@@ -41,6 +42,8 @@ export const ProjectBaseSchema = z.object({
   sequencer: SequencerSettingsSchema.default({}),
   /** The languages the project is translated into (issue #194). */
   localization: LocalizationSettingsSchema.default({}),
+  /** Custom fields the project uses often, offered where fields are added. */
+  fieldPresets: z.array(FieldPresetSchema).default([]),
   metadata: z.object({
     applicationVersion: z.string(),
     exportSettings: z.record(z.unknown()).default({}),

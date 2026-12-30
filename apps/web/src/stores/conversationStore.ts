@@ -1,3 +1,4 @@
+import { newRecordFields } from "../features/fields/fieldPresets";
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
 import { isAutoLaidOut, type Conversation, type Entry, type Frame, type Link, type Note, type Project } from "@freewrite/core";
@@ -42,6 +43,8 @@ interface ConversationStoreState {
    */
   addLinkedEntry: (sourceId: string, position: { x: number; y: number }, otherParticipant: boolean) => string;
   updateNode: (nodeId: string, patch: Partial<Entry>) => void;
+  /** Same, for an entry of any conversation. */
+  updateEntry: (conversationId: string, entryId: string, patch: Partial<Entry>) => void;
   updateNote: (noteId: string, patch: Partial<Note>) => void;
   /** Removes an entry (not START), a note or a node group (not the nodes in it), with the links to and from it. */
   removeNode: (nodeId: string) => void;
@@ -105,7 +108,7 @@ export function newEntry(partial: Partial<Entry> & Pick<Entry, "position">): Ent
     script: "",
     falseConditionAction: "Block",
     description: "",
-    fields: [],
+    fields: !partial.kind || partial.kind === "entry" ? newRecordFields("entry") : [],
     metadata: {},
     ...partial,
   };
@@ -193,7 +196,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
       links: [newLink(start.id, first.id)],
       notes: [],
       frames: [],
-      fields: [],
+      fields: newRecordFields("conversation"),
       metadata: {},
     };
 
@@ -310,9 +313,13 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
   },
 
   updateNode: (nodeId, patch) => {
-    const { activeConversationId } = get();
-    const conv = activeConv(activeConversationId);
-    if (!activeConversationId || !conv) return;
+    const { activeConversationId, updateEntry } = get();
+    if (activeConversationId) updateEntry(activeConversationId, nodeId, patch);
+  },
+
+  updateEntry: (conversationId, nodeId, patch) => {
+    const conv = activeConv(conversationId);
+    if (!conv) return;
     let target: Entry | null = null;
     const entries = conv.entries.map((e) => {
       if (e.id !== nodeId) return e;
@@ -321,8 +328,8 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
       return target;
     });
     if (!target) return;
-    useProjectStore.getState().updateConversation(activeConversationId, { entries });
-    collaborationManager.syncEntry(activeConversationId, target);
+    useProjectStore.getState().updateConversation(conversationId, { entries });
+    collaborationManager.syncEntry(conversationId, target);
   },
 
   updateNote: (noteId, patch) => {

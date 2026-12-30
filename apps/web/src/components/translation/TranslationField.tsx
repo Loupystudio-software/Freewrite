@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { AlertTriangle, Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { getTranslation, setTranslation, type CustomField, type TranslatableText } from "@freewrite/core";
 import { languageLabel, useShownLanguage } from "../../stores/translationStore";
+import { OutdatedNotice } from "./OutdatedNotice";
 
 interface Props {
   text: TranslatableText;
@@ -59,22 +60,7 @@ export function TranslationField({ text, fields, onChange, rows = 1, showOrigina
       ) : (
         <input {...box} type="text" onChange={(e) => write(e.target.value)} />
       )}
-      {found?.outdated && (
-        <div className="mt-1 flex items-start gap-1.5 text-[10px] text-amber-400 leading-relaxed">
-          <AlertTriangle size={11} className="shrink-0 mt-px" />
-          <span className="min-w-0 flex-1 break-words">
-            The original has changed. This was written for: <span className="text-fw-muted">{found.source || "(no text)"}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => write(found.text)}
-            title="Keep this translation for the new original"
-            className="shrink-0 flex items-center gap-1 px-1.5 py-0.5 border border-fw-border rounded text-fw-text hover:bg-fw-panel transition-colors"
-          >
-            <Check size={10} /> Still right
-          </button>
-        </div>
-      )}
+      {found?.outdated && <OutdatedNotice translation={found} onKeep={() => write(found.text)} />}
     </div>
   );
 }

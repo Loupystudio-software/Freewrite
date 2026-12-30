@@ -179,7 +179,7 @@ export function LanguagesModal({ onClose }: { onClose: () => void }) {
           </div>
 
           <p className="text-[11px] text-fw-muted leading-relaxed">
-            Pick a language in the inspector, in Actors or in Quests to write its texts under the originals. The code must be the one
+            Translate everything in the Translation window, or pick a language in the inspector, in Actors or in Quests to write its texts under the originals. The code must be the one
             your Dialogue System uses in Unity. A text without a translation shows the original.
           </p>
         </fieldset>

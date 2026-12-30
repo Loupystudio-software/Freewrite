@@ -112,7 +112,7 @@ export function ConversationInspector({ conversation }: ConversationInspectorPro
 
       <hr className="border-fw-border" />
 
-      <CustomFieldsEditor
+      <CustomFieldsEditor kind="conversation"
         fields={conversation.fields}
         onChange={(fields) => updateConversation(conversation.id, { fields })}
         empty="No custom fields on this conversation."

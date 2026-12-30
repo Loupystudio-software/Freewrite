@@ -321,7 +321,7 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
       </div>
 
       <div className="pt-3 border-t border-fw-border">
-        <CustomFieldsEditor
+        <CustomFieldsEditor kind="entry"
           fields={node.fields}
           hide={(f) => translated.has(f.title)}
           onChange={(fields) => updateNode(node.id, { fields })}
