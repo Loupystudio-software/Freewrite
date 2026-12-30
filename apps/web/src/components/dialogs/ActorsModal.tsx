@@ -4,6 +4,7 @@ import type { DialogFocus } from "../../stores/searchStore";
 import { v4 as uuidv4 } from "uuid";
 import {
   type Actor,
+  duplicateNamedRecord,
   isRelationshipField,
   translatableTexts,
   translationTitles,
@@ -35,6 +36,7 @@ import { confirmAction } from "../../stores/feedbackStore";
 import { deleteActor } from "../../features/project/deleteEntity";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { revealCopy, useDuplicate } from "../../features/duplicate/duplicate";
 import { useShallow } from "zustand/react/shallow";
 
 interface Props {
@@ -100,6 +102,22 @@ export function ActorsModal({ onClose, focus }: Props) {
     addActor(newActor);
     setSelectedActorId(newActor.id);
   };
+
+  // Ctrl+D
+  useDuplicate("dialog", () => {
+    // From the store: leaving a picture's name field has just saved it there.
+    const all = useProjectStore.getState().project?.actors ?? [];
+    const actor = all.find((a) => a.id === selectedActorId);
+    if (!actor) return false;
+    const copy = duplicateNamedRecord(actor, all);
+    addActor(copy);
+    // A search the copy's name doesn't match would hide it.
+    if (!copy.name.toLowerCase().includes(search.toLowerCase())) setSearch("");
+    setSelectedActorId(copy.id);
+    playUiSound("create");
+    revealCopy("data-record-id", copy.id);
+    return true;
+  });
 
   const handleDeleteActor = (id: string, name: string) => {
     const uses = project ? countReferencesTo(project, "actor", id) : 0;
@@ -188,6 +206,7 @@ export function ActorsModal({ onClose, focus }: Props) {
                   return (
                     <li
                       key={actor.id}
+                      data-record-id={actor.id}
                       title={actor.name}
                       style={{ paddingLeft: 8 + depth * INDENT }}
                       onClick={() => setSelectedActorId(actor.id)}

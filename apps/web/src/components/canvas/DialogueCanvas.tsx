@@ -14,6 +14,7 @@ import {
   useUpdateNodeInternals,
   experimental_useOnNodesChangeMiddleware as useOnNodesChangeMiddleware,
   type NodeChange,
+  type NodeChangeset,
   useViewport,
   ViewportPortal,
   type Node,
@@ -70,6 +71,7 @@ import { addTempStroke, useDrawInDialogues, useTempPen } from "../../features/dr
 import { getMoodboard, nextZ, useMoodboardStore } from "../../stores/moodboardStore";
 import { toast } from "../../stores/feedbackStore";
 import { useShallow } from "zustand/react/shallow";
+import { useDuplicate } from "../../features/duplicate/duplicate";
 
 interface DialogueCanvasProps {
   conversation: Conversation;
@@ -485,7 +487,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     [conversation.entries, conversation.notes, conversation.frames]
   );
 
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [nodes, setNodes, applyNodesChange] = useNodesState(initialNodes);
+  // Copies just made with Ctrl+D stay selected together, though the store
+  // remembers one node at most, until the selection is changed.
+  const copies = useRef<ReadonlySet<string> | null>(null);
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset) => {
+      for (const c of changes) if (c.type === "select") copies.current = null;
+      applyNodesChange(changes);
+    },
+    [applyNodesChange]
+  );
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
   // --- Grid snapping by node center ----------------------------------------
@@ -702,6 +714,9 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   // Synchronize when conversation data updates externally
   useEffect(() => {
     const next = coreNodesToRF(conversation, project, selectedNodeId, selectedConnectionId, fx.current, remoteSelections, sizeOf, flow);
+    if (selectedNodeId || selectedConnectionId) copies.current = null;
+    const together = copies.current;
+    if (together) for (const n of next) n.selected = together.has(n.id);
     setNodes((prev) => reuseUnchanged(prev, next));
   }, [conversation, project, selectedNodeId, selectedConnectionId, setNodes, fxVersion, remoteSelections, sizeOf, flow]);
 
@@ -1005,6 +1020,37 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [editable, groupSelection]);
 
+  // Ctrl+D copies the selected nodes, and with a node group what it holds.
+  useDuplicate("editor", () => {
+    const picked = getNodes().filter((n) => n.selected);
+    if (!picked.length) return !!selectedConnectionId;
+    if (dragAnchor.current) return true;
+    if (!editable) {
+      toast("This conversation is locked, so its nodes can't be duplicated.", "warning");
+      return true;
+    }
+    const ids = new Set(picked.map((n) => n.id));
+    const frames = (conversation.frames ?? []).filter((f) => ids.has(f.id));
+    for (const frame of frames) for (const id of frameMembers(conversation, frame, sizeOf, flow)) ids.add(id);
+    // Whole grid cells, so copies stay lined up. A group goes beside the
+    // original: overlapping boxes would hold each other's nodes.
+    let offset = { x: 2 * CANVAS_GRID_SIZE, y: 2 * CANVAS_GRID_SIZE };
+    if (frames.length) {
+      const left = Math.min(...frames.map((f) => f.position.x));
+      const right = Math.max(...frames.map((f) => f.position.x + f.size.width));
+      offset = { x: (Math.ceil((right - left) / CANVAS_GRID_SIZE) + 2) * CANVAS_GRID_SIZE, y: 0 };
+    }
+    const linkIds = new Set(conversation.links.filter((l) => ids.has(jumpNodeId(l.id))).map((l) => l.id));
+    const added = useConversationStore.getState().duplicateNodes(ids, offset, linkIds);
+    if (added.length > 1) {
+      copies.current = new Set(added);
+      setFxVersion((v) => v + 1);
+    } else if (!added.length && picked.some((n) => n.type === "start")) {
+      toast("A conversation has a single START, so it can't be duplicated.", "info");
+    }
+    return true;
+  });
+
   const onNodesDelete = useCallback(
     (deletedNodes: Node[]) => {
       for (const n of deletedNodes) {
@@ -1104,6 +1150,7 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   );
 
   const onPaneClick = useCallback(() => {
+    copies.current = null;
     setSelectedNodeId(null);
     setContextMenu(null);
   }, [setSelectedNodeId]);

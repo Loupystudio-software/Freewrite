@@ -46,7 +46,7 @@ import { MarkdownRenderer } from "./markdownRenderer";
 import { EntityReferenceModal } from "./EntityReferenceModal";
 import { openEntityLink } from "./entityLinks";
 import { convertSectionToConversation } from "./convertToFlow";
-import { confirmAction } from "../../stores/feedbackStore";
+import { confirmAction, toast } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useCanEditFile, useLockedFiles } from "../../features/collaboration/roles";
 import { useRemoteFields, type FieldEditor } from "../../features/presence/presence";
@@ -54,6 +54,7 @@ import { RemoteField, remoteVars } from "../presence/RemoteField";
 import { toggleTodoLine } from "../../features/richtext/markdownInline";
 import { handleMarkdownKeyDown } from "../../features/richtext/markdownEditing";
 import { useShallow } from "zustand/react/shallow";
+import { revealCopy, useDuplicate } from "../../features/duplicate/duplicate";
 
 interface DocumentEditorProps {
   document: NarrativeDocument;
@@ -247,6 +248,19 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
     openConversation(conv.id);
     setViewMode("canvas");
   };
+
+  // Ctrl+D copies the selected section below itself.
+  useDuplicate("editor", () => {
+    if (!document.sections.some((s) => s.id === activeSectionId)) return false;
+    if (!editable) {
+      toast("This document is locked, so its sections can't be duplicated.", "warning");
+      return true;
+    }
+    const id = useDocumentStore.getState().duplicateSection(document.id, activeSectionId!);
+    playUiSound("create");
+    revealCopy("data-section-id", id);
+    return true;
+  });
 
   // The shared tool menu (#165): Outline, Edit / Split / Present, Add section.
   const modeItem = (m: EditorMode, label: string, title: string, icon: React.ReactNode): ToolItem => ({

@@ -327,6 +327,7 @@ export function Sidebar({
     return (
       <li
         key={graph.id}
+        data-file-id={graph.id}
         onClick={() => openGraph(graph.id)}
         {...hoverProps(graph.id)}
         style={{ paddingLeft: 8 + depth * INDENT }}
@@ -366,6 +367,7 @@ export function Sidebar({
     return (
       <li
         key={board.id}
+        data-file-id={board.id}
         onClick={() => openMoodboard(board.id)}
         {...hoverProps(board.id)}
         style={{ paddingLeft: 8 + depth * INDENT }}
@@ -440,7 +442,7 @@ export function Sidebar({
   };
 
   return (
-    <div className="fw-chrome w-56 bg-fw-panel border-r border-fw-border flex flex-col shrink-0 select-none">
+    <div data-sidebar className="fw-chrome w-56 bg-fw-panel border-r border-fw-border flex flex-col shrink-0 select-none">
       {/* Project Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-fw-border">
         <span className="text-xs font-semibold text-fw-muted uppercase tracking-wider">
@@ -526,6 +528,7 @@ export function Sidebar({
                   return (
                     <li
                       key={conv.id}
+                      data-file-id={conv.id}
                       onClick={() => openConversation(conv.id)}
                       {...hoverProps(conv.id)}
                       style={{ paddingLeft: 8 + depth * INDENT }}
@@ -602,6 +605,7 @@ export function Sidebar({
                   return (
                     <li
                       key={doc.id}
+                      data-file-id={doc.id}
                       onClick={() => openDocument(doc.id)}
                       {...hoverProps(doc.id)}
                       style={{ paddingLeft: 8 + depth * INDENT }}
@@ -689,6 +693,7 @@ export function Sidebar({
                   return (
                     <li
                       key={loc.id}
+                      data-file-id={loc.id}
                       onClick={() => openLocation(loc.id)}
                       {...hoverProps(loc.id)}
                       style={{ paddingLeft: (isChild ? 20 : 8) + depth * INDENT }}

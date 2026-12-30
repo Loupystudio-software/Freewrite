@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { toast } from "../../stores/feedbackStore";
+import { useDuplicate } from "../../features/duplicate/duplicate";
 import { imageFileToData, MAX_MAP_IMAGE_SIDE } from "../../features/drawing/mediaFiles";
 import {
   MousePointer2,
@@ -134,6 +135,19 @@ export function LocationEditor({ location, project }: LocationEditorProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editable, selectedElementId, location.id, location.elements, removeElement]);
+
+  // Ctrl+D copies the selected shape.
+  useDuplicate("editor", () => {
+    if (!location.elements.some((el) => el.id === selectedElementId)) return false;
+    if (dragStateRef.current) return true;
+    if (!editable) {
+      toast("This location is locked, so its shapes can't be duplicated.", "warning");
+      return true;
+    }
+    useLocationStore.getState().duplicateElement(location.id, selectedElementId!);
+    playUiSound("create");
+    return true;
+  });
 
   // Zoom keeps a point of the view still: the window center for the buttons
   // and keys, the pointer for the mouse wheel. Reads the latest view from a ref

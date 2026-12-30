@@ -43,6 +43,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useSearchStore } from "../../stores/searchStore";
 import { SearchWindow } from "../search/SearchWindow";
 import { SearchBar } from "../search/SearchBar";
+import { useDuplicateShortcut } from "../../features/duplicate/duplicate";
 
 export function AppShell() {
   const [showNewProject, setShowNewProject] = useState(false);
@@ -71,6 +72,7 @@ export function AppShell() {
   const focusMode = useSettingsStore((s) => s.focusMode);
   const canUseFiles = useCanUseProjectFiles();
   useAppFeedback();
+  useDuplicateShortcut();
 
   // Auto-open room content when joining a collaboration session
   useEffect(() => {
