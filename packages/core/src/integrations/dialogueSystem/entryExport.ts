@@ -305,7 +305,7 @@ export function exportEntryProjectToChatMapperXML(project: EntryProject, options
       if (e.sequence) field("            ", "Sequence", e.sequence);
       if (e.description) field("            ", "Description", e.description);
       if (e.locationId && maps.location.get(e.locationId)) field("            ", "Location", maps.location.get(e.locationId)!, "Location");
-      for (const f of e.fields) field("            ", f.title, f.value, f.type);
+      for (const f of e.fields) if (f.title.trim()) field("            ", f.title, f.value, f.type);
       field("            ", "canvasRect", rect(e));
       xml.push("          </Fields>");
       xml.push(`          <Text>${esc(e.kind === "start" && !e.dialogueText ? "START" : e.dialogueText)}</Text>`);

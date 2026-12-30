@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 
 export const VariableSchema = z.object({
   id: z.string().uuid(),
   externalId: z.number().int().optional().nullable(),
-  name: z.string().min(1),
+  name: NameSchema,
   type: z.enum(["boolean", "number", "string"]),
   initialValue: z.union([z.boolean(), z.number(), z.string()]),
   description: z.string().default(""),

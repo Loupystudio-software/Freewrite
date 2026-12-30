@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 import { ActorSchema } from "./actor.js";
 import { VariableSchema } from "./variable.js";
 import { ItemSchema } from "./item.js";
@@ -14,7 +15,7 @@ export const ProjectBaseSchema = z.object({
   format: z.literal("freewrite"),
   project: z.object({
     id: z.string().uuid(),
-    name: z.string().min(1),
+    name: NameSchema,
     description: z.string().default(""),
     author: z.string().default(""),
     createdAt: z.string().datetime(),

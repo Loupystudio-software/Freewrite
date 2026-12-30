@@ -91,6 +91,9 @@ interface ProjectState {
  * DS4U databases, so edits don't run it on every keystroke: it waits until
  * editing pauses. Only the status bar's issue list reads the result.
  */
+/** A blank project name would give a file called just ".json". */
+const projectFileName = (project: Project) => `${project.project.name.trim() || "Untitled Project"}.json`;
+
 const VALIDATE_DELAY_MS = 300;
 let validateTimer: ReturnType<typeof setTimeout> | null = null;
 function cancelValidation(): void {
@@ -443,7 +446,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       if (fileHandle) {
         await saveProjectFile(fileHandle, content);
       } else {
-        const handle = await saveProjectFileAs(content, `${project.project.name}.json`);
+        const handle = await saveProjectFileAs(content, projectFileName(project));
         if (handle) {
           await cacheProject(project.project.id, content);
           set({ fileHandle: handle, saveStatus: "saved", lastSaved: new Date(), isDirty: false });
@@ -467,7 +470,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     try {
       const content = serialize(project);
       if (hasFSA()) {
-        const handle = await saveProjectFileAs(content, `${project.project.name}.json`);
+        const handle = await saveProjectFileAs(content, projectFileName(project));
         if (handle) {
           await cacheProject(project.project.id, content);
           set({ fileHandle: handle, saveStatus: "saved", lastSaved: new Date(), isDirty: false });
@@ -475,7 +478,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           set({ saveStatus: "unsaved" });
         }
       } else {
-        downloadProjectFile(content, `${project.project.name}.json`);
+        downloadProjectFile(content, projectFileName(project));
         set({ saveStatus: "saved", lastSaved: new Date(), isDirty: false });
       }
     } catch (e) {
@@ -488,7 +491,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const { project } = get();
     if (!project) return;
     const content = serialize(project);
-    downloadProjectFile(content, `${project.project.name}.json`);
+    downloadProjectFile(content, projectFileName(project));
   },
 
   setFileHandle: (handle) => set({ fileHandle: handle }),

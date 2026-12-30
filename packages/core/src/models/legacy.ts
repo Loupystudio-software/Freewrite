@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 import { CustomFieldSchema } from "./customField.js";
 import { ProjectBaseSchema } from "./project.js";
 
@@ -127,7 +128,7 @@ export type Connection = z.infer<typeof ConnectionSchema>;
 export const LegacyConversationSchema = z.object({
   id: z.string().uuid(),
   externalId: z.number().int().optional().nullable(),
-  title: z.string().min(1),
+  title: NameSchema,
   description: z.string().default(""),
   actorId: z.string().uuid().nullable().default(null),
   conversantId: z.string().uuid().nullable().default(null),

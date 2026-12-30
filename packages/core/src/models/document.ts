@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 import { CustomFieldSchema } from "./customField.js";
 
 export const DOCUMENT_CATEGORIES = [
@@ -63,7 +64,7 @@ export type DocumentSection = z.infer<typeof DocumentSectionSchema>;
 export const DocumentSchema = z.object({
   id: z.string().uuid(),
   externalId: z.number().int().optional().nullable(),
-  title: z.string().min(1),
+  title: NameSchema,
   category: DocumentCategorySchema.default("gdd"),
   description: z.string().default(""),
   tags: z.array(z.string()).default([]),

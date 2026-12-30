@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 import { CustomFieldSchema } from "./customField.js";
 
 export const LocationElementTypeSchema = z.enum([
@@ -60,7 +61,7 @@ export type LocationElement = z.infer<typeof LocationElementSchema>;
 export const LocationSchema = z.object({
   id: z.string().uuid(),
   externalId: z.number().int().optional().nullable(),
-  name: z.string().min(1),
+  name: NameSchema,
   parentId: z.string().uuid().nullable().default(null),
   description: z.string().default(""),
   color: z.string().default("#60a5fa"),

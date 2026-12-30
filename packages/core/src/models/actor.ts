@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { NameSchema } from "./name.js";
 import { CustomFieldSchema } from "./customField.js";
 
 export const ActorSchema = z.object({
   id: z.string().uuid(),
   externalId: z.number().int().optional().nullable(),
-  name: z.string().min(1),
+  name: NameSchema,
   description: z.string().default(""),
   isPlayer: z.boolean().default(false),
   pictures: z.array(z.string()).default([]),
