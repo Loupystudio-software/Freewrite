@@ -17,6 +17,7 @@ import {
 } from "../../models/entry.js";
 import { exportLinks, type EntryExportOptions, type EntryExportResult, type IdMaps } from "./entryExport.js";
 import type { EntryImportResult } from "./entryImport.js";
+import type { DbSettings } from "./interchange.js";
 import { autoLayoutEntryProject, exportPosition } from "../../layout/autoLayout.js";
 import {
   isBinaryUnityAsset,
@@ -671,6 +672,12 @@ export function exportEntryProjectToDS4UAsset(project: EntryProject, options?: E
   const kept = project.metadata.exportSettings?.ds4uAsset as Ds4uAssetMeta | undefined;
   const name = project.project.name || "Dialogue Database";
   const root: UnityMap = kept?.root ? { ...kept.root } : NEW_DATABASE(name);
+  // Settings read from a CSV or Chat Mapper XML file.
+  const fromText = project.metadata.exportSettings?.ds4uText as DbSettings | undefined;
+  if (!kept && fromText) {
+    root.version = fromText.version ?? "";
+    root.globalUserScript = fromText.globalUserScript ?? "";
+  }
   const template = readTemplate(root.templateJson);
 
   const conversations = options?.conversationIds?.length

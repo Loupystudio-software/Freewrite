@@ -31,6 +31,8 @@ export * from "./migration/toEntryModel.js";
 export * from "./simulation/entryEngine.js";
 export * from "./integrations/dialogueSystem/entryExport.js";
 export * from "./integrations/dialogueSystem/entryImport.js";
+export { exportEntryProjectToDialogueSystemCSV, importEntryProjectFromDialogueSystemCSV } from "./integrations/dialogueSystem/csvFormat.js";
+export { exportEntryProjectToChatMapperXML, importEntryProjectFromChatMapperXML } from "./integrations/dialogueSystem/chatMapperFormat.js";
 export * from "./integrations/dialogueSystem/assetDatabase.js";
 export * from "./integrations/dialogueSystem/unityYaml.js";
 export * from "./models/sequencerSettings.js";
