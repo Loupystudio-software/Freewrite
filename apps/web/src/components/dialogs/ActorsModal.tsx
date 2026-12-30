@@ -1,3 +1,4 @@
+import { newRecordFields } from "../../features/fields/fieldPresets";
 import React, { useEffect, useState } from "react";
 import type { DialogFocus } from "../../stores/searchStore";
 import { v4 as uuidv4 } from "uuid";
@@ -91,7 +92,7 @@ export function ActorsModal({ onClose, focus }: Props) {
       pictures: [],
       portrait: null,
       color: PRESET_COLORS[(actors.length) % PRESET_COLORS.length],
-      fields: [],
+      fields: newRecordFields("actor"),
       metadata: {},
     };
     addActor(newActor);
@@ -406,7 +407,7 @@ export function ActorsModal({ onClose, focus }: Props) {
                 </div>
 
                 <div className="pt-2 border-t border-fw-border">
-                  <CustomFieldsEditor
+                  <CustomFieldsEditor kind="actor"
                     wide
                     fields={selectedActor.fields}
                     hide={(f) => isRelationshipField(f) || translated.has(f.title)}

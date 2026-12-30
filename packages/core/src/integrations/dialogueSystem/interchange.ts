@@ -16,6 +16,7 @@ import {
   type FalseConditionAction,
   type LinkPriority,
 } from "../../models/entry.js";
+import { isEmptyDs4uDefault } from "../../models/fieldPreset.js";
 import { withDetectedLanguages } from "../../localization/translations.js";
 import { autoLayoutEntryProject, exportPosition } from "../../layout/autoLayout.js";
 import { buildIdMaps, exportLinks, participants, type EntryExportOptions } from "./entryExport.js";
@@ -108,7 +109,7 @@ const bool = (b: boolean) => (b ? "True" : "False");
 function hiddenFields(metadata: Record<string, unknown> | undefined): CustomField[] {
   const list = (metadata?.ds4u as { hiddenFields?: { title: string; value: string; typeString?: string }[] } | undefined)?.hiddenFields;
   return (Array.isArray(list) ? list : [])
-    .filter((h) => h.title && h.value)
+    .filter((h) => h.title && h.value && !isEmptyDs4uDefault(h))
     .map((h) => field(h.title, h.value, fieldType(String(h.typeString ?? "").replace("CustomFieldType_", ""))));
 }
 
@@ -280,7 +281,7 @@ function readSettings(project: EntryProject): DbSettings {
 class FieldReader {
   readonly rest: CustomField[];
   constructor(fields: CustomField[]) {
-    this.rest = fields.filter((f) => f.title);
+    this.rest = fields.filter((f) => f.title && !isEmptyDs4uDefault(f));
   }
   take(...titles: string[]): CustomField | undefined {
     for (const t of titles) {

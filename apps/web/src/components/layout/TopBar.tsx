@@ -295,7 +295,7 @@ export function TopBar({
           <button
             onClick={onOpenScripting}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-fw-muted hover:text-fw-text bg-fw-bg border border-fw-border rounded hover:border-fw-text transition-colors"
-            title="Scripting: Lua and sequencer packs, custom functions and commands, sequence shortcuts"
+            title="Scripting: Lua and sequencer packs, custom functions and commands, sequence shortcuts, preset fields"
           >
             <Braces size={13} className="text-amber-400" />
             <span className="fw-tb-label">Scripting</span>

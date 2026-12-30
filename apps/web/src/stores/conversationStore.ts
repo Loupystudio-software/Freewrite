@@ -1,3 +1,4 @@
+import { newRecordFields } from "../features/fields/fieldPresets";
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
 import { isAutoLaidOut, type Conversation, type Entry, type Frame, type Link, type Note, type Project } from "@freewrite/core";
@@ -107,7 +108,7 @@ export function newEntry(partial: Partial<Entry> & Pick<Entry, "position">): Ent
     script: "",
     falseConditionAction: "Block",
     description: "",
-    fields: [],
+    fields: !partial.kind || partial.kind === "entry" ? newRecordFields("entry") : [],
     metadata: {},
     ...partial,
   };
@@ -195,7 +196,7 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
       links: [newLink(start.id, first.id)],
       notes: [],
       frames: [],
-      fields: [],
+      fields: newRecordFields("conversation"),
       metadata: {},
     };
 

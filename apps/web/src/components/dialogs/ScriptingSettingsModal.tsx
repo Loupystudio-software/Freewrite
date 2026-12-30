@@ -16,11 +16,12 @@ import {
   type CustomLuaFunction,
   type LuaFunctionInfo,
 } from "@freewrite/core";
-import { AlertCircle, Braces, ExternalLink, Film, Plus, Puzzle, Trash2, X, Zap } from "lucide-react";
+import { AlertCircle, Braces, ExternalLink, Film, Plus, Puzzle, Tag, Trash2, X, Zap } from "lucide-react";
 import { useProjectStore } from "../../stores/projectStore";
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { FieldPresetsTab } from "../fields/FieldPresetsTab";
 import { SequenceIssues } from "../sequence/SequenceWizard";
 
 interface Props {
@@ -47,7 +48,7 @@ export function signature(f: Pick<LuaFunctionInfo, "name" | "params" | "returns"
   return `${f.name}(${f.params.map((p) => p.name).join(", ")})${f.returns ? ` → ${f.returns}` : ""}`;
 }
 
-type Tab = "lua-packs" | "lua-custom" | "seq-packs" | "seq-custom" | "seq-shortcuts";
+type Tab = "lua-packs" | "lua-custom" | "seq-packs" | "seq-custom" | "seq-shortcuts" | "fields";
 
 /** Project-wide scripting: Lua and sequencer packs, custom functions and commands, sequence shortcuts. */
 export function ScriptingSettingsModal({ onClose, focus }: Props) {
@@ -174,22 +175,23 @@ export function ScriptingSettingsModal({ onClose, focus }: Props) {
     playUiSound("delete");
   };
 
-  const tabs: { id: Tab; group: "Lua" | "Sequences"; label: string; Icon: typeof Puzzle; count: number; accent: boolean }[] = [
+  const tabs: { id: Tab; group: "Lua" | "Sequences" | "Fields"; label: string; Icon: typeof Puzzle; count: number; accent: boolean }[] = [
     { id: "lua-packs", group: "Lua", label: "Packs", Icon: Puzzle, count: lua.enabledPacks.length, accent: true },
     { id: "lua-custom", group: "Lua", label: "Custom functions", Icon: Braces, count: lua.customFunctions.length, accent: false },
     { id: "seq-packs", group: "Sequences", label: "Packs", Icon: Puzzle, count: seq.enabledPacks.length, accent: true },
     { id: "seq-custom", group: "Sequences", label: "Custom commands", Icon: Film, count: seq.customCommands.length, accent: false },
     { id: "seq-shortcuts", group: "Sequences", label: "Shortcuts", Icon: Zap, count: seq.shortcuts.length, accent: false },
+    { id: "fields", group: "Fields", label: "Presets", Icon: Tag, count: project?.fieldPresets?.length ?? 0, accent: false },
   ];
 
   return (
     <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded w-full max-w-3xl h-[80vh] flex flex-col shadow-2xl text-xs text-fw-text">
+      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded w-full max-w-4xl h-[80vh] flex flex-col shadow-2xl text-xs text-fw-text">
         <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border">
           <div className="flex items-center gap-2">
             <Braces size={16} className="text-amber-400" />
             <h2 className="text-sm font-semibold tracking-wide uppercase">Scripting</h2>
-            <span className="text-fw-muted">Lua and sequences for this project</span>
+            <span className="text-fw-muted">Lua, sequences and custom fields of this project</span>
           </div>
           <button onClick={onClose} aria-label="Close" className="p-1 text-fw-muted hover:text-fw-text rounded transition-colors">
             <X size={16} />
@@ -202,7 +204,9 @@ export function ScriptingSettingsModal({ onClose, focus }: Props) {
               {(i === 0 || tabs[i - 1].group !== group) && (
                 <span
                   className={`self-center mr-1 text-[10px] uppercase tracking-wider font-semibold ${
-                    group === "Lua" ? "text-amber-400" : "text-purple-400 pl-3 ml-1 border-l border-fw-border"
+                    group === "Lua"
+                      ? "text-amber-400"
+                      : `${group === "Fields" ? "text-emerald-400" : "text-purple-400"} pl-3 ml-1 border-l border-fw-border`
                   }`}
                 >
                   {group}
@@ -213,7 +217,7 @@ export function ScriptingSettingsModal({ onClose, focus }: Props) {
                 aria-selected={tab === id}
                 aria-label={`${group} ${label}`}
                 onClick={() => setTab(id)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 -mb-px border-b-2 transition-colors ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 -mb-px border-b-2 whitespace-nowrap transition-colors ${
                   tab === id ? "border-fw-accent text-fw-text" : "border-transparent text-fw-muted hover:text-fw-text"
                 }`}
               >
@@ -260,6 +264,7 @@ export function ScriptingSettingsModal({ onClose, focus }: Props) {
             onToggle={toggleSeqPack}
           />
         )}
+        {tab === "fields" && <FieldPresetsTab />}
         {tab === "lua-custom" && (
           <MasterDetail
             key="lua-custom"

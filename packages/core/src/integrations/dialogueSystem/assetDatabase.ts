@@ -18,6 +18,7 @@ import {
 import { exportLinks, type EntryExportOptions, type EntryExportResult, type IdMaps } from "./entryExport.js";
 import type { EntryImportResult } from "./entryImport.js";
 import type { DbSettings } from "./interchange.js";
+import { isEmptyDs4uDefault } from "../../models/fieldPreset.js";
 import { withDetectedLanguages } from "../../localization/translations.js";
 import { autoLayoutEntryProject, exportPosition } from "../../layout/autoLayout.js";
 import {
@@ -203,7 +204,7 @@ function readRecord(rec: UnityMap, ownedKeys: string[], ownedFields: string[], h
   for (const fl of fields) {
     if (!(fl.title in fieldTypes)) fieldTypes[fl.title] = { type: fl.type, typeString: fl.typeString };
     if (ownedFields.includes(fl.title)) continue;
-    if (hiddenFields.includes(fl.title) || !fl.title) hidden.push(fl);
+    if (hiddenFields.includes(fl.title) || !fl.title || isEmptyDs4uDefault(fl)) hidden.push(fl);
     else custom.push({ title: fl.title, type: freewriteType(fl.type), value: fl.value });
   }
   return {
@@ -570,7 +571,8 @@ function writeFields(owned: Record<string, OwnedField | undefined>, custom: Cust
   const out: DSField[] = [];
   // A field without a name can't be looked up in Unity.
   const pendingCustom = custom.filter((c) => c.title.trim());
-  const hidden = [...(meta?.hiddenFields ?? [])];
+  // One kept aside gives way to a custom field of the same name added since.
+  const hidden = (meta?.hiddenFields ?? []).filter((h) => !h.title || !pendingCustom.some((c) => c.title === h.title));
   const doneOwned = new Set<string>();
   const typeOf = (title: string, fallback: number): { type: string; typeString: string } => {
     const t = meta?.fieldTypes[title] ?? template.find((x) => x.title === title);

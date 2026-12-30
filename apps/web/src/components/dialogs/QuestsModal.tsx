@@ -1,3 +1,4 @@
+import { newRecordFields } from "../../features/fields/fieldPresets";
 import React, { useEffect, useState } from "react";
 import type { DialogFocus } from "../../stores/searchStore";
 import { v4 as uuidv4 } from "uuid";
@@ -95,7 +96,7 @@ export function QuestsModal({ onClose, focus }: Props) {
       description: "",
       successDescription: "",
       failureDescription: "",
-      fields: [],
+      fields: newRecordFields(isItem ? "item" : "quest"),
       metadata: {},
     };
     addItem(newItem);
@@ -388,7 +389,7 @@ export function QuestsModal({ onClose, focus }: Props) {
                 </div>
 
                 <div className="pt-2 border-t border-fw-border">
-                  <CustomFieldsEditor
+                  <CustomFieldsEditor kind={selectedItem.isItem ? "item" : "quest"}
                     wide
                     fields={selectedItem.fields}
                     hide={(f) => isRelationshipField(f) || translated.has(f.title)}

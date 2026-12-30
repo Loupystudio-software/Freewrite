@@ -57,6 +57,7 @@ export function createEmptyProject(name: string, author: string = ""): Project {
     relationshipStyles: [],
     lua: { customFunctions: [], enabledPacks: [] },
     sequencer: { enabledPacks: [], customCommands: [], shortcuts: [] },
+    fieldPresets: [],
     localization: { mainLanguage: "", languages: [] },
     metadata: {
       applicationVersion: APP_VERSION,

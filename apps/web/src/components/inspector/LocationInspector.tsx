@@ -340,7 +340,7 @@ export function LocationInspector({
       <hr className="border-fw-border" />
 
       {/* Custom Fields */}
-      <CustomFieldsEditor fields={location.fields} onChange={(fields) => updateLocation(location.id, { fields })} />
+      <CustomFieldsEditor kind="location" fields={location.fields} onChange={(fields) => updateLocation(location.id, { fields })} />
     </div>
   );
 }

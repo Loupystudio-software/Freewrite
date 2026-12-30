@@ -1,3 +1,4 @@
+import { newRecordFields } from "../features/fields/fieldPresets";
 import { MUSIC_TEMPLATE } from "../features/music/abc";
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
@@ -116,7 +117,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
           metadata: {},
         },
       ],
-      fields: [],
+      fields: newRecordFields("document"),
       createdAt: now,
       updatedAt: now,
       metadata: {},
