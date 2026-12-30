@@ -9,6 +9,9 @@ import {
 } from "@freewrite/core";
 import { RelationshipFieldsEditor } from "../relationships/RelationshipFieldsEditor";
 import { useRelationshipStore, PROJECT_GRAPH_ID } from "../../stores/relationshipStore";
+import { INDENT, PathTree } from "../naming/PathTree";
+import { useNameFolders } from "../naming/useNameFolders";
+import { leafName } from "../../features/naming/pathTree";
 import { useProjectStore } from "../../stores/projectStore";
 import {
   Users,
@@ -66,6 +69,8 @@ export function ActorsModal({ onClose, focus }: Props) {
   );
 
   const selectedActor = actors.find((a) => a.id === selectedActorId);
+
+  const folders = useNameFolders("actors", filteredActors, selectedActor, search);
 
   const handleCreateActor = () => {
     const nextExtId =
@@ -175,21 +180,31 @@ export function ActorsModal({ onClose, focus }: Props) {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
+            <div className="flex-1 overflow-y-auto p-1.5">
               {filteredActors.length === 0 ? (
                 <div className="text-center py-8 text-xs text-fw-muted">
                   {search ? "No matching actors." : "No actors created yet."}
                 </div>
               ) : (
-                filteredActors.map((actor) => {
+                <PathTree
+                  node={folders.tree}
+                  depth={0}
+                  groupKey={(path) => path}
+                  noun="actor"
+                  collapsed={folders.collapsed}
+                  onToggleGroup={folders.toggle}
+                  renderGroupExtras={() => null}
+                  renderLeaf={(actor, segment, depth) => {
                   const isSelected = actor.id === selectedActorId;
                   return (
-                    <div
+                    <li
                       key={actor.id}
+                      title={actor.name}
+                      style={{ paddingLeft: 8 + depth * INDENT }}
                       onClick={() => setSelectedActorId(actor.id)}
                       className={`flex items-center justify-between p-2 rounded cursor-pointer transition-colors ${
                         isSelected
-                          ? "bg-fw-accent/20 border border-fw-accent text-white"
+                          ? "bg-fw-accent/20 border border-fw-accent text-fw-text"
                           : "hover:bg-fw-bg/60 border border-transparent text-fw-text"
                       }`}
                     >
@@ -198,10 +213,10 @@ export function ActorsModal({ onClose, focus }: Props) {
                           className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-sm"
                           style={{ backgroundColor: actor.color || "#3b82f6" }}
                         >
-                          {actor.name.slice(0, 1).toUpperCase()}
+                          {segment.slice(0, 1).toUpperCase()}
                         </div>
                         <span className="text-xs truncate font-medium">
-                          {actor.name}
+                          {segment}
                         </span>
                         {actor.isPlayer && (
                           <span className="text-[10px] px-1 py-0.2 bg-emerald-950 text-emerald-400 border border-emerald-700/50 rounded shrink-0">
@@ -212,9 +227,10 @@ export function ActorsModal({ onClose, focus }: Props) {
                       <span className="text-[10px] text-fw-muted shrink-0 font-mono">
                         #{actor.externalId ?? "-"}
                       </span>
-                    </div>
+                    </li>
                   );
-                })
+                }}
+                />
               )}
             </div>
           </div>
@@ -235,7 +251,7 @@ export function ActorsModal({ onClose, focus }: Props) {
                       className="w-10 h-10 rounded-full flex items-center justify-center text-base font-bold text-white shadow"
                       style={{ backgroundColor: selectedActor.color || "#3b82f6" }}
                     >
-                      {selectedActor.name.slice(0, 2).toUpperCase()}
+                      {leafName(selectedActor.name).slice(0, 2).toUpperCase()}
                     </div>
                     <div>
                       <h3 className="text-base font-semibold leading-tight">
@@ -270,6 +286,7 @@ export function ActorsModal({ onClose, focus }: Props) {
                       onChange={(e) =>
                         updateActor(selectedActor.id, { name: e.target.value })
                       }
+                      title={'"/" puts it in folders: "Village/Guard"'}
                       className="w-full bg-fw-panel border border-fw-border rounded px-2.5 py-1.5 text-xs text-fw-text focus:outline-none focus:border-fw-accent"
                     />
                   </div>

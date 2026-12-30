@@ -15,6 +15,8 @@ import { SequenceField } from "../sequence/SequenceField";
 import { FRAME_COLORS, frameRgb } from "../canvas/nodes/FrameNode";
 import { Trash2, Code, Film, Plus, FileText, Sparkles, ArrowRight, Info, Link2 } from "lucide-react";
 import { LinkTargetPicker, defaultTarget, type LinkTarget } from "./LinkTargetPicker";
+import { EntityPicker, actorOptions } from "../naming/EntityPicker";
+import { shownActorName } from "../../features/naming/actorNames";
 import { toast } from "../../stores/feedbackStore";
 import { useShallow } from "zustand/react/shallow";
 
@@ -42,7 +44,8 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
   const isGroup = node.kind === "group";
   const spoken = !isStart && !isGroup;
 
-  const actorName = (id: string | null) => (id ? project?.actors.find((a) => a.id === id)?.name ?? "?" : null);
+  const convActor = project?.actors.find((a) => a.id === conversation.actorId);
+  const conversationActor = convActor ? shownActorName(convActor) : conversation.actorId ? "?" : null;
   const fields = node.fields ?? [];
   const setFields = (next: CustomField[]) => updateNode(node.id, { fields: next });
   const outgoing = conversation.links.filter((l) => l.sourceEntryId === node.id);
@@ -94,33 +97,23 @@ export function NodeInspector({ node, conversation }: { node: Entry; conversatio
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="text-fw-muted block mb-1">Actor (speaker)</label>
-            <select
+            <EntityPicker
+              ariaLabel="Actor (speaker)"
               value={node.actorId || ""}
-              onChange={(e) => updateNode(node.id, { actorId: e.target.value || null })}
-              className={input}
-            >
-              <option value="">Conversation actor{actorName(conversation.actorId) ? ` (${actorName(conversation.actorId)})` : ""}</option>
-              {project?.actors.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} {a.isPlayer ? "(Player)" : ""}
-                </option>
-              ))}
-            </select>
+              options={[{ value: "", label: `Conversation actor${conversationActor ? ` (${conversationActor})` : ""}`, flat: true }, ...actorOptions(project?.actors, true)]}
+              onChange={(id) => updateNode(node.id, { actorId: id || null })}
+              className="w-full !text-xs !py-1 !px-2"
+            />
           </div>
           <div>
             <label className="text-fw-muted block mb-1">Conversant (listener)</label>
-            <select
+            <EntityPicker
+              ariaLabel="Conversant (listener)"
               value={node.conversantId || ""}
-              onChange={(e) => updateNode(node.id, { conversantId: e.target.value || null })}
-              className={input}
-            >
-              <option value="">Conversation conversant</option>
-              {project?.actors.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+              options={[{ value: "", label: "Conversation conversant", flat: true }, ...actorOptions(project?.actors)]}
+              onChange={(id) => updateNode(node.id, { conversantId: id || null })}
+              className="w-full !text-xs !py-1 !px-2"
+            />
           </div>
         </div>
       )}

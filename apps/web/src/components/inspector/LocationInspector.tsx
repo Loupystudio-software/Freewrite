@@ -12,6 +12,7 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { useDocumentStore } from "../../stores/documentStore";
 import { DEFAULT_MAP_BACKGROUNDS } from "../../features/theme/themes";
 import { NamePicker } from "../lua/NamePicker";
+import { EntityPicker, actorOptions, nameOptions } from "../naming/EntityPicker";
 import { CONVERSATION_SEPARATOR } from "../../features/naming/pathTree";
 import { useShallow } from "zustand/react/shallow";
 
@@ -201,7 +202,19 @@ export function LocationInspector({
               className="w-full !text-xs !py-1 !px-2 !rounded-sm"
             />
           )}
-          {el.linkedEntityType !== "none" && el.linkedEntityType !== "conversation" && (
+          {(el.linkedEntityType === "actor" || el.linkedEntityType === "item") && (
+            <EntityPicker
+              ariaLabel={el.linkedEntityType === "actor" ? "Linked actor" : "Linked quest or item"}
+              value={el.linkedEntityId || ""}
+              options={[
+                { value: "", label: "-- Select Target --", flat: true },
+                ...(el.linkedEntityType === "actor" ? actorOptions(project.actors) : nameOptions(project.items)),
+              ]}
+              onChange={(id) => updateElement(location.id, el.id, { linkedEntityId: id || null })}
+              className="w-full !text-xs !py-1 !px-2 !rounded-sm"
+            />
+          )}
+          {(el.linkedEntityType === "location" || el.linkedEntityType === "document") && (
             <select
               value={el.linkedEntityId || ""}
               onChange={(e) =>
@@ -220,18 +233,6 @@ export function LocationInspector({
                       {l.name}
                     </option>
                   ))}
-              {el.linkedEntityType === "actor" &&
-                project.actors.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              {el.linkedEntityType === "item" &&
-                (project.items || []).map((it) => (
-                  <option key={it.id} value={it.id}>
-                    {it.name}
-                  </option>
-                ))}
               {el.linkedEntityType === "document" &&
                 (project.documents || []).map((d) => (
                   <option key={d.id} value={d.id}>

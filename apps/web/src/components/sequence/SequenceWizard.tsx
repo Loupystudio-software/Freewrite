@@ -12,6 +12,7 @@ import {
 import { AlertCircle, AlertTriangle, Minus, Plus } from "lucide-react";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { NamePicker, type NameOption } from "../lua/NamePicker";
+import { EntityPicker } from "../naming/EntityPicker";
 import { blankCommandRow, suggestionsFor, type SequenceCatalog } from "./sequenceCatalog";
 
 const SELECT =
@@ -55,6 +56,16 @@ function ParamInput({
             </option>
           ))}
         </datalist>
+      )}
+      {(param.type === "actor" || param.type === "subject" || param.type === "object") && suggestions.length > 0 && (
+        <EntityPicker
+          ariaLabel={`Pick ${param.name}`}
+          value=""
+          placeholder=""
+          options={suggestions}
+          onChange={onChange}
+          className="shrink-0"
+        />
       )}
     </>
   );

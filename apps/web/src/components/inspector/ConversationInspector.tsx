@@ -4,6 +4,7 @@ import { useProjectStore } from "../../stores/projectStore";
 import { useConversationStore } from "../../stores/conversationStore";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { ExternalLink } from "lucide-react";
+import { EntityPicker, actorOptions } from "../naming/EntityPicker";
 import { useShallow } from "zustand/react/shallow";
 
 interface ConversationInspectorProps {
@@ -65,42 +66,24 @@ export function ConversationInspector({ conversation }: ConversationInspectorPro
 
         <div>
           <label className="text-fw-muted block mb-1">Primary Actor</label>
-          <select
+          <EntityPicker
+            ariaLabel="Primary Actor"
             value={conversation.actorId || ""}
-            onChange={(e) =>
-              updateConversation(conversation.id, {
-                actorId: e.target.value ? e.target.value : null,
-              })
-            }
-            className="w-full bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
-          >
-            <option value="">(None)</option>
-            {project?.actors.map((actor) => (
-              <option key={actor.id} value={actor.id}>
-                {actor.name}
-              </option>
-            ))}
-          </select>
+            options={[{ value: "", label: "(None)", flat: true }, ...actorOptions(project?.actors)]}
+            onChange={(id) => updateConversation(conversation.id, { actorId: id || null })}
+            className="w-full !text-xs !py-1.5 !px-2"
+          />
         </div>
 
         <div>
           <label className="text-fw-muted block mb-1">Conversant</label>
-          <select
+          <EntityPicker
+            ariaLabel="Conversant"
             value={conversation.conversantId || ""}
-            onChange={(e) =>
-              updateConversation(conversation.id, {
-                conversantId: e.target.value ? e.target.value : null,
-              })
-            }
-            className="w-full bg-fw-bg border border-fw-border rounded px-2 py-1.5 text-fw-text focus:outline-none focus:border-fw-accent"
-          >
-            <option value="">(None)</option>
-            {project?.actors.map((actor) => (
-              <option key={actor.id} value={actor.id}>
-                {actor.name}
-              </option>
-            ))}
-          </select>
+            options={[{ value: "", label: "(None)", flat: true }, ...actorOptions(project?.actors)]}
+            onChange={(id) => updateConversation(conversation.id, { conversantId: id || null })}
+            className="w-full !text-xs !py-1.5 !px-2"
+          />
         </div>
 
         <div>

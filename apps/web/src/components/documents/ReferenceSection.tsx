@@ -9,6 +9,7 @@ import { BoardScene, boardBounds } from "../drawing/BoardBackdrop";
 import type { Bounds } from "../../features/drawing/drawing";
 import { useMoodboardStore } from "../../stores/moodboardStore";
 import { useConversationStore } from "../../stores/conversationStore";
+import { shownActorName } from "../../features/naming/actorNames";
 import { playUiSound } from "../../features/audio/uiSounds";
 
 const PREVIEW_HEIGHT = 300;
@@ -85,7 +86,7 @@ function ConversationScene({ conversation, project }: { conversation: Conversati
               "START"
             ) : (
               <>
-                <div className="text-[10px] font-semibold text-fw-muted truncate">{who?.name ?? (e.kind === "group" ? "Group" : "")}</div>
+                <div className="text-[10px] font-semibold text-fw-muted truncate">{who ? shownActorName(who) : (e.kind === "group" ? "Group" : "")}</div>
                 <div className="line-clamp-2 leading-snug">{e.dialogueText || e.menuText || "…"}</div>
               </>
             )}

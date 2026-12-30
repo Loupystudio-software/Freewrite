@@ -27,6 +27,7 @@ import { v4 as uuidv4 } from "uuid";
 import { useProjectStore } from "../../stores/projectStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { NamePicker } from "./NamePicker";
+import { FOLDERS } from "../naming/EntityPicker";
 import {
   coerce,
   defaultFor,
@@ -249,6 +250,7 @@ function ArgEditor({ param, arg, cat, onChange }: { param: LuaFunctionParam; arg
         )}
         <NamePicker
           ariaLabel={label}
+          {...FOLDERS}
           className="flex-1"
           placeholder={label}
           value={name}
@@ -259,9 +261,10 @@ function ArgEditor({ param, arg, cat, onChange }: { param: LuaFunctionParam; arg
     );
   }
   const value = arg.value;
-  const pick = (options: { value: string; label: string }[], toValue: (v: string) => LuaLiteral = (v) => v) => (
+  const pick = (options: { value: string; label: string }[], toValue: (v: string) => LuaLiteral = (v) => v, folders?: typeof FOLDERS) => (
     <NamePicker
       ariaLabel={label}
+      {...folders}
       className="flex-1 basis-[calc(50%-2px)]"
       placeholder={label}
       value={String(value)}
@@ -271,9 +274,9 @@ function ArgEditor({ param, arg, cat, onChange }: { param: LuaFunctionParam; arg
   );
   switch (param.type) {
     case "actorName":
-      return pick(cat.actors.map((a) => ({ value: a.label, label: a.label })));
+      return pick(cat.actors.map((a) => ({ value: a.label, label: a.label })), undefined, FOLDERS);
     case "quest":
-      return pick(cat.quests);
+      return pick(cat.quests, undefined, FOLDERS);
     case "entry":
       return pick(cat.entries, (v) => cat.entries.find((e) => e.value === v)?.key ?? v);
     default:
@@ -393,6 +396,7 @@ function ConditionRow({ row, cat, onChange }: { row: LuaCondition; cat: LuaCatal
         <>
           <NamePicker
             ariaLabel="Quest"
+            {...FOLDERS}
             className="basis-full"
             value={row.name}
             options={withCurrent(cat.quests, row.name)}
@@ -416,6 +420,7 @@ function ConditionRow({ row, cat, onChange }: { row: LuaCondition; cat: LuaCatal
         <>
           <NamePicker
             ariaLabel={ENTITY_LABEL[row.kind]}
+            {...FOLDERS}
             className="flex-1 basis-[calc(50%-2px)]"
             value={row.name}
             options={withCurrent(list, row.name)}
@@ -591,6 +596,7 @@ function ActionRow({ row, cat, onChange }: { row: LuaAction; cat: LuaCatalog; on
         <>
           <NamePicker
             ariaLabel="Quest"
+            {...FOLDERS}
             className="basis-full"
             value={row.name}
             options={withCurrent(cat.quests, row.name)}
@@ -611,6 +617,7 @@ function ActionRow({ row, cat, onChange }: { row: LuaAction; cat: LuaCatalog; on
         <>
           <NamePicker
             ariaLabel={ENTITY_LABEL[ACTION_ENTITY[row.kind]]}
+            {...FOLDERS}
             className="flex-1 basis-[calc(50%-2px)]"
             value={row.name}
             options={withCurrent(list, row.name)}
