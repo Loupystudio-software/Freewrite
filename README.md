@@ -35,6 +35,7 @@ Inspired (& integrated) with: Pixel Crusher's Dialogue System for Unity, Articy:
 - It can export to formats natively supported by Pixel Crusher's Dialogue System for Unity, and we are planning to add direct support for Naninovel later on (amongst other things).
 - Level planning is supported, similarly to Articy:Draft (basic shapes, NPC/dialogue reference).
 - GDD writing tools, with the ability to write linear dialogues & convert them to nodes, generate tables & checklists, document-wide reference system to integrate actors & nodes, etc...
+- Project-wide search (Ctrl+F): dialogues, Lua, sequences, documents, maps, actors, variables..., with filters and a `*` wildcard.
 - Playtest mode, to test out the flow & feel of an entire conversation.
 - Many more cool features planned, such as timelines, cutscene planning tools, computer-assisted translation, and much more!
 

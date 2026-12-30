@@ -6,7 +6,8 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { APP_VERSION } from "../../features/version/version";
 import { useUpdateStore } from "../../features/version/updates";
 import { useMyRole } from "../../features/collaboration/roles";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { useSearchStore } from "../../stores/searchStore";
+import { Maximize2, Minimize2, Search } from "lucide-react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useShallow } from "zustand/react/shallow";
@@ -182,6 +183,16 @@ export function BottomBar() {
 
       <div className="flex-1" />
 
+      {hasProject && (
+        <button
+          onClick={() => useSearchStore.getState().openWindow()}
+          title="Search the whole project (Ctrl+F)"
+          aria-label="Search the project"
+          className="text-fw-muted hover:text-fw-text transition-colors"
+        >
+          <Search size={12} />
+        </button>
+      )}
       {lastSaved && <LastSaved at={lastSaved} />}
       {saveStatus === "failed" && (
         <span className="text-xs text-fw-error">Save failed</span>

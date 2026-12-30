@@ -84,7 +84,7 @@ export function Inspector() {
   }
 
   return (
-    <div className="fw-chrome w-72 bg-fw-panel border-l border-fw-border flex flex-col shrink-0">
+    <div data-search-root="inspector" className="fw-chrome w-72 bg-fw-panel border-l border-fw-border flex flex-col shrink-0">
       <div className="px-3 py-2 border-b border-fw-border flex items-center gap-2">
         <span className="text-xs font-semibold text-fw-muted uppercase tracking-wider">
           Inspector

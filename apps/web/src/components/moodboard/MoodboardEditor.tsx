@@ -10,6 +10,7 @@ import {
   ConnectionMode,
   MiniMap,
   ViewportPortal,
+  useNodesInitialized,
   useReactFlow,
   useViewport,
   type Connection,
@@ -32,6 +33,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { isMotionReduced } from "../../features/motion/motion";
 import { useMoodboardStore, nextZ, projectBoardOps, type MoodboardTool } from "../../stores/moodboardStore";
 import { ReadOnlyContext, useCanEditFile, useCanvasLock, useLockedFiles } from "../../features/collaboration/roles";
 import { ReadOnlyBadge } from "../collaboration/ReadOnlyBadge";
@@ -187,7 +189,8 @@ function Inner({ board, ops, compact = false }: InnerProps) {
     : tool === "hand" || (tempPen && tool === "draw")
     ? tool
     : "select";
-  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { screenToFlowPosition, fitView, setCenter, getZoom } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const workspace = `mood:${board.id}`;
   const [editRequest, setEditRequest] = useState<string | null>(null);
@@ -238,6 +241,26 @@ function Inner({ board, ops, compact = false }: InnerProps) {
       }))
     );
   }, [board.links]);
+
+  // Select and center on an item asked for from outside the board (search).
+  const focusItemId = useMoodboardStore((s) => (compact ? null : s.focusItemId));
+  useEffect(() => {
+    if (!focusItemId || !nodesInitialized) return;
+    const frame = requestAnimationFrame(() => {
+      const box = board.items.find((i) => i.id === focusItemId) ?? board.frames.find((f) => f.id === focusItemId);
+      if (box) {
+        selectedRef.current = new Set([box.id]);
+        setNodes((ns) => ns.map((n) => (!!n.selected === (n.id === box.id) ? n : { ...n, selected: n.id === box.id })));
+        setEdges((es) => es.map((e) => (e.selected ? { ...e, selected: false } : e)));
+        void setCenter(box.position.x + box.size.width / 2, box.position.y + box.size.height / 2, {
+          zoom: Math.max(getZoom(), 0.8),
+          duration: isMotionReduced() ? 0 : 300,
+        });
+      }
+      useMoodboardStore.getState().clearFocusItem();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusItemId, nodesInitialized, board.items, board.frames, setCenter, getZoom]);
 
   const onNodesChange = useCallback((changes: NodeChangeset) => {
     for (const c of changes) {

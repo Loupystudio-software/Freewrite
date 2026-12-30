@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { DialogFocus } from "../../stores/searchStore";
 import { v4 as uuidv4 } from "uuid";
 import {
   BUILTIN_LUA_FUNCTIONS,
@@ -24,6 +25,8 @@ import { SequenceIssues } from "../sequence/SequenceWizard";
 
 interface Props {
   onClose: () => void;
+  /** Opened from the search: what to show. */
+  focus?: DialogFocus | null;
 }
 
 const PARAM_TYPES: { type: CustomLuaFunction["params"][number]["type"]; label: string }[] = [
@@ -47,7 +50,7 @@ export function signature(f: Pick<LuaFunctionInfo, "name" | "params" | "returns"
 type Tab = "lua-packs" | "lua-custom" | "seq-packs" | "seq-custom" | "seq-shortcuts";
 
 /** Project-wide scripting: Lua and sequencer packs, custom functions and commands, sequence shortcuts. */
-export function ScriptingSettingsModal({ onClose }: Props) {
+export function ScriptingSettingsModal({ onClose, focus }: Props) {
   useModalSound();
   const project = useProjectStore((s) => s.project);
   const updateLuaSettings = useProjectStore((s) => s.updateLuaSettings);
@@ -58,6 +61,19 @@ export function ScriptingSettingsModal({ onClose }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(lua.customFunctions[0]?.id ?? null);
   const [selectedCmd, setSelectedCmd] = useState<string | null>(seq.customCommands[0]?.id ?? null);
   const [selectedShortcut, setSelectedShortcut] = useState<string | null>(seq.shortcuts[0]?.id ?? null);
+  useEffect(() => {
+    const t = focus?.target;
+    if (t?.type === "luaFunction") {
+      setTab("lua-custom");
+      setSelectedId(t.id);
+    } else if (t?.type === "sequencerCommand") {
+      setTab("seq-custom");
+      setSelectedCmd(t.id);
+    } else if (t?.type === "sequenceShortcut") {
+      setTab("seq-shortcuts");
+      setSelectedShortcut(t.id);
+    }
+  }, [focus]);
 
   const selected = lua.customFunctions.find((f) => f.id === selectedId) ?? null;
 
