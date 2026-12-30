@@ -196,7 +196,7 @@ function LocalTab() {
         </Row>
         <Row
           label="Shift + drag keeps the same actor"
-          hint="Dropping a link on empty canvas creates a new entry. By default it has the same actor, and Shift gives it the other participant. Turn this on to swap the two."
+          hint="Dropping a link on empty canvas creates a new entry. By default it has the same actor, and Shift gives it the other participant. Turn this on to swap the two. Hold Ctrl instead to link to an existing entry or another conversation."
           htmlFor="set-shift-drag"
         >
           <Toggle id="set-shift-drag" checked={s.shiftDragSameActor} onChange={s.setShiftDragSameActor} />

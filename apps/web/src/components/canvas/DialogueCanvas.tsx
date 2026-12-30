@@ -40,6 +40,7 @@ import {
   useCanvasLock,
 } from "../../features/collaboration/roles";
 import { CanvasContextMenu } from "./CanvasContextMenu";
+import { LinkDropPopup } from "./LinkDropPopup";
 import { useSettingsStore, CANVAS_GRID_SIZE } from "../../stores/settingsStore";
 import { GraphFlowContext, dropPosition, useGraphFlow, type GraphFlow } from "../../features/canvas/flow";
 import { jumpNodeId, jumpStubs, withoutFollowingStubs } from "../../features/canvas/jumpStubs";
@@ -461,6 +462,10 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     y: number;
     flowPos: { x: number; y: number };
   } | null>(null);
+
+  // A link dropped with Ctrl held, waiting for its target to be picked.
+  const [linkDrop, setLinkDrop] = useState<{ x: number; y: number; sourceId: string; flowPos: Point } | null>(null);
+  useEffect(() => setLinkDrop(null), [conversation.id, editable]);
 
   const initialNodes = useMemo(
     () => coreNodesToRF(conversation, project, selectedNodeId, selectedConnectionId, undefined, undefined, DEFAULT_SIZE, flow),
@@ -1038,7 +1043,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
   );
 
   // A link dropped on empty canvas creates a linked entry there: same actor,
-  // or with Shift the other participant (swappable in Settings).
+  // or with Shift the other participant (swappable in Settings). With Ctrl
+  // (Cmd on a Mac) a form there picks an existing entry or conversation instead.
   const onConnectEnd = useCallback(
     (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
       if (!editable || state.isValid || state.toNode || !state.fromNode) return;
@@ -1048,6 +1054,17 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       const target = (event.target as HTMLElement | null) ?? null;
       if (!target?.classList.contains("react-flow__pane")) return;
       const pos = screenToFlowPosition({ x: point.clientX, y: point.clientY });
+      if (event.ctrlKey || event.metaKey) {
+        setContextMenu(null);
+        setLinkDrop({
+          x: point.clientX,
+          y: point.clientY,
+          sourceId: state.fromNode.id,
+          // Conversation links are narrower than entries.
+          flowPos: placeOnGrid(dropPosition(flow, pos, 140)),
+        });
+        return;
+      }
       const shift = "shiftKey" in event && event.shiftKey;
       snapWhenMeasured(
         addLinkedEntry(state.fromNode.id, placeOnGrid(dropPosition(flow, pos)), dropUsesOtherParticipant(shift))
@@ -1142,6 +1159,8 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [editable, handleAddNodeFromToolbar]);
+
+  const linkSource = linkDrop && conversation.entries.find((e) => e.id === linkDrop.sourceId);
 
   // The shared tool menu (#165): Add, Snap / Draw, then the pen when it's on.
   const toolGroups: ToolGroup[] = [];
@@ -1286,6 +1305,21 @@ function CanvasInner({ conversation }: DialogueCanvasProps) {
       </GraphFlowContext.Provider>
 
       <CanvasOffscreenPings workspace={workspace} />
+
+      {linkDrop && linkSource && (
+        <LinkDropPopup
+          key={`${linkDrop.x},${linkDrop.y}`}
+          x={linkDrop.x}
+          y={linkDrop.y}
+          source={linkSource}
+          conversation={conversation}
+          position={linkDrop.flowPos}
+          onClose={(linkId) => {
+            setLinkDrop(null);
+            if (linkId) snapWhenMeasured(jumpNodeId(linkId));
+          }}
+        />
+      )}
 
       {contextMenu && (
         <CanvasContextMenu

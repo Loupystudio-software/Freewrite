@@ -59,8 +59,17 @@ interface ConversationStoreState {
   addFrame: (rect: { x: number; y: number; width: number; height: number }, title?: string) => string;
   updateFrame: (frameId: string, patch: Partial<Frame>) => void;
 
-  /** Links two entries; `destConversationId` for an entry of another conversation. */
-  addConnection: (sourceEntryId: string, destEntryId: string, destConversationId?: string | null) => void;
+  /**
+   * Links two entries; `destConversationId` for an entry of another
+   * conversation, whose canvas node goes to `position` when given. Returns the
+   * link's id, or null when nothing was added.
+   */
+  addConnection: (
+    sourceEntryId: string,
+    destEntryId: string,
+    destConversationId?: string | null,
+    position?: { x: number; y: number }
+  ) => string | null;
   removeConnection: (connectionId: string) => void;
   updateConnection: (connectionId: string, patch: Partial<Link>) => void;
 }
@@ -465,25 +474,27 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     collaborationManager.syncFrame(activeConversationId, target);
   },
 
-  addConnection: (sourceEntryId, destEntryId, destConversationId = null) => {
+  addConnection: (sourceEntryId, destEntryId, destConversationId = null, position) => {
     const { activeConversationId } = get();
     const conv = activeConv(activeConversationId);
-    if (!activeConversationId || !conv) return;
+    if (!activeConversationId || !conv) return null;
     const destConv = destConversationId && destConversationId !== conv.id ? destConversationId : null;
     const source = conv.entries.find((e) => e.id === sourceEntryId);
-    if (!source) return;
+    if (!source) return null;
     // Nothing links into START from its own conversation, notes take no links.
     if (!destConv) {
       const dest = conv.entries.find((e) => e.id === destEntryId);
-      if (!dest || dest.kind === "start") return;
+      if (!dest || dest.kind === "start") return null;
     }
     const exists = conv.links.some(
       (l) => l.sourceEntryId === sourceEntryId && l.destEntryId === destEntryId && (l.destConversationId ?? null) === destConv
     );
-    if (exists) return;
-    const link = newLink(sourceEntryId, destEntryId, destConv);
+    if (exists) return null;
+    const added = newLink(sourceEntryId, destEntryId, destConv);
+    const link = destConv && position ? withJumpPosition(added, position) : added;
     useProjectStore.getState().updateConversation(activeConversationId, { links: [...conv.links, link] });
     collaborationManager.syncLink(activeConversationId, link);
+    return link.id;
   },
 
   setSelectedConnectionId: (id) => {
