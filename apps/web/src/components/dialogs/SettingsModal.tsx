@@ -225,6 +225,17 @@ function LocalTab() {
         >
           <Toggle id="set-link-previews" checked={s.linkPreviews} onChange={s.setLinkPreviews} />
         </Row>
+        <Row
+          label="Pause idle websites"
+          hint={
+            window.freewriteDesktop?.captureEmbed
+              ? "Websites in moodboards and documents turn into a still picture a few seconds after you stop using them, so they don't slow the app down. They pick up where they were when you use them again. Playing videos and music carry on."
+              : "Websites on a moodboard pause while they are too small to read, so they don't slow the app down. The desktop app also pauses the ones you aren't using."
+          }
+          htmlFor="set-pause-websites"
+        >
+          <Toggle id="set-pause-websites" checked={s.pauseIdleWebsites} onChange={s.setPauseIdleWebsites} />
+        </Row>
       </Section>
 
       <Section title="Welcome screen">

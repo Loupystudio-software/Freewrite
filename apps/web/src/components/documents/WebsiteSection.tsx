@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ExternalLink, Globe, RotateCw, ShieldOff } from "lucide-react";
+import { ExternalLink, Globe, Pause, RotateCw, ShieldOff } from "lucide-react";
 import type { DocumentSection } from "@freewrite/core";
 import {
   clampWebsiteHeight,
@@ -11,6 +11,7 @@ import {
   WEBSITE_MIN_HEIGHT,
 } from "../../features/embeds/websiteEmbed";
 import { useEmbedBlocked } from "../../features/embeds/blockedEmbeds";
+import { useEmbedSleep } from "../../features/embeds/useEmbedSleep";
 import { MediaPreview } from "./markdownRenderer";
 import { LinkCard } from "./LinkEmbeds";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -155,19 +156,90 @@ export function WebsiteBody({
   }
   const src = target.kind === "frame" ? target.src : target.url;
   return (
-    <div className={`relative ${box}`} style={fill ? undefined : { height }}>
-      <iframe
-        key={`${src}#${reloadKey}`}
-        src={src}
-        title={title || websiteLabel(target.url)}
-        loading="lazy"
-        sandbox={WEBSITE_SANDBOX}
-        allow={WEBSITE_ALLOW}
-        allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"
-        className="block h-full w-full border-0 bg-white"
-        style={{ pointerEvents: interactive ? undefined : "none" }}
-      />
+    <WebsiteFrame
+      key={`${src}#${reloadKey}`}
+      src={src}
+      label={websiteLabel(target.url)}
+      title={title}
+      height={height}
+      interactive={interactive}
+    />
+  );
+}
+
+/**
+ * The live page. While nobody uses it, it is paused behind a picture of itself
+ * (#185, see useEmbedSleep): the frame stays loaded, only its drawing stops.
+ */
+function WebsiteFrame({ src, label, title, height, interactive }: {
+  src: string;
+  label: string;
+  title?: string;
+  height?: number;
+  interactive: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  // On a canvas the page is used while its node is selected; in a document,
+  // while the pointer or the keyboard focus is in it.
+  const onCanvas = height === undefined;
+  const { asleep, picture, frameName, onLoad, onPointerEnter, onPointerLeave } = useEmbedSleep(
+    box,
+    frame,
+    onCanvas ? interactive : undefined
+  );
+  const percent = (n: number) => `${n * 100}%`;
+  return (
+    <div
+      ref={box}
+      data-asleep={asleep || undefined}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      className={`group/site relative overflow-hidden ${onCanvas ? "h-full" : ""}`}
+      style={onCanvas ? undefined : { height }}
+    >
+      <div className="h-full w-full" style={{ contentVisibility: asleep ? "hidden" : undefined }}>
+        <iframe
+          ref={frame}
+          name={frameName}
+          src={src}
+          title={title || label}
+          loading="lazy"
+          sandbox={WEBSITE_SANDBOX}
+          allow={WEBSITE_ALLOW}
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          onLoad={onLoad}
+          className="block h-full w-full border-0 bg-white"
+          style={{ pointerEvents: interactive ? undefined : "none" }}
+        />
+      </div>
+      {picture ? (
+        <img
+          src={picture.url}
+          alt=""
+          draggable={false}
+          className="pointer-events-none absolute max-w-none select-none"
+          style={{
+            left: percent(picture.area.left),
+            top: percent(picture.area.top),
+            width: percent(picture.area.width),
+            height: percent(picture.area.height),
+          }}
+        />
+      ) : (
+        asleep && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-fw-panel px-4 text-center text-fw-text">
+            <Globe size={64} className="text-sky-400" />
+            <div className="max-w-full truncate text-2xl">{label}</div>
+          </div>
+        )
+      )}
+      {asleep && picture && onCanvas && (
+        <div className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover/site:opacity-100">
+          <Pause size={11} /> Paused, select to use
+        </div>
+      )}
     </div>
   );
 }

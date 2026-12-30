@@ -16,6 +16,8 @@ const { registerUpdater } = require("./updater.cjs");
 const { registerDiscordPresence } = require("./discordPresence.cjs");
 // Desktop picture for the glass setting where real glass isn't available.
 const { readDesktopWallpaper } = require("./desktopWallpaper.cjs");
+// Pictures that stand in for idle embedded websites (issue #185).
+const { captureEmbed } = require("./embedCapture.cjs");
 // Website link cards in Markdown (issue #107).
 const { fetchLinkPreview, createLinkPreviewCache } = require("./linkPreview.cjs");
 // Secure (WSS) hosting: certificate checks and an https listener (issue #17).
@@ -720,6 +722,9 @@ function refusesFraming(headers) {
   // Our page is file:// (or the dev server): only a bare * lets it in.
   return !sources.includes("*");
 }
+
+// Idle websites are paused behind a picture of themselves (#185).
+ipcMain.handle("embed:capture", (event, rect, frameName) => captureEmbed(event.sender, rect, frameName));
 
 function setupEmbedWatch() {
   const filter = { urls: ["http://*/*", "https://*/*"] };

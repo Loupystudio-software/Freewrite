@@ -7,6 +7,7 @@ import { parseGraphFlow, type GraphFlow } from "../features/canvas/flowTypes";
 const SNAP_KEY = "fw_snap_to_grid";
 const SHOW_MINIMAP_KEY = "fw_show_minimap";
 const LINK_PREVIEWS_KEY = "fw_link_previews";
+const PAUSE_IDLE_WEBSITES_KEY = "fw_pause_idle_websites";
 const GRAPH_FLOW_KEY = "fw_graph_flow";
 const TITLE_CENTERED_KEY = "fw_title_centered";
 const TOP_BAR_LABELS_KEY = "fw_top_bar_labels";
@@ -223,6 +224,9 @@ interface SettingsStoreState {
    */
   linkPreviews: boolean;
   setLinkPreviews: (value: boolean) => void;
+  /** Embedded websites nobody is using stop drawing until they are used again (#185). */
+  pauseIdleWebsites: boolean;
+  setPauseIdleWebsites: (value: boolean) => void;
   /** Which way conversation graphs read, unless the room's host set one for everyone. */
   graphFlow: GraphFlow;
   setGraphFlow: (value: GraphFlow) => void;
@@ -427,6 +431,11 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   setLinkPreviews: (value) => {
     write(LINK_PREVIEWS_KEY, String(value));
     set({ linkPreviews: value });
+  },
+  pauseIdleWebsites: readBool(PAUSE_IDLE_WEBSITES_KEY, true),
+  setPauseIdleWebsites: (value) => {
+    write(PAUSE_IDLE_WEBSITES_KEY, String(value));
+    set({ pauseIdleWebsites: value });
   },
   shiftDragSameActor: readBool(SHIFT_DRAG_KEY, false),
   setShiftDragSameActor: (value) => {
