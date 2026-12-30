@@ -30,9 +30,11 @@ const TEXT_KEYS = new Set([
 ]);
 const LIST_KEYS = new Set(["fields", "sections"]);
 
-/** Whether a property is text people type. A custom field's value only is when its type is Text. */
+const TEXT_FIELD_TYPES = new Set<unknown>(["Text", "Localization"]);
+
+/** Whether a property is text people type. A custom field's value only is for some types. */
 const isText = (key: string, value: unknown, owner: Plain): value is string =>
-  typeof value === "string" && (TEXT_KEYS.has(key) || (key === "value" && owner.type === "Text"));
+  typeof value === "string" && (TEXT_KEYS.has(key) || (key === "value" && TEXT_FIELD_TYPES.has(owner.type)));
 
 const isList = (key: string, value: unknown): value is Plain[] => LIST_KEYS.has(key) && Array.isArray(value);
 
@@ -209,9 +211,13 @@ function updateRecordMap(map: Y.Map<unknown>, next: object): void {
 
 /** Adds a record under its id, or writes what changed in it. Call inside a transaction. */
 export function writeRecord(map: Y.Map<unknown>, record: { id: string }): void {
-  const current = map.get(record.id);
+  writeRecordAt(map, record.id, record);
+}
+
+export function writeRecordAt(map: Y.Map<unknown>, key: string, record: object): void {
+  const current = map.get(key);
   if (current instanceof Y.Map) updateRecordMap(current, record);
-  else map.set(record.id, recordToYMap(record));
+  else map.set(key, recordToYMap(record));
 }
 
 /** Turns the plain records of a room saved by an earlier version into maps. */
