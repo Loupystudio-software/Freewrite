@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { FolderOpen } from "lucide-react";
 import { actorPictures, type Conversation, type Project } from "@freewrite/core";
 import { chooseAssetFolder, restoreAssetFolder, unlockAssetFolder, useAssetFolder } from "../../features/assets/assetFolder";
+import { shownActorName } from "../../features/naming/actorNames";
 import { pictureSource } from "../../features/assets/usePictureUrl";
 
 /** Which portraits of the conversation have no picture yet, and the folder to look for them in. */
@@ -18,7 +19,7 @@ export function PortraitFolderBar({ project, conversation }: { project: Project;
     for (const actor of project.actors.filter((a) => ids.has(a.id)))
       for (const picture of actorPictures(actor)) {
         const source = pictureSource(picture, project.pictureFiles, index);
-        if (source === "missing") missing.push(`${actor.name}: ${picture.name || `picture ${picture.number} (set in Unity)`}`);
+        if (source === "missing") missing.push(`${shownActorName(actor)}: ${picture.name || `picture ${picture.number} (set in Unity)`}`);
         if (source === "missing" || source === "folder") needsFolder = true;
       }
     return { missing, needsFolder };

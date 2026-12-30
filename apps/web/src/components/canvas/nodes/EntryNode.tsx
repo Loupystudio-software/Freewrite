@@ -8,6 +8,7 @@ import { MessageSquare, UserCheck, Code, Sparkles, LogIn } from "lucide-react";
 import type { CanvasNodeData } from "../DialogueCanvas";
 import { useProjectStore } from "../../../stores/projectStore";
 import { useConversationStore } from "../../../stores/conversationStore";
+import { shownActorName } from "../../../features/naming/actorNames";
 import { useSettingsStore } from "../../../stores/settingsStore";
 
 /**
@@ -26,6 +27,7 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
   );
   const speakerId = node?.actorId ?? convActorId ?? null;
   const speaker = useProjectStore((s) => s.project?.actors.find((a) => a.id === speakerId));
+  const speakerName = speaker && shownActorName(speaker);
   const actorColor = speaker?.color || (isPlayer ? "#a78bfa" : "#3b82f6");
   const c = isPlayer
     ? { bg: "bg-[var(--fw-node-response)]", border: "border-purple-500/70", ring: "border-purple-400 ring-2 ring-purple-400/40", text: "text-purple-400", line: "border-purple-500/30", handle: "!bg-purple-400", input: "border-purple-500/50" }
@@ -77,11 +79,11 @@ export function EntryNodeComponent({ data, selected, type }: NodeProps) {
               className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold text-white shrink-0 shadow-sm"
               style={{ backgroundColor: actorColor }}
             >
-              {speaker.name.slice(0, 1).toUpperCase()}
+              {speakerName!.slice(0, 1).toUpperCase()}
             </div>
           )}
-          <span className="text-[11px] font-medium text-fw-text truncate">
-            {speaker ? speaker.name : speakerId ? "Actor" : "No actor"}
+          <span className="text-[11px] font-medium text-fw-text truncate" title={speaker?.name}>
+            {speaker ? speakerName : speakerId ? "Actor" : "No actor"}
           </span>
         </div>
       </div>

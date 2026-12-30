@@ -14,8 +14,8 @@ import {
   type Project,
 } from "@freewrite/core";
 import { AlertTriangle, FileText, MapPin, Package, Plus, Trash2, User } from "lucide-react";
-import { ALL_GRAPH_KINDS } from "../../stores/relationshipStore";
-import { KIND_LABELS, listEntities } from "../../features/relationships/relationships";
+import { EntityPicker, kindOptions } from "../naming/EntityPicker";
+import { listEntities } from "../../features/relationships/relationships";
 import { playUiSound } from "../../features/audio/uiSounds";
 import type { GraphEntityKind } from "@freewrite/core";
 
@@ -102,29 +102,19 @@ export function RelationshipFieldsEditor({
             const cell =
               "w-full min-w-0 bg-transparent border border-transparent rounded px-1 py-0.5 text-xs text-fw-text hover:border-fw-border focus:outline-none focus:border-fw-accent focus:bg-fw-bg";
             const targetSelect = (
-              <select
-                value={targetId ?? ""}
-                onChange={(e) => {
-                  const ent = entities.find((x) => x.id === e.target.value);
-                  if (ent) write(relationshipTargetRef(ent.kind, ent));
-                }}
-                className={`${cell} font-medium ${targetId ? "" : "text-amber-400"}`}
-                title={`Stored as ${f.title} = ${f.value}`}
-              >
-                {!targetId && <option value="">{v.ref ? `Missing: ${v.table ? `${v.table}:` : ""}${v.ref}` : "Pick an element…"}</option>}
-                {ALL_GRAPH_KINDS.map((k) => {
-                  const list = entities.filter((e) => e.kind === k && e.id !== ownerId);
-                  return list.length ? (
-                    <optgroup key={k} label={KIND_LABELS[k]}>
-                      {list.map((e) => (
-                        <option key={e.id} value={e.id}>
-                          {e.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null;
-                })}
-              </select>
+              <span className="flex flex-1 min-w-0">
+                <EntityPicker
+                  ariaLabel="Element"
+                  value={targetId ?? ""}
+                  placeholder={v.ref ? `Missing: ${v.table ? `${v.table}:` : ""}${v.ref}` : "Pick an element…"}
+                  options={kindOptions(entities.filter((e) => e.id !== ownerId))}
+                  onChange={(id) => {
+                    const ent = entities.find((x) => x.id === id);
+                    if (ent) write(relationshipTargetRef(ent.kind, ent));
+                  }}
+                  className="w-full !bg-transparent !border-transparent hover:!border-fw-border !text-xs !px-1 font-medium"
+                />
+              </span>
             );
             const styleInput = (
               <input
@@ -163,11 +153,11 @@ export function RelationshipFieldsEditor({
               </button>
             );
             return (
-              <li key={index} className="group relative" style={{ boxShadow: `inset 3px 0 0 ${color}` }} data-relationship-row="">
+              <li key={index} title={`Stored as ${f.title} = ${f.value}`} className="group relative" style={{ boxShadow: `inset 3px 0 0 ${color}` }} data-relationship-row="">
                 {compact ? (
                   <div className="py-1 pl-2.5 pr-1">
                     <div className="flex items-center gap-1">
-                      <Icon size={12} className="shrink-0 text-fw-muted" />
+                      <Icon size={12} className={`shrink-0 ${target ? "text-fw-muted" : "text-amber-400"}`} />
                       {targetSelect}
                       {remove}
                     </div>
@@ -179,7 +169,7 @@ export function RelationshipFieldsEditor({
                 ) : (
                   <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4rem_1.5rem] items-center gap-2 py-1 pl-2.5 pr-1">
                     <div className="flex min-w-0 items-center gap-1">
-                      <Icon size={12} className="shrink-0 text-fw-muted" />
+                      <Icon size={12} className={`shrink-0 ${target ? "text-fw-muted" : "text-amber-400"}`} />
                       {targetSelect}
                     </div>
                     {styleInput}

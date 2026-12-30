@@ -1662,3 +1662,50 @@ fieldset:disabled :is(input, textarea, select) {
   animation: fw-etb-leave 160ms ease-in both;
 }
 [data-reduced-motion] .fw-etb-leave { display: none; }
+
+/* Project-wide search (issue #200): results window, results bar, marked words. */
+.fw-search-mark,
+.fw-search-overlay mark {
+  background: rgb(var(--c-amber-400) / 0.32);
+  box-shadow: 0 0 0 1px rgb(var(--c-amber-400) / 0.55);
+  border-radius: 2px;
+  color: inherit;
+}
+::highlight(fw-search) {
+  background-color: rgb(251 191 36 / 0.45);
+}
+/* Laid over a field to mark words in it: only the marks show. */
+.fw-search-overlay {
+  position: fixed;
+  z-index: 64;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fw-search-overlay > div {
+  box-sizing: border-box;
+  border: 0 solid transparent;
+  color: transparent;
+  overflow-wrap: break-word;
+  transform-origin: 0 0;
+}
+.fw-search-overlay mark[data-current] {
+  background: rgb(var(--c-amber-400) / 0.5);
+  box-shadow: 0 0 0 1.5px rgb(var(--c-amber-400) / 0.95);
+}
+@keyframes fw-search-bar-in {
+  from { opacity: 0; translate: -50% 10px; }
+}
+.fw-search-bar {
+  translate: -50% 0;
+  animation: fw-search-bar-in 200ms var(--fw-ease-out);
+}
+.fw-kbd {
+  font: inherit;
+  display: inline-block;
+  padding: 0 0.3rem;
+  border: 1px solid rgb(var(--fw-border));
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: rgb(var(--fw-bg));
+  color: rgb(var(--fw-text));
+}

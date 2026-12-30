@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { buildPathTree, findGroup, parentPath, type PathNode } from "../../features/naming/pathTree";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { buildPathTree, findGroup, leafName, parentPath, type PathNode } from "../../features/naming/pathTree";
 
 export interface NameOption {
   /** Value stored in the row (for variables, the DS4U table index). */
   value: string;
   /** Display name; the separator splits it into submenus (Global.Temperature). */
   label: string;
+  /** Never split into submenus, whatever the label holds ("(None)"). */
+  flat?: boolean;
   /** Shown but can't be picked. */
   disabled?: boolean;
 }
@@ -25,8 +27,10 @@ interface NamePickerProps {
   nested?: boolean;
   /** What splits labels into submenus: "." (Lua names, default) or "/" (conversations). */
   separator?: string;
-  /** Show only the last dotted segment on the button (functions). */
+  /** Show only the last segment on the button (functions, actors, quests). */
   leafLabel?: boolean;
+  /** Adds a search box that finds names inside closed submenus. Typing anywhere in the menu starts it. */
+  searchable?: boolean;
   /** Minimum menu width in pixels (default 170). */
   menuWidth?: number;
   /** Offers a "New …" entry that creates an option from typed text. */
@@ -53,24 +57,28 @@ export function NamePicker({
   nested = false,
   separator = ".",
   leafLabel = false,
+  searchable = false,
   menuWidth = 170,
   create,
 }: NamePickerProps) {
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState("");
+  const [query, setQuery] = useState("");
   const [rect, setRect] = useState<DOMRect | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState<string | null>(null);
   const [createError, setCreateError] = useState("");
   const tree = useMemo(
-    () => buildPathTree(options, (o) => o.label || o.value, separator, nested),
+    () => buildPathTree(options, (o) => o.label || o.value, separator, (o) => nested && !o.flat),
     [options, nested, separator]
   );
   const current = options.find((o) => o.value === value);
 
   const openMenu = () => {
-    setPath(nested && current ? parentPath(current.label, separator) : "");
+    setQuery("");
+    setPath(nested && current && !current.flat ? parentPath(current.label, separator) : "");
     setRect(buttonRef.current?.getBoundingClientRect() ?? null);
     setOpen(true);
   };
@@ -106,11 +114,36 @@ export function NamePicker({
   }, [open]);
 
   const level = findGroup(tree, path, separator);
+  // Search results are a flat list of full names, whatever submenu is open.
+  const q = query.trim().toLowerCase();
+  const rows: MenuNode[] = q
+    ? options
+        .filter((o) => (o.label || o.value).toLowerCase().includes(q))
+        .map((o) => ({ segment: o.label || o.value, path: o.label || o.value, item: o, children: [] }))
+    : level.children;
+  const pick = (value: string) => {
+    onChange(value);
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
   const up = () => setPath(parentPath(path, separator));
 
   const onMenuKey = (e: React.KeyboardEvent) => {
+    const inSearch = e.target === searchRef.current;
     const inField = (e.target as HTMLElement).closest("input, select");
-    if (inField && e.key !== "Escape") return;
+    if (inSearch && e.key === "Enter") {
+      e.preventDefault();
+      const first = q ? rows.find((n) => n.item && !n.item.disabled) : undefined;
+      if (first) pick(first.item!.value);
+      return;
+    }
+    if (inField && e.key !== "Escape" && !(inSearch && (e.key === "ArrowDown" || e.key === "ArrowUp"))) return;
+    if (searchable && !inField && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // The letter itself lands in the box, which has focus by then.
+      e.stopPropagation(); // not an editor shortcut
+      searchRef.current?.focus();
+      return;
+    }
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? []);
     const idx = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
@@ -123,8 +156,8 @@ export function NamePicker({
       items[(idx + 1) % items.length]?.focus();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      items[(idx - 1 + items.length) % items.length]?.focus();
-    } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && path) {
+      items[(Math.max(idx, 0) - 1 + items.length) % items.length]?.focus();
+    } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && path && !q) {
       e.preventDefault();
       up();
     }
@@ -147,7 +180,7 @@ export function NamePicker({
         className={`flex items-center justify-between gap-1 min-w-0 bg-fw-bg border border-fw-border rounded px-1.5 py-0.5 text-[11px] text-left hover:border-fw-accent/60 focus:outline-none focus:border-fw-accent ${className}`}
       >
         <span className={`truncate ${current || value ? "text-fw-text" : "text-fw-muted"}`}>
-          {(leafLabel && current ? current.label.split(separator).pop() : current?.label) ?? (value || placeholder)}
+          {(leafLabel && current && !current.flat ? leafName(current.label, separator) : current?.label) ?? (value || placeholder)}
         </span>
         <ChevronDown size={11} className="shrink-0 text-fw-muted" />
       </button>
@@ -167,7 +200,21 @@ export function NamePicker({
             }}
             className="fw-pop-in z-[200] max-h-60 overflow-y-auto bg-fw-panel border border-fw-border rounded shadow-xl py-1 text-[11px]"
           >
-            {path && (
+            {searchable && (
+              <div className="sticky -top-1 -mt-1 mb-1 z-10 bg-fw-panel border-b border-fw-border p-1">
+                <Search size={11} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fw-muted pointer-events-none" />
+                <input
+                  ref={searchRef}
+                  type="text"
+                  aria-label={`Search: ${ariaLabel}`}
+                  placeholder="Search…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="w-full bg-fw-bg border border-fw-border rounded pl-5 pr-1.5 py-0.5 text-[11px] text-fw-text focus:outline-none focus:border-fw-accent"
+                />
+              </div>
+            )}
+            {path && !q && (
               <button
                 type="button"
                 role="menuitem"
@@ -177,8 +224,8 @@ export function NamePicker({
                 <ChevronLeft size={11} /> {path}
               </button>
             )}
-            {level.children.length === 0 && <div className="px-2 py-1 text-fw-muted italic">Nothing defined yet</div>}
-            {level.children.map((node) =>
+            {rows.length === 0 && <div className="px-2 py-1 text-fw-muted italic">{q ? "No match" : "Nothing defined yet"}</div>}
+            {rows.map((node) =>
               !node.item ? (
                 <button
                   key={`g:${node.path}`}
@@ -204,11 +251,8 @@ export function NamePicker({
                   role="menuitem"
                   data-current={node.item!.value === value ? "" : undefined}
                   disabled={node.item!.disabled}
-                  onClick={() => {
-                    onChange(node.item!.value);
-                    setOpen(false);
-                    buttonRef.current?.focus();
-                  }}
+                  title={q ? node.path : undefined}
+                  onClick={() => pick(node.item!.value)}
                   className={`w-full text-left px-2 py-1 truncate hover:bg-fw-surface focus:bg-fw-surface focus:outline-none disabled:opacity-40 disabled:pointer-events-none ${
                     node.item!.value === value ? "text-fw-accent font-semibold" : "text-fw-text"
                   }`}

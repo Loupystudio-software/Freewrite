@@ -42,3 +42,6 @@ export * from "./moodboard/shared.js";
 export * from "./moodboard/tldraw.js";
 export * from "./moodboard/pureref.js";
 export * from "./moodboard/pdfZip.js";
+export * from "./search/match.js";
+export * from "./search/projectText.js";
+export * from "./search/searchProject.js";

@@ -167,14 +167,23 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
   const [localFold, setLocalFold] = useState<Record<string, boolean>>({});
   // Music sections showing their score in edit mode (split and present always do).
   const [musicPreview, setMusicPreview] = useState<Record<string, boolean>>({});
-  const isCollapsed = (s: DocumentSection) =>
-    editable ? !!s.collapsed : localFold[s.id] ?? !!s.collapsed;
+  // A search match opened in a folded section unfolds it for this person only.
+  const revealed = useDocumentStore((s) => s.revealedSectionId);
+  const revealSection = useDocumentStore((s) => s.revealSection);
+  const isFolded = (s: DocumentSection) => (editable ? !!s.collapsed : localFold[s.id] ?? !!s.collapsed);
+  const isCollapsed = (s: DocumentSection) => s.id !== revealed && isFolded(s);
   const toggleCollapse = (docId: string, sectionId: string) => {
+    if (sectionId === revealed) {
+      revealSection(null);
+      const shown = document.sections.find((x) => x.id === sectionId);
+      if (shown && isFolded(shown)) return;
+    }
     if (editable) return toggleSectionCollapse(docId, sectionId);
     const sec = document.sections.find((x) => x.id === sectionId);
     if (sec) setLocalFold((f) => ({ ...f, [sectionId]: !isCollapsed(sec) }));
   };
   const collapseAll = (docId: string, collapsed: boolean) => {
+    revealSection(null);
     if (editable) return collapseAllSections(docId, collapsed);
     setLocalFold(Object.fromEntries(document.sections.map((x) => [x.id, collapsed])));
   };
@@ -532,6 +541,7 @@ export function DocumentEditor({ document, project }: DocumentEditorProps) {
                 return (
                   <div
                     key={section.id}
+                    data-section-id={section.id}
                     ref={(el) => {
                       sectionRefs.current[section.id] = el;
                     }}

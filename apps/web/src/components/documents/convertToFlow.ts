@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import type { Conversation, Entry, Link, Project } from "@freewrite/core";
+import { findActorByName } from "../../features/naming/actorNames";
 import { newEntry } from "../../stores/conversationStore";
 
 /**
@@ -41,9 +42,7 @@ export function convertSectionToConversation(
       text = line.slice(colonIdx + 1).trim();
     }
 
-    const matchedActor = project.actors.find(
-      (a) => a.name.toLowerCase() === speakerRaw.toLowerCase()
-    );
+    const matchedActor = findActorByName(project.actors, speakerRaw);
     const isPlayer =
       speakerRaw.toUpperCase() === "PLAYER" ||
       speakerRaw.startsWith(">") ||

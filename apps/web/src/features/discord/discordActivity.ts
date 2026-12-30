@@ -18,6 +18,7 @@ export interface DiscordActivity {
   assets: { large_image: string; large_text: string; small_image?: string; small_text?: string };
   party?: { id: string; size: [number, number]; privacy: 0 | 1 };
   secrets?: { join: string };
+  supported_platforms?: string[];
   instance: boolean;
 }
 
@@ -183,7 +184,13 @@ export function buildActivity(input: PresenceInput): DiscordActivity {
     const secret = room.joinUrl
       ? encodeJoinSecret({ url: room.joinUrl, room: room.name, hasPassword: room.hasPassword })
       : null;
-    if (secret) activity.secrets = { join: secret };
+    if (secret) {
+      activity.secrets = { join: secret };
+      // Freewrite is also an Activity inside Discord ("embedded"), under the
+      // same application. Only the desktop app can join a room, so Join and
+      // invites are for the desktop app (#108).
+      activity.supported_platforms = ["desktop"];
+    }
   }
   return activity;
 }

@@ -33,6 +33,7 @@ import { RichSegments } from "../richtext/RichTextPreview";
 import { parsePlayedText, sliceVisible, visibleLength } from "../../features/richtext/richText";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { playUiSound } from "../../features/audio/uiSounds";
+import { shownActorName } from "../../features/naming/actorNames";
 import { isMotionReduced } from "../../features/motion/motion";
 
 /** A line or choice as the player sees it: tags styled, directives hidden. */
@@ -395,6 +396,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                 }
 
                 const actorInfo = getActorInfo(entry.speakerId);
+                const speakerName = actorInfo ? shownActorName(actorInfo) : entry.speakerName;
                 const actorColor = actorInfo?.color || (isPlayer ? "#10b981" : "#3b82f6");
 
                 const line = (
@@ -405,7 +407,7 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                     <div className="flex items-center gap-1.5 mb-1 text-[11px] font-semibold text-fw-muted">
                       {isPlayer ? (
                         <>
-                          <span>{entry.speakerName || "Player"}</span>
+                          <span title={actorInfo?.name}>{speakerName || "Player"}</span>
                           {!showPortraits && (
                             <div
                               className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-sm"
@@ -422,11 +424,11 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                               className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-sm"
                               style={{ backgroundColor: actorColor }}
                             >
-                              {(entry.speakerName || "N").slice(0, 1).toUpperCase()}
+                              {(speakerName || "N").slice(0, 1).toUpperCase()}
                             </div>
                           )}
-                          <span style={{ color: actorColor }}>
-                            {entry.speakerName || "Narrator"}
+                          <span style={{ color: actorColor }} title={actorInfo?.name}>
+                            {speakerName || "Narrator"}
                           </span>
                         </>
                       )}
@@ -461,8 +463,8 @@ export function DialogueSimulatorModal({ conversation, project, onClose }: Props
                     <ActorPortrait
                       picture={entry.portrait}
                       files={project.pictureFiles}
-                      name={entry.speakerName || (isPlayer ? "Player" : "Narrator")}
-                      initial={isPlayer ? "P" : (entry.speakerName || "N").slice(0, 1).toUpperCase()}
+                      name={speakerName || (isPlayer ? "Player" : "Narrator")}
+                      initial={isPlayer ? "P" : (speakerName || "N").slice(0, 1).toUpperCase()}
                       color={actorColor}
                     />
                     {line}
