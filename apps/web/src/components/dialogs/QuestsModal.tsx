@@ -4,6 +4,7 @@ import type { DialogFocus } from "../../stores/searchStore";
 import { v4 as uuidv4 } from "uuid";
 import {
   type Item,
+  duplicateNamedRecord,
   type ItemQuestState,
   ItemQuestStateEnum,
   isRelationshipField,
@@ -32,6 +33,7 @@ import {
 import { confirmAction } from "../../stores/feedbackStore";
 import { playUiSound } from "../../features/audio/uiSounds";
 import { useModalSound } from "../../features/audio/useModalSound";
+import { revealCopy, useDuplicate } from "../../features/duplicate/duplicate";
 import { useShallow } from "zustand/react/shallow";
 
 interface Props {
@@ -102,6 +104,19 @@ export function QuestsModal({ onClose, focus }: Props) {
     addItem(newItem);
     setSelectedItemId(newItem.id);
   };
+
+  // Ctrl+D
+  useDuplicate("dialog", () => {
+    if (!selectedItem) return false;
+    const copy = duplicateNamedRecord(selectedItem, items);
+    addItem(copy);
+    // A search the copy's name doesn't match would hide it.
+    if (!copy.name.toLowerCase().includes(search.toLowerCase())) setSearch("");
+    setSelectedItemId(copy.id);
+    playUiSound("create");
+    revealCopy("data-record-id", copy.id);
+    return true;
+  });
 
   const handleDeleteItem = (id: string, name: string) => {
     void confirmAction({
@@ -195,6 +210,7 @@ export function QuestsModal({ onClose, focus }: Props) {
                   return (
                     <li
                       key={item.id}
+                      data-record-id={item.id}
                       title={item.name}
                       style={{ paddingLeft: 8 + depth * INDENT }}
                       onClick={() => setSelectedItemId(item.id)}

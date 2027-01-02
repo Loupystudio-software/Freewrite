@@ -21,7 +21,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { v4 as uuidv4 } from "uuid";
-import { moodboardColor, type Moodboard, type MoodboardFrame, type MoodboardItem, type MoodboardItemType, type MoodboardLink, type MoodboardStroke, type Project } from "@freewrite/core";
+import { duplicateMoodboardParts, moodboardColor, type Moodboard, type MoodboardFrame, type MoodboardItem, type MoodboardItemType, type MoodboardLink, type MoodboardStroke, type Project } from "@freewrite/core";
 import {
   Film,
   Globe,
@@ -58,6 +58,7 @@ import { TempInkLayer } from "../drawing/TempInkLayer";
 import { giphyMediaUrl } from "../../features/richtext/markdownInline";
 import { normalizeWebsiteUrl } from "../../features/embeds/websiteEmbed";
 import { useShallow } from "zustand/react/shallow";
+import { useDuplicate } from "../../features/duplicate/duplicate";
 import { useEditorToolbar, type ToolGroup, type ToolItem, type ToolTone } from "../../features/toolbar/editorToolbar";
 import { PEN_TOOLS } from "../drawing/PenToolbar";
 
@@ -166,6 +167,12 @@ interface InnerProps {
    * keys and pastes while the pointer or the focus is on it.
    */
   compact?: boolean;
+}
+
+/** Apart from Inner, since the quick notes board has no project to copy in. */
+function DuplicateKey({ run }: { run: () => boolean }) {
+  useDuplicate("editor", run);
+  return null;
 }
 
 function Inner({ board, ops, compact = false }: InnerProps) {
@@ -659,6 +666,41 @@ function Inner({ board, ops, compact = false }: InnerProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [editable, groupSelection, hasAttention]);
 
+  // Ctrl+D copies the selection, and with a group box what it holds.
+  const duplicateSelection = useCallback(() => {
+    const current = getBoard(board.id) ?? board;
+    const ids = new Set(nodes.filter((n) => n.selected).map((n) => n.id));
+    if (!ids.size) return edges.some((e) => e.selected);
+    if (dragging.current) return true;
+    if (!editable) {
+      toast("This moodboard is locked, so its items can't be duplicated.", "warning");
+      return true;
+    }
+    const frames = (current.frames ?? []).filter((f) => ids.has(f.id));
+    for (const frame of frames) {
+      const m = boardFrameMembers(current, frame);
+      for (const id of [...m.items, ...m.strokes, ...m.frames]) ids.add(id);
+    }
+    // A group goes beside the original: overlapping boxes would hold each other's items.
+    const offset = frames.length
+      ? {
+          x: Math.max(...frames.map((f) => f.position.x + f.size.width)) - Math.min(...frames.map((f) => f.position.x)) + 40,
+          y: 0,
+        }
+      : { x: 40, y: 40 };
+    const parts = duplicateMoodboardParts(current, ids, offset);
+    const added = [...parts.items, ...parts.strokes, ...parts.frames].map((x) => x.id);
+    parts.items.forEach((i) => entering.current.add(i.id));
+    selectedRef.current = new Set(added);
+    // An empty write would still count as an edit.
+    if (parts.frames.length) put(board.id, "frames", parts.frames);
+    if (parts.items.length) put(board.id, "items", parts.items);
+    if (parts.strokes.length) put(board.id, "strokes", parts.strokes);
+    if (parts.links.length) put(board.id, "links", parts.links);
+    playUiSound("create");
+    return true;
+  }, [board, getBoard, nodes, edges, editable, put]);
+
   const frameHost: FrameHost = useMemo(
     () => ({ update: (id, p) => patch(board.id, "frames", { [id]: p }), noun: "item" }),
     [board.id, patch]
@@ -864,6 +906,7 @@ function Inner({ board, ops, compact = false }: InnerProps) {
     <BoardContext.Provider value={ctx}>
     <ReadOnlyContext.Provider value={!editable}>
     <FrameHostContext.Provider value={frameHost}>
+      {!compact && <DuplicateKey run={duplicateSelection} />}
       <div
         ref={wrapperRef}
         className={`fw-moodboard fw-mb-tool-${activeTool} w-full h-full relative`}

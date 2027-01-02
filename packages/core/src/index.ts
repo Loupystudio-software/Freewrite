@@ -18,6 +18,7 @@ export * from "./models/location.js";
 export * from "./models/moodboard.js";
 export * from "./models/relationship.js";
 export * from "./models/references.js";
+export * from "./models/duplicate.js";
 export * from "./relationships/graph.js";
 export * from "./relationships/loveHate.js";
 export * from "./layout/forceLayout.js";

@@ -1,6 +1,7 @@
 import { newRecordFields } from "../features/fields/fieldPresets";
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
+import { duplicateLocationElement } from "@freewrite/core";
 import type {
   Location,
   LocationElement,
@@ -44,6 +45,8 @@ interface LocationStoreState {
     locationId: string,
     opts: Partial<LocationElement> & { type: LocationElementType }
   ) => string;
+  /** Copies a shape beside itself and selects the copy; returns its id. */
+  duplicateElement: (locationId: string, elementId: string) => string;
   updateElement: (
     locationId: string,
     elementId: string,
@@ -173,6 +176,16 @@ export const useLocationStore = create<LocationStoreState>((set, get) => ({
     get().updateLocation(locationId, { elements: [...loc.elements, newEl] });
     set({ selectedElementId: id });
     return id;
+  },
+
+  duplicateElement: (locationId, elementId) => {
+    const loc = getLocationFromProject(locationId);
+    const element = loc?.elements.find((el) => el.id === elementId);
+    if (!loc || !element) return "";
+    const copy = duplicateLocationElement(element, loc.elements, { x: 20, y: 20 });
+    get().updateLocation(locationId, { elements: [...loc.elements, copy] });
+    set({ selectedElementId: copy.id });
+    return copy.id;
   },
 
   updateElement: (locationId, elementId, patch) => {

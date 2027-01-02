@@ -2,6 +2,7 @@ import { newRecordFields } from "../features/fields/fieldPresets";
 import { MUSIC_TEMPLATE } from "../features/music/abc";
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
+import { duplicateSection } from "@freewrite/core";
 import type {
   DocumentCategory,
   DocumentSection,
@@ -41,6 +42,8 @@ interface DocumentStoreState {
       linkedEntityIds?: string[];
     }
   ) => string;
+  /** Copies a section right below itself and makes the copy the active one; returns its id. */
+  duplicateSection: (docId: string, sectionId: string) => string;
   updateSection: (
     docId: string,
     sectionId: string,
@@ -190,6 +193,16 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
     get().updateDocument(docId, { sections: nextSections });
     set({ activeSectionId: newSectionId });
     return newSectionId;
+  },
+
+  duplicateSection: (docId, sectionId) => {
+    const doc = getDocFromProject(docId);
+    const at = doc?.sections.findIndex((s) => s.id === sectionId) ?? -1;
+    if (!doc || at < 0) return "";
+    const copy = duplicateSection(doc.sections[at], doc.sections);
+    get().updateDocument(docId, { sections: [...doc.sections.slice(0, at + 1), copy, ...doc.sections.slice(at + 1)] });
+    set({ activeSectionId: copy.id });
+    return copy.id;
   },
 
   updateSection: (docId, sectionId, patch) => {

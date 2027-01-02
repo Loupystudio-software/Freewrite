@@ -36,6 +36,7 @@ Inspired (& integrated) with: Pixel Crusher's Dialogue System for Unity, Articy:
 - Level planning is supported, similarly to Articy:Draft (basic shapes, NPC/dialogue reference).
 - GDD writing tools, with the ability to write linear dialogues & convert them to nodes, generate tables & checklists, document-wide reference system to integrate actors & nodes, etc...
 - Project-wide search (Ctrl+F): dialogues, Lua, sequences, documents, maps, actors, variables..., with filters and a `*` wildcard.
+- Ctrl+D duplicates what is selected (nodes, quests, actors, document sections, map shapes, moodboard items) or the open file.
 - Playtest mode, to test out the flow & feel of an entire conversation.
 - Many more cool features planned, such as timelines, cutscene planning tools, computer-assisted translation, and much more!
 

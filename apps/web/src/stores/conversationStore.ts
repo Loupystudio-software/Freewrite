@@ -1,7 +1,7 @@
 import { newRecordFields } from "../features/fields/fieldPresets";
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
-import { isAutoLaidOut, type Conversation, type Entry, type Frame, type Link, type Note, type Project } from "@freewrite/core";
+import { duplicateConversationParts, isAutoLaidOut, type Conversation, type Entry, type Frame, type Link, type Note, type Project } from "@freewrite/core";
 import { useProjectStore } from "./projectStore";
 import { useDocumentStore } from "./documentStore";
 import { useSettingsStore } from "./settingsStore";
@@ -42,6 +42,12 @@ interface ConversationStoreState {
    * conversation, else by the same actor as the source.
    */
   addLinkedEntry: (sourceId: string, position: { x: number; y: number }, otherParticipant: boolean) => string;
+  /**
+   * Copies entries, notes and node groups of the open conversation, with the
+   * links between them and the links into other conversations in `linkIds`.
+   * Returns the ids of the copies and selects a single one.
+   */
+  duplicateNodes: (ids: ReadonlySet<string>, offset: { x: number; y: number }, linkIds?: ReadonlySet<string>) => string[];
   updateNode: (nodeId: string, patch: Partial<Entry>) => void;
   /** Same, for an entry of any conversation. */
   updateEntry: (conversationId: string, entryId: string, patch: Partial<Entry>) => void;
@@ -310,6 +316,27 @@ export const useConversationStore = create<ConversationStoreState>((set, get) =>
     collaborationManager.syncLink(activeConversationId, link);
     collaborationManager.updatePresence({ activeConversationId, selectedNodeId: entry.id });
     return entry.id;
+  },
+
+  duplicateNodes: (ids, offset, linkIds) => {
+    const { activeConversationId } = get();
+    const conv = activeConv(activeConversationId);
+    if (!activeConversationId || !conv) return [];
+    const { entries, links, notes, frames } = duplicateConversationParts(conv, ids, offset, linkIds);
+    const copies = [...entries, ...notes, ...frames].map((x) => x.id);
+    if (!copies.length) return [];
+    useProjectStore.getState().updateConversation(activeConversationId, {
+      entries: [...conv.entries, ...entries],
+      links: [...conv.links, ...links],
+      notes: [...conv.notes, ...notes],
+      frames: [...(conv.frames ?? []), ...frames],
+    });
+    get().setSelectedNodeId(copies.length === 1 ? copies[0] : null);
+    for (const e of entries) collaborationManager.syncEntry(activeConversationId, e);
+    for (const l of links) collaborationManager.syncLink(activeConversationId, l);
+    for (const n of notes) collaborationManager.syncNote(activeConversationId, n);
+    for (const f of frames) collaborationManager.syncFrame(activeConversationId, f);
+    return copies;
   },
 
   updateNode: (nodeId, patch) => {
