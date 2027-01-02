@@ -16,14 +16,48 @@ say, `writers.example.com`. Collaborators' apps check it, so it must:
 - name the address they use to connect (`wss://writers.example.com:1234`),
 - still be valid (not expired).
 
-That means you need a **name** (a domain or a free dynamic-DNS name) that points
-to your computer. Pick whichever option below fits you.
+The desktop app can get one for you (**Automatic certificate**, below). The
+other options use a **name** (a domain or a free dynamic-DNS name) that points
+to your computer. Pick whichever fits you.
 
 > **Why not a self-signed certificate?** Freewrite would accept it, but every
 > collaborator's browser or app would refuse to connect unless each of them
 > installs and trusts it by hand. One of the options below is less work.
 
 ---
+
+## Automatic certificate (desktop app)
+
+No domain name and no files: Freewrite gets a free
+[Let's Encrypt](https://letsencrypt.org) certificate for your **public IP
+address**, using [Caddy](https://caddyserver.com).
+
+1. In Settings > Server > Hosting (or the Collaborate dialog), turn on
+   **Secure hosting (WSS)**, then **Automatic certificate**.
+2. Turn on **Automatic port forwarding (UPnP)**, or forward port **443** on your
+   router by hand to this computer, to the port shown while hosting (443, or
+   8443 when 443 can't be used, as on most Linux systems).
+3. **Host** as usual. After a few seconds the dialog shows the address to share:
+   `wss://` followed by your public IP address, with no port.
+
+Good to know:
+
+- **Port 443 must reach your computer from the internet.** Let's Encrypt
+  connects to it to check that the address is yours, and no other port works.
+  If your provider shares one address between customers ("double NAT"), or
+  another device already uses port 443, use a tunnel (Option 3) instead.
+- **Your IP address becomes public.** Every certificate is listed in public
+  logs, for good. Use another option if you don't want that.
+- The first time, Freewrite downloads Caddy (about 18 MB) from its GitHub
+  releases and checks it against a known checksum. Your firewall may ask
+  whether to let Caddy accept connections: allow it.
+- These certificates last about 6 days. Caddy renews them while you host.
+- When your provider gives you another IP address, stop and host again, and
+  share the new address.
+- Freewrite still listens on the host port over plain `ws://`, for this computer
+  and teammates on your own network. Don't forward that port, so that everyone
+  outside uses the encrypted address. If a certificate can't be had, that part
+  keeps working.
 
 ## Option 1: a free certificate, used by Freewrite directly
 
@@ -118,6 +152,8 @@ message if they can't be used.
 
 | Message | What to do |
 | --- | --- |
+| *Let's Encrypt couldn't connect to this computer* | Port 443 doesn't reach you: check the forward on your router and your firewall. Some providers block it: use a tunnel. |
+| *Let's Encrypt is refusing new requests…* | Too many tries for this address. Wait a few hours. |
 | *The private key does not belong to this certificate* | Pick the key that was created with this certificate. |
 | *The certificate file holds a private key* (or the reverse) | The two files are swapped. |
 | *The private key is protected by a passphrase* | Export the key without one (win-acme and Certbot do this by default). |

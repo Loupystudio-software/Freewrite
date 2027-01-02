@@ -29,7 +29,7 @@ The desktop app can show your activity on Discord and let people join your rooms
 
 ## 5. Third-party services
 
-Freewrite can connect to services that Loupystudio software does not control: Discord, GitHub (update checks and downloads), itch.io, ipify, and the sites of media you embed. Their own terms and policies apply when you use them through Freewrite.
+Freewrite can connect to services that Loupystudio software does not control: Discord, GitHub (update checks and downloads), itch.io, ipify, Let's Encrypt (if you turn on automatic certificates), and the sites of media you embed. Their own terms and policies apply when you use them through Freewrite.
 
 ## 6. No warranty
 

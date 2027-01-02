@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld("freewriteDesktop", {
   getPortMapping: () => ipcRenderer.invoke("collab:port-mapping-status"),
   retryPortMapping: (options) => ipcRenderer.invoke("collab:retry-port-mapping", options),
   onPortMapping: subscribe("collab:port-mapping"),
+  getAutoCertificate: () => ipcRenderer.invoke("collab:auto-certificate-status"),
+  onAutoCertificate: subscribe("collab:auto-certificate"),
   checkCertificate: (certPath, keyPath) => ipcRenderer.invoke("collab:check-certificate", certPath, keyPath),
   pickFile: (kind) => ipcRenderer.invoke("collab:pick-file", kind),
   onCertificateError: subscribe("collab:certificate-error"),

@@ -42,6 +42,8 @@ function shareable(url: string): boolean {
 
 let hostJoinUrl: string | null = null;
 let hostJoinUrlFor: string | null = null;
+/** The wss:// address of an automatic certificate, which comes some time after hosting starts. */
+let autoCertificateUrl: string | null = null;
 
 /** Host only: shares the join address and the public setting with the room. */
 async function publishRoomDiscord(): Promise<void> {
@@ -51,7 +53,7 @@ async function publishRoomDiscord(): Promise<void> {
   let joinUrl: string | null = null;
   if (shareable(serverUrl)) joinUrl = serverUrl;
   else {
-    const key = `${serverUrl}|${cm.roomId}`;
+    const key = `${serverUrl}|${cm.roomId}|${autoCertificateUrl}`;
     if (hostJoinUrlFor !== key) {
       hostJoinUrlFor = key;
       hostJoinUrl = (await window.freewriteDesktop?.getJoinUrl?.().catch(() => null)) ?? null;
@@ -185,6 +187,11 @@ export function initDiscordPresence(): void {
     schedule();
   });
   collaborationManager.onCollaboratorsChange(schedule);
+  desktop.onAutoCertificate?.(({ url }) => {
+    if (url === autoCertificateUrl) return;
+    autoCertificateUrl = url;
+    void publishRoomDiscord();
+  });
 
   desktop.onDiscordStatus?.((status) => {
     useDiscordStore.setState({ status });
