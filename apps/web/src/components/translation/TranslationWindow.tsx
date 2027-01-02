@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Compass, CornerUpRight, Languages, MessageSquare, Search, User, X } from "lucide-react";
+import { Compass, CornerUpRight, FileSpreadsheet, Languages, MessageSquare, Search, User, X } from "lucide-react";
 import {
   collectTranslationRows,
   getTranslation,
@@ -141,7 +141,7 @@ const Row = React.memo(function Row({
 });
 
 /** Every text of the project beside its translation, to find and fill what is missing or outdated (issue #194). */
-export function TranslationWindow() {
+export function TranslationWindow({ onOpenFiles }: { onOpenFiles: () => void }) {
   useModalSound();
   const project = useProjectStore((s) => s.project);
   const languages = useProjectLanguages();
@@ -269,7 +269,16 @@ export function TranslationWindow() {
               {written.toLocaleString()} of {all.total.toLocaleString()} translated
             </div>
           )}
-          <button type="button" onClick={close} title="Close (Esc)" aria-label="Close" className="ml-auto p-1 text-fw-muted hover:text-fw-text">
+          <button
+            type="button"
+            onClick={onOpenFiles}
+            title="Export or import one CSV per language"
+            className="ml-auto flex items-center gap-1.5 h-7 px-2.5 border border-fw-border hover:border-fw-text rounded transition-colors"
+          >
+            <FileSpreadsheet size={12} />
+            CSV files…
+          </button>
+          <button type="button" onClick={close} title="Close (Esc)" aria-label="Close" className="p-1 text-fw-muted hover:text-fw-text">
             <X size={16} />
           </button>
         </div>

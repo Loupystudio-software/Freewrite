@@ -33,6 +33,7 @@
     "test:search": "pnpm --filter @freewrite/core build && node ./scripts/test-search.cjs",
     "test:fields": "pnpm --filter @freewrite/core build && node ./scripts/test-field-presets.cjs",
     "test:translations": "pnpm --filter @freewrite/core build && node ./scripts/test-translations.cjs",
+    "test:language-files": "pnpm --filter @freewrite/core build && node ./scripts/test-localization-csv.cjs",
     "test:typing": "pnpm --filter @freewrite/core build && node ./scripts/test-concurrent-typing.cjs",
     "test:safety": "pnpm --filter @freewrite/core build && node ./scripts/test-safety.cjs",
     "test:hosting": "pnpm --filter @freewrite/server build && node ./scripts/test-room-hosting.cjs",

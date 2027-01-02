@@ -1,6 +1,7 @@
 import { removeEmptyDs4uFields, startingFields, type CustomField, type FieldOwnerKind, type FieldPreset } from "@freewrite/core";
 import { useProjectStore } from "../../stores/projectStore";
 import { collaborationManager } from "../collaboration/collaborationManager";
+import { writeProject } from "../collaboration/writeProject";
 
 const NONE: FieldPreset[] = [];
 
@@ -19,17 +20,6 @@ export function cleanEmptyFields(): number {
   if (!before) return 0;
   const { project, count } = removeEmptyDs4uFields(before, (id) => collaborationManager.canEditFile(id));
   if (!count) return 0;
-  // Actors, quests and conversation details are sent by the manager itself.
-  useProjectStore.setState({ project, isDirty: true, saveStatus: "unsaved" });
-  project.locations.forEach((l, i) => {
-    if (l !== before.locations[i]) collaborationManager.syncLocation(l);
-  });
-  project.conversations.forEach((c, i) => {
-    const old = before.conversations[i];
-    if (c === old) return;
-    c.entries.forEach((e, j) => {
-      if (e !== old.entries[j]) collaborationManager.syncEntry(c.id, e);
-    });
-  });
+  writeProject(before, project);
   return count;
 }

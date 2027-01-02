@@ -7,7 +7,7 @@ import {
   exportEntryProjectToDS4UAsset,
   importEntryProjectFromDS4UAsset,
   type EntryExportResult,
-  validateProject,
+  readLocalizationCsv,
   type Project,
 } from "@freewrite/core";
 import { confirmReplaceProject } from "../../features/project/replaceProject";
@@ -26,6 +26,7 @@ import {
   Lock,
   Palette,
   Globe,
+  Languages,
 } from "lucide-react";
 import { useModalSound } from "../../features/audio/useModalSound";
 import { toast } from "../../stores/feedbackStore";
@@ -37,6 +38,8 @@ import {
 import { useShallow } from "zustand/react/shallow";
 import { MoodboardFilesTab } from "./MoodboardFilesTab";
 import { HtmlExportTab } from "./HtmlExportTab";
+import { LanguageFilesTab } from "./LanguageFilesTab";
+import { readLanguageFile, type PickedFile } from "../../features/translation/languageFiles";
 
 /**
  * Exports carry every DS4U entry field: groups, Passthrough, link priorities
@@ -53,7 +56,7 @@ interface Props {
   defaultTab?: ImportExportTab;
 }
 
-export type ImportExportTab = "import" | "export" | "html" | "moodboards";
+export type ImportExportTab = "import" | "export" | "languages" | "html" | "moodboards";
 
 export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
   useModalSound();
@@ -69,6 +72,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
     sourceType: "CSV" | "XML" | "Unity .asset";
   } | null>(null);
   const [importError, setImportError] = useState("");
+  const [languageFiles, setLanguageFiles] = useState<PickedFile[]>([]);
   // In a collaboration session only the host and managers can import or export (issue #78).
   const canUseFiles = useCanUseProjectFiles();
 
@@ -121,6 +125,12 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
             warnings: res.warnings,
             sourceType: "XML",
           });
+        } else if (project && readLocalizationCsv(text)) {
+          // A language file goes into the open project instead of replacing it.
+          void readLanguageFile(file).then((f) => {
+            setLanguageFiles([f]);
+            setTab("languages");
+          });
         } else {
           const res = importEntryProjectFromDialogueSystemCSV(text);
           setImportedPreview({
@@ -147,7 +157,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
 
   return (
     <div className="fw-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 select-none">
-      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded w-full max-w-xl shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden">
+      <div className="fw-modal-panel bg-fw-panel border border-fw-border rounded w-full max-w-2xl shadow-2xl flex flex-col text-xs text-fw-text overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-fw-border">
           <div className="flex items-center gap-2">
@@ -168,7 +178,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
         <div className="flex border-b border-fw-border bg-fw-bg/40 px-4">
           <button
             onClick={() => setTab("export")}
-            className={`py-2 px-4 text-xs font-medium border-b-2 transition-colors ${
+            className={`py-2 px-4 text-xs font-medium whitespace-nowrap border-b-2 transition-colors ${
               tab === "export"
                 ? "border-fw-accent text-fw-accent"
                 : "border-transparent text-fw-muted hover:text-fw-text"
@@ -178,7 +188,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
           </button>
           <button
             onClick={() => setTab("import")}
-            className={`py-2 px-4 text-xs font-medium border-b-2 transition-colors ${
+            className={`py-2 px-4 text-xs font-medium whitespace-nowrap border-b-2 transition-colors ${
               tab === "import"
                 ? "border-fw-accent text-fw-accent"
                 : "border-transparent text-fw-muted hover:text-fw-text"
@@ -187,8 +197,19 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
             Import dialogues
           </button>
           <button
+            onClick={() => setTab("languages")}
+            className={`py-2 px-4 text-xs font-medium whitespace-nowrap border-b-2 transition-colors flex items-center gap-1.5 ${
+              tab === "languages"
+                ? "border-fw-accent text-fw-accent"
+                : "border-transparent text-fw-muted hover:text-fw-text"
+            }`}
+          >
+            <Languages size={12} />
+            Languages
+          </button>
+          <button
             onClick={() => setTab("html")}
-            className={`py-2 px-4 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+            className={`py-2 px-4 text-xs font-medium whitespace-nowrap border-b-2 transition-colors flex items-center gap-1.5 ${
               tab === "html"
                 ? "border-fw-accent text-fw-accent"
                 : "border-transparent text-fw-muted hover:text-fw-text"
@@ -199,7 +220,7 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
           </button>
           <button
             onClick={() => setTab("moodboards")}
-            className={`ml-auto py-2 px-4 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+            className={`ml-auto py-2 px-4 text-xs font-medium whitespace-nowrap border-b-2 transition-colors flex items-center gap-1.5 ${
               tab === "moodboards"
                 ? "border-pink-400 text-pink-300"
                 : "border-transparent text-fw-muted hover:text-fw-text"
@@ -220,6 +241,8 @@ export function ImportExportModal({ onClose, defaultTab = "export" }: Props) {
           )}
           {tab === "moodboards" ? (
             <MoodboardFilesTab />
+          ) : tab === "languages" ? (
+            <LanguageFilesTab files={languageFiles} onFiles={setLanguageFiles} />
           ) : tab === "html" ? (
             <HtmlExportTab />
           ) : tab === "export" ? (

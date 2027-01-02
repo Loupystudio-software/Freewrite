@@ -1,6 +1,6 @@
 import type { CustomField } from "../../models/customField.js";
 import type { EntryProject } from "../../models/entry.js";
-import { formatCSVRow, parseCSVRows } from "./csvUtils.js";
+import { decodeLineBreaks, encodeLineBreaks, formatCSVRow, parseCSVRows } from "./csvUtils.js";
 import type { EntryExportOptions, EntryExportResult } from "./entryExport.js";
 import type { EntryImportResult } from "./entryImport.js";
 import {
@@ -30,8 +30,6 @@ const ASSET_SECTIONS = ["Actors", "Items", "Locations", "Variables", "Conversati
 const SECTIONS = ["Database", "Global User Script", ...ASSET_SECTIONS, "DialogueEntries", "OutgoingLinks"] as const;
 type Section = (typeof SECTIONS)[number];
 
-const encode = (v: string) => v.replace(/\r\n?|\n/g, "\\n");
-const decode = (v: string) => v.replace(/\\n/g, "\n");
 /** In Lua, a \n inside a string belongs to the string; elsewhere it is a line break. */
 const decodeLua = (v: string) => v.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\n/g, (m) => (m === "\\n" ? "\n" : m));
 
@@ -65,13 +63,13 @@ export function exportEntryProjectToDialogueSystemCSV(project: EntryProject, opt
     }
     return columns.map(([title]) => {
       const f = byTitle.get(title);
-      return f ? encode(f.value) : blank[title] ?? OMIT;
+      return f ? encodeLineBreaks(f.value) : blank[title] ?? OMIT;
     });
   };
 
   rows.push(["Database"], ["Name", "Version", "Author", "Description", "Emphasis1", "Emphasis2", "Emphasis3", "Emphasis4"]);
-  rows.push([db.name, db.settings.version ?? "1.0", db.author, encode(db.description), ...EMPHASIS.map((e, i) => db.settings.emphasis?.[i] || e)]);
-  rows.push(["Global User Script"], [encode(db.settings.globalUserScript ?? "")]);
+  rows.push([db.name, db.settings.version ?? "1.0", db.author, encodeLineBreaks(db.description), ...EMPHASIS.map((e, i) => db.settings.emphasis?.[i] || e)]);
+  rows.push(["Global User Script"], [encodeLineBreaks(db.settings.globalUserScript ?? "")]);
 
   const withoutReserved = <R extends DbRecord>(list: R[], reserved: Set<string>): R[] =>
     list.map((r) => {
@@ -130,14 +128,14 @@ export function exportEntryProjectToDialogueSystemCSV(project: EntryProject, opt
       e.id,
       get("Actor"),
       get("Conversant"),
-      encode(get("Menu Text")),
-      encode(get("Dialogue Text")),
+      encodeLineBreaks(get("Menu Text")),
+      encodeLineBreaks(get("Dialogue Text")),
       e.isGroup ? "True" : "False",
       e.falseConditionAction,
       e.priority,
-      encode(e.conditions),
-      encode(e.script),
-      encode(get("Sequence")),
+      encodeLineBreaks(e.conditions),
+      encodeLineBreaks(e.script),
+      encodeLineBreaks(get("Sequence")),
       ...values(`Conversation ${e.conv} entry ${e.id}`, e.fields, extra),
       e.canvasRect,
     ]);
@@ -223,13 +221,13 @@ export function importEntryProjectFromDialogueSystemCSV(csvText: string): EntryI
       cells.flatMap((title, i) => {
         const value = row[i];
         if (!title || skip.includes(title.toLowerCase()) || value === undefined || value.trim() === OMIT) return [];
-        return [field(title, decode(value), fieldType(types[i]))];
+        return [field(title, decodeLineBreaks(value), fieldType(types[i]))];
       });
 
     if (section === "Database") {
       db.name = cell("Name") || db.name;
       db.author = cell("Author");
-      db.description = decode(cell("Description"));
+      db.description = decodeLineBreaks(cell("Description"));
       db.settings.version = cell("Version");
       const emphasis = [1, 2, 3, 4].map((n) => cell(`Emphasis${n}`));
       if (emphasis.some(Boolean)) db.settings.emphasis = emphasis;
@@ -248,8 +246,8 @@ export function importEntryProjectFromDialogueSystemCSV(csvText: string): EntryI
         script: decodeLua(cell("Script")),
         canvasRect: cell("canvasRect"),
         fields: [
-          field("Menu Text", decode(cell("MenuText", "Menu Text"))),
-          field("Dialogue Text", decode(cell("DialogueText", "Dialogue Text"))),
+          field("Menu Text", decodeLineBreaks(cell("MenuText", "Menu Text"))),
+          field("Dialogue Text", decodeLineBreaks(cell("DialogueText", "Dialogue Text"))),
           ...fields(["entrytag", "convid", "id", "menutext", "menu text", "dialoguetext", "dialogue text", "isgroup", "falseconditionaction", "conditionpriority", "conditions", "script", "canvasrect"]),
         ],
       });

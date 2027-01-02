@@ -29,6 +29,7 @@ export * from "./simulation/luaEngine.js";
 export * from "./collaboration/yjsBinding.js";
 export { textChange } from "./collaboration/recordSync.js";
 export * from "./integrations/dialogueSystem/csvUtils.js";
+export * from "./integrations/dialogueSystem/localizationCsv.js";
 export * from "./lua/wizard.js";
 export * from "./lua/syntax.js";
 export * from "./lua/functions.js";
